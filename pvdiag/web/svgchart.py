@@ -271,3 +271,44 @@ def funnel_steps(steps: List[Dict], *, width: int = 640) -> str:
         p.append(f'<text x="{ml + w + 8:.1f}" y="{y + rh - 9}" class="lb">{s["n"]} 例{conv}{dwell}</text>')
     p.append("</svg>")
     return "".join(p)
+
+
+def event_timeline(rows: List[Dict], day: str, *, width: int = 780, lane: int = 22) -> str:
+    """一天的事件时间轴：每个事件一条横条（opened_at → last_at），颜色 = 状态/严重度。
+
+    现场排障时最想知道的是"上午 10 点那台机同时跳了哪些通道、持续了多久"，
+    表格看不出来，时间轴一眼就清楚。
+    """
+    from datetime import datetime, timedelta
+
+    if not rows:
+        return '<p class="empty">这一天没有周期事件</p>'
+    base = datetime.fromisoformat(day + "T00:00:00")
+    span = 24 * 3600.0
+    ml, mr, mt = 132, 14, 24
+    W = width - ml - mr
+    height = mt + len(rows) * (lane + 4) + 18
+    x = lambda t: ml + max(0.0, min(1.0, (t - base).total_seconds() / span)) * W
+    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" '
+         f'role="img" aria-label={quoteattr("事件时间轴 " + day)}>']
+    for h in range(0, 25, 2):
+        gx = ml + h / 24 * W
+        p.append(f'<line x1="{gx:.1f}" y1="{mt - 6}" x2="{gx:.1f}" y2="{height - 14}" stroke="var(--line)" stroke-width="1"/>')
+        p.append(f'<text x="{gx:.1f}" y="{mt - 10}" text-anchor="middle" class="ax">{h:02d}</text>')
+    for i, r in enumerate(rows):
+        y = mt + i * (lane + 4)
+        try:
+            start = datetime.fromisoformat(str(r["opened_at"]))
+            end = datetime.fromisoformat(str(r.get("last_at") or r["opened_at"]))
+        except ValueError:
+            continue
+        if end < start:
+            end = start
+        x1, x2 = x(start), x(max(end, start + timedelta(minutes=15)))
+        label = str(r.get("target_id") or "")[:18]
+        p.append(f'<text x="{ml - 8}" y="{y + lane - 7}" text-anchor="end" class="lb">{escape(label)}</text>')
+        tip = f'{r.get("kind", "")} {start:%H:%M}–{end:%H:%M}' + (f'（{r["state"]}）' if r.get("state") else "")
+        p.append(f'<rect x="{x1:.1f}" y="{y}" width="{max(3.0, x2 - x1):.1f}" height="{lane}" rx="3" '
+                 f'fill="{r.get("color", "var(--c-low)")}" opacity="0.9"><title>{escape(tip)}</title></rect>')
+    p.append("</svg>")
+    return "".join(p)

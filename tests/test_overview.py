@@ -60,3 +60,19 @@ def test_calendar_and_funnel_pages_render(tmp_path):
     assert fun.status_code == 200 and "闭环漏斗" in fun.text
     assert fun.text.count("<svg") >= 1 and "发现" in fun.text and "复查归零" in fun.text
     assert "卡住的在办" in fun.text
+
+
+def test_timeline_page_renders_events(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    store = Store(settings.db_path, settings.samples_dir)
+    store.execute("INSERT INTO interval_events (event_id,station_id,scope,target_id,inverter_id,kind,state,opened_at,"
+                  "last_at,triggered_at,severity,evidence_json,evaluated_day) VALUES "
+                  "('e1','S1','string','S1-INV01-pv1','S1-INV01','zero_output','alarm','2026-11-26T09:45:00',"
+                  "'2026-11-26T11:00:00','2026-11-26T10:00:00',1,'{}','2026-11-26')")
+    store.close()
+    client = TestClient(create_app(settings))
+    r = client.get("/timeline")
+    assert r.status_code == 200 and "事件时间轴" in r.text
+    assert r.text.count("<svg") == 1 and "S1-INV01-pv1" in r.text

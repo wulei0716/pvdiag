@@ -207,6 +207,26 @@ def overview_router(store, settings, render):
                       month_total_yuan=sum(loss.values()), month_cases=int(sum(cases.values())),
                       peak_day=peak_day, peak_yuan=peak_yuan)
 
+    @router.get("/timeline", response_class=HTMLResponse)
+    def timeline_page(station: str = "", day: str = ""):
+        stations = store.stations()
+        if stations.empty:
+            return render("timeline.html", station="", days=[], day="", timeline="", rows=[])
+        sid = station or stations["station_id"].iloc[0]
+        days = store.query("SELECT DISTINCT substr(opened_at,1,10) d FROM interval_events WHERE station_id=? "
+                           "ORDER BY d DESC LIMIT 14", (sid,))["d"].tolist()
+        chosen = day or (days[0] if days else "")
+        rows = store.query(
+            "SELECT target_id, kind, opened_at, last_at, state, severity, withdrawn FROM interval_events "
+            "WHERE station_id=? AND (substr(opened_at,1,10)=? OR substr(COALESCE(last_at,opened_at),1,10)=?) "
+            "ORDER BY opened_at LIMIT 60", (sid, chosen, chosen)).to_dict("records") if chosen else []
+        for r in rows:
+            r["color"] = ("var(--c-dim)" if r["withdrawn"] else "var(--c-ok)" if r["state"] == "recovered"
+                          else "var(--c-fault)" if r["severity"] == 1 else "var(--c-low)")
+        from .svgchart import event_timeline
+        return render("timeline.html", station=sid, days=days, day=chosen,
+                      timeline=event_timeline(rows, chosen) if chosen else '<p class="empty">没有事件</p>', rows=rows)
+
     @router.get("/funnel", response_class=HTMLResponse)
     def funnel_page(days: int = 60):
         steps, dwells = _funnel_data(store, days=max(7, min(days, 365)))
@@ -326,3 +346,23 @@ def _stale_cases(store, days: int = 7, limit: int = 8):
 
 
 OVERVIEW_TEMPLATES.update({"calendar.html": CALENDAR_TEMPLATE, "funnel.html": FUNNEL_TEMPLATE})
+
+
+TIMELINE_TEMPLATE = r"""{% extends "base.html" %}{% set active='timeline' %}{% block title %}事件时间轴{% endblock %}{% block body %}
+<div class="top"><h1>事件时间轴</h1><span class="sub">同一天哪几条通道一起出问题、各持续多久</span>
+  <div class="right"><form method="get"><select name="station" onchange="this.form.submit()">
+    {% for s in stations %}<option value="{{ s.station_id }}" {% if s.station_id==station %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select><select name="day" onchange="this.form.submit()">
+    {% for d in days %}<option value="{{ d }}" {% if d==day %}selected{% endif %}>{{ d }}</option>{% endfor %}
+  </select></form></div></div>
+<section class="panel">{{ timeline | safe }}
+  <p class="small muted" style="margin-top:8px">每个横条 = 一条周期事件（从左到右是 0–24 点）；红=一级告警，橙=预警，绿=已恢复灰=已撤回。</p></section>
+{% if rows %}<section class="panel" style="margin-top:16px"><h2>事件明细</h2>
+  <table><thead><tr><th>对象</th><th>类型</th><th>开始</th><th>结束</th><th>状态</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td class="id">{{ r.target_id }}</td><td>{{ r.kind }}</td><td>{{ r.opened_at[11:16] }}</td>
+    <td>{{ (r.last_at or '')[11:16] }}</td><td>{{ r.state }}</td></tr>{% endfor %}
+  </tbody></table></section>{% endif %}
+{% endblock %}"""
+
+
+OVERVIEW_TEMPLATES.update({"timeline.html": TIMELINE_TEMPLATE})
