@@ -231,3 +231,33 @@ def create_preventive_drafts(store, settings, *, limit: int = 10, max_eta_days: 
              "preventive:pending", datetime.now().isoformat(timespec="seconds")))
         created.append(wo_id)
     return created
+
+
+def confidence_calibration(store, *, buckets: int = 5) -> Dict[str, Any]:
+    """模型置信度校准：按置信分桶看实际确认率。
+
+    如果"80–90% 置信"的那一桶实际只有 55% 被确认，说明模型过度自信——
+    这时不该让它自动派单。没有复核样本时返回空，不硬造数字。
+    """
+    rows = store.query(
+        "SELECT v.confidence c, r.decision d FROM verdicts v JOIN reviews r ON r.suspect_id=v.suspect_id "
+        "WHERE r.decision IN ('confirm','modify','reject') AND v.confidence IS NOT NULL")
+    out: Dict[str, Any] = {"n": int(len(rows)), "buckets": [], "overconfidence": None, "mean_conf": None, "actual": None}
+    if rows.empty:
+        return out
+    conf = rows["c"].astype(float)
+    correct = rows["d"].isin(["confirm", "modify"]).astype(int)
+    edges = [0.5 + i * (1 - 0.5) / buckets for i in range(buckets + 1)]
+    for i in range(buckets):
+        lo, hi = edges[i], edges[i + 1]
+        mask = (conf >= lo) & (conf < hi if i < buckets - 1 else conf <= hi)
+        n = int(mask.sum())
+        if not n:
+            continue
+        out["buckets"].append({"label": f"{lo:.0%}–{hi:.0%}", "n": n,
+                               "actual": round(float(correct[mask].mean()), 3),
+                               "mean_conf": round(float(conf[mask].mean()), 3)})
+    out["mean_conf"] = round(float(conf.mean()), 3)
+    out["actual"] = round(float(correct.mean()), 3)
+    out["overconfidence"] = round(out["mean_conf"] - out["actual"], 3)
+    return out

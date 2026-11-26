@@ -124,3 +124,24 @@ def test_workorder_body_includes_field_experience_and_loss_estimate(tmp_path):
     assert wo["loss_kwh_per_day"] > 0 and wo["loss_yuan_total"] > 0        # 5% × 100 kWh
     body = WorkOrderAgent.render(store, wo)
     assert "同类案例的现场处置" in body and "全站清洗" in body
+
+
+def test_confidence_calibration_detects_overconfidence(tmp_path):
+    from pvdiag.insights import confidence_calibration
+    s, store = _env(tmp_path, [-0.06] * 8)
+    # 模型说 85%，但实际只确认了一半 → 过度自信
+    plan = [(0.85, "confirm"), (0.86, "reject"), (0.88, "confirm"), (0.89, "reject"),
+            (0.62, "confirm"), (0.64, "reject")]
+    for i, (conf, decision) in enumerate(plan):
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"c{i}", "s1", "I", "S1", "2026-11-20", "2026-11-20", "string", "B", "遮挡", 3, "confirmed"))
+        store.execute("INSERT INTO verdicts (suspect_id,cause,confidence,action,explanation,proba_json,created_at) "
+                      "VALUES (?,?,?,?,?,?,?)", (f"c{i}", "遮挡", conf, "review", "x", "{}", "2026-11-20T10:00:00"))
+        store.execute("INSERT INTO reviews (suspect_id,reviewer,decision,true_cause,reviewed_at) VALUES (?,?,?,?,?)",
+                      (f"c{i}", "t", decision, "遮挡" if decision != "reject" else "正常·误报", "2026-11-21T10:00:00"))
+    calib = confidence_calibration(store)
+    assert calib["n"] == 6 and calib["buckets"]
+    hi = [b for b in calib["buckets"] if b["label"].startswith("80%")][0]
+    assert hi["n"] == 4 and hi["actual"] == 0.5           # 80–90% 置信，实际只对一半
+    assert calib["overconfidence"] > 0.15                  # 明显过度自信

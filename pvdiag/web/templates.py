@@ -434,6 +434,19 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
    <td><span class="chip {% if m.status=='active' %}ok{% elif m.status in ('rejected','demoted') %}bad{% else %}{% endif %}">{{ {'active':'现役','rejected':'未过考','retired':'已退役','demoted':'已降级'}.get(m.status or '', m.status or '—') }}</span></td>
    <td class="small muted">{{ m.exam }}</td></tr>
   {% else %}<tr><td colspan="5" class="empty">规则代理（标注 {{ n_labels }} / {{ min_labels }} 条，够了自动训练）</td></tr>{% endfor %}</tbody></table>
+
+  {% if calib and calib.buckets %}
+  <h2 style="margin-top:20px">模型置信校准<span class="hint">说 80% 准的事，实际对了多少</span></h2>
+  <table><thead><tr><th>置信区间</th><th>样本</th><th>实际确认率</th><th>平均置信</th></tr></thead><tbody>
+  {% for b in calib.buckets %}<tr><td>{{ b.label }}</td><td class="num">{{ b.n }}</td>
+    <td class="num {% if b.actual < b.mean_conf - 0.15 %}neg{% endif %}">{{ '%.0f%%' % (b.actual * 100) }}</td>
+    <td class="num">{{ '%.0f%%' % (b.mean_conf * 100) }}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="small muted" style="margin-top:8px">整体：平均置信 {{ '%.0f%%' % (calib.mean_conf * 100) }} · 实际确认 {{ '%.0f%%' % (calib.actual * 100) }} ·
+    {% if calib.overconfidence > 0.1 %}<b class="neg">过度自信 {{ '%.0f' % (calib.overconfidence * 100) }} 个百分点</b>，建议保持人工复核、先别放开自动派单
+    {% elif calib.overconfidence < -0.1 %}偏保守 {{ '%.0f' % (calib.overconfidence * 100) }} 个百分点，可考虑放宽置信门槛
+    {% else %}校准良好（偏差 {{ '%.0f' % (calib.overconfidence * 100) }} 个百分点内）{% endif %}（样本 {{ calib.n }} 条）</p>
+  {% endif %}
  </section>
 </div>
 <div class="grid" style="gap:16px;align-content:start">

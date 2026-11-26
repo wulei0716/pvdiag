@@ -112,3 +112,18 @@ def test_suspect_page_shows_rule_vs_model_disagreement(tmp_path):
     html = client.get("/suspect/sp").text
     assert "判定链路" in html and "与规则不一致" in html and "冷启动" in html
     assert "组件衰减/积灰" in html and "72%" in html
+
+
+def test_autonomy_page_shows_confidence_calibration(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    store = Store(settings.db_path, settings.samples_dir)
+    for i, (conf, decision) in enumerate([(0.86, "confirm"), (0.88, "reject"), (0.90, "reject")]):
+        store.execute("INSERT INTO verdicts (suspect_id,cause,confidence,action,explanation,proba_json,created_at) "
+                      "VALUES (?,?,?,?,?,?,?)", (f"a{i}", "遮挡", conf, "review", "x", "{}", "2026-11-26T10:00:00"))
+        store.execute("INSERT INTO reviews (suspect_id,reviewer,decision,true_cause,reviewed_at) VALUES (?,?,?,?,?)",
+                      (f"a{i}", "t", decision, "遮挡", "2026-11-26T11:00:00"))
+    store.close()
+    html = TestClient(create_app(settings)).get("/autonomy").text
+    assert "模型置信校准" in html and "过度自信" in html
