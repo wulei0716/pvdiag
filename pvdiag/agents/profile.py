@@ -19,6 +19,13 @@ import pandas as pd
 from ..models import EventType
 from .base import Agent, AgentContext, AgentResult
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 
 def make_group_key(row: pd.Series, az_bucket: float = 10.0, tilt_bucket: float = 5.0) -> str:
     def b(v, w):
@@ -77,14 +84,14 @@ class ProfileAgent(Agent):
         if not statuses.isin(["connected", "unused", "unknown"]).all():
             raise ValueError("connection_status 必须为 connected、unused 或 unknown")
         df["group_key"] = df.apply(make_group_key, axis=1)
-        df["updated_at"] = datetime.now().isoformat()
+        df["updated_at"] = _clock_now().isoformat()
         return store.upsert_df("strings", df)
 
     @staticmethod
     def add_event(store, scope: str, target_id: str, event_type: str, event_date: date | str, notes: str = "") -> None:
         EventType(event_type)  # 校验枚举
         store.execute("INSERT INTO events (scope, target_id, event_type, event_date, notes, created_at) VALUES (?,?,?,?,?,?)",
-                      (scope, target_id, event_type, str(event_date)[:10], notes, datetime.now().isoformat()))
+                      (scope, target_id, event_type, str(event_date)[:10], notes, _clock_now().isoformat()))
 
     @staticmethod
     def segment_start_for(string_row: pd.Series, events: pd.DataFrame, upto: date) -> Optional[str]:

@@ -13,6 +13,13 @@ from typing import List, Optional
 from .config import Settings
 from .storage import Store
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from .clock import now as _now
+    return _now()
+
+
+
 LEVELS = {"info": 0, "warn": 1, "error": 2}
 
 
@@ -31,7 +38,7 @@ class Notifier:
         if not rec:
             return False
         try:
-            return datetime.fromisoformat(rec["at"]) > datetime.now() - timedelta(hours=self.cfg.dedupe_hours)
+            return datetime.fromisoformat(rec["at"]) > _clock_now() - timedelta(hours=self.cfg.dedupe_hours)
         except Exception:
             return False
 
@@ -46,9 +53,9 @@ class Notifier:
         if self._recently_sent(fp):
             return None
         result = self._deliver(run_date, body)
-        self.store.set_state(f"notify:sent:{fp}", {"at": datetime.now().isoformat(), "title": title, "result": result})
+        self.store.set_state(f"notify:sent:{fp}", {"at": _clock_now().isoformat(), "title": title, "result": result})
         self.store.execute("INSERT INTO alerts (run_date, level, source, message, created_at) VALUES (?,?,?,?,?)",
-                           (run_date.isoformat(), "info", "notify", f"已推送「{title}」→ {result}", datetime.now().isoformat()))
+                           (run_date.isoformat(), "info", "notify", f"已推送「{title}」→ {result}", _clock_now().isoformat()))
         return result
 
     def _deliver(self, run_date: date, body: str) -> str:

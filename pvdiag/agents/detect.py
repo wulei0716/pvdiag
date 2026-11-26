@@ -26,6 +26,13 @@ from ..models import Cause, Grade, Signature, SuspectStatus
 from ..solar import TRACKER_MOUNTS, tracker_stuck_fit
 from .base import Agent, AgentContext, AgentResult
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 SEVERITY = {Grade.A.value: 0, Grade.B.value: 1, Grade.C.value: 2, Grade.D.value: 3, Grade.E.value: 4, Grade.ARCHIVED.value: 5}
 
 
@@ -108,7 +115,7 @@ class DetectAgent(Agent):
             return
         marks = ",".join("?" * len(targets))
         ctx.store.execute(f"UPDATE suspects SET status='closed' WHERE suspect_id IN ({marks})", targets)
-        now = datetime.now().isoformat()
+        now = _clock_now().isoformat()
         # 注意用 auto_close 而不是 reject：reviews 是人工标注表，`reject/正常·误报` 会被
         # 复核统计与训练集当成"误报"标签，等于教模型以后忽略 dev=-100% 的真实断线。
         ctx.store.executemany(
@@ -228,7 +235,7 @@ class DetectAgent(Agent):
                         "VALUES (?,?,?,?,?,?,?)",
                         (a["suspect_id"], "system", "auto_close", None, None,
                          f"{today} 机间互比连续 {n_ok} 个晴好天回到正常带，自愈关闭",
-                         pd.Timestamp.now().isoformat()))
+                         _clock_now().isoformat()))
                 continue
             recent = ctx.store.query(
                 "SELECT b.date, b.dev_today, f.zero_all_day, f.stuck, s.dip_depth, s.voltage_offset FROM baselines b "
@@ -251,7 +258,7 @@ class DetectAgent(Agent):
                 ctx.store.execute(
                     "INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) VALUES (?,?,?,?,?,?,?)",
                     (a["suspect_id"], "system", "auto_close", None, None, f"{today} 连续 {n_ok} 个晴好天偏差回到正常带，自愈关闭",
-                     pd.Timestamp.now().isoformat()))
+                     _clock_now().isoformat()))
         return out
 
     @staticmethod
@@ -423,7 +430,7 @@ class DetectAgent(Agent):
                 "persist_days": persist,
                 "signature_json": sig.model_dump_json(), "low_confidence": int(low_conf),
                 "archived_shading": int(archived), "status": SuspectStatus.OPEN.value,
-                "created_at": pd.Timestamp.now().isoformat(),
+                "created_at": _clock_now().isoformat(),
             })
 
         # ---- 整机级嫌疑（机间互比兜底整机问题）
@@ -446,7 +453,7 @@ class DetectAgent(Agent):
                     "station_id": station_id, "date": today, "scope": "inverter", "grade": Grade.B.value,
                     "rule_cause": cause, "dev_today": float(r.inv_dev), "persist_days": int(r.persist_days),
                     "signature_json": sig.model_dump_json(), "low_confidence": 0, "archived_shading": 0,
-                    "status": SuspectStatus.OPEN.value, "created_at": pd.Timestamp.now().isoformat(),
+                    "status": SuspectStatus.OPEN.value, "created_at": _clock_now().isoformat(),
                 })
         return out, sig_rows
 

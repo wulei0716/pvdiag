@@ -20,6 +20,13 @@ from .interval_schema import INTERVAL_SCHEMA
 from .interval_daily import INTERVAL_DAILY_SCHEMA
 from .interval_dispatch import DISPATCH_SCHEMA
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from .clock import now as _now
+    return _now()
+
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stations (
     station_id TEXT PRIMARY KEY, name TEXT, platform TEXT, capacity_kwp REAL,
@@ -258,7 +265,7 @@ class Store:
             for version in range(1, SCHEMA_VERSION + 1):
                 if version not in applied:
                     self._conn.execute("INSERT OR IGNORE INTO schema_migrations (version, applied_at, note) VALUES (?,?,?)",
-                                       (version, datetime.now().isoformat(timespec="seconds"),
+                                       (version, _clock_now().isoformat(timespec="seconds"),
                                         _MIGRATION_NOTES.get(version, "")))
             self._conn.execute(f"PRAGMA user_version={int(SCHEMA_VERSION)}")
             self._conn.commit()
@@ -345,7 +352,7 @@ class Store:
     # ------------------------------------------------------------ 平台状态 (token/配额)
     def set_state(self, key: str, value: Any) -> None:
         self.execute("INSERT OR REPLACE INTO platform_state VALUES (?,?,?)",
-                     (key, json.dumps(value, ensure_ascii=False, default=str), datetime.now().isoformat()))
+                     (key, json.dumps(value, ensure_ascii=False, default=str), _clock_now().isoformat()))
 
     def get_state(self, key: str, default: Any = None) -> Any:
         v = self.scalar("SELECT value_json FROM platform_state WHERE key=?", (key,))
@@ -455,7 +462,7 @@ class Store:
         self.execute(
             "INSERT INTO pipeline_runs (run_date, agent, status, started_at, finished_at, metrics_json, message) "
             "VALUES (?,?,?,?,?,?,?)",
-            (_d(run_date), agent, status, started.isoformat(), datetime.now().isoformat(),
+            (_d(run_date), agent, status, started.isoformat(), _clock_now().isoformat(),
              json.dumps(metrics or {}, ensure_ascii=False, default=str), message))
 
     def alert(self, run_date: date | str, level: str, source: str, message: str) -> None:
@@ -466,7 +473,7 @@ class Store:
             if dup:
                 return
             conn.execute("INSERT INTO alerts (run_date, level, source, message, created_at) VALUES (?,?,?,?,?)",
-                         (_d(run_date), level, source, message, datetime.now().isoformat()))
+                         (_d(run_date), level, source, message, _clock_now().isoformat()))
 
     def resolve_alerts(self, source: Optional[str] = None, contains: Optional[str] = None) -> int:
         """条件消失时把旧告警标记为已处理（自愈）：仪表盘只显示"还没解决的"。"""

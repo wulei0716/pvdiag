@@ -23,6 +23,13 @@ from .base import Agent, AgentContext, AgentResult
 from .loss import LossAgent
 from .profile import ProfileAgent
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 CHECKLIST: Dict[str, List[str]] = {
     Cause.OPEN_CIRCUIT.value: ["核对逆变器直流侧该路 MC4 接头/保险丝/直流开关", "测开路电压 Voc 与串长理论值比对", "沿线缆查断点、烧蚀、鼠咬", "恢复后在平台确认电流回升"],
     Cause.BYPASS_DIODE.value: ["按凹陷时段到现场观察阴影落点（时间点见工单）", "红外测温查热斑组件/接线盒", "测故障组件 Voc 判旁路二极管短路", "更换组件或接线盒，拍照回填"],
@@ -311,7 +318,7 @@ class WorkOrderAgent(Agent):
             "cause": main_cause, "symptom": symptom, "checklist_json": json.dumps(checklist, ensure_ascii=False),
             "loss_kwh_per_day": round(kwh_day, 2), "loss_kwh_total": round(kwh_total, 1), "loss_yuan_total": round(yuan_total, 1),
             "priority": round(priority, 2), "status": WorkOrderStatus.DRAFT.value, "channel": cfg.dispatch.channel,
-            "dispatch_result": None, "created_at": datetime.now().isoformat(), "sent_at": None, "closed_at": None,
+            "dispatch_result": None, "created_at": _clock_now().isoformat(), "sent_at": None, "closed_at": None,
             "field_cause": None, "field_action": None, "field_note": None, "field_photos_json": "[]",
             "recheck_due": None, "recheck_result": None,
             "_locations": locs, "_explanations": [e for e in g["explanation"].fillna("").tolist()],
@@ -372,7 +379,7 @@ class WorkOrderAgent(Agent):
         channel = channel or self._channel(ctx)
         result = channel.send(wo, text)
         ctx.store.execute("UPDATE workorders SET status=?, sent_at=?, dispatch_result=?, channel=? WHERE wo_id=?",
-                          (WorkOrderStatus.SENT.value, datetime.now().isoformat(), result, channel.name, wo_id))
+                          (WorkOrderStatus.SENT.value, _clock_now().isoformat(), result, channel.name, wo_id))
         return result
 
     # ------------------------------------------------------------------ 门控：误报率连续 1 个月 <10% 才放开自动派单
@@ -395,7 +402,7 @@ class WorkOrderAgent(Agent):
         两套体系以前各走各的：主链路修完、间隔侧还停在"待处理"，三天后又被 interval 通知一遍。
         这里只推进"已经在办"的 case（open/received），不新建事件。
         """
-        now = now or datetime.now()
+        now = now or _clock_now()
         stamp = now.isoformat(timespec="seconds")
         n = 0
         for sid in strings:
@@ -448,7 +455,7 @@ class WorkOrderAgent(Agent):
             rule_cause = r["rule_cause"].iloc[0]
             if is_normal:
                 store.execute("INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) VALUES (?,?,?,?,?,?,?)",
-                              (sid, "field", "reject", Cause.NORMAL.value, "其他", f"{wo_id} 现场：{field_cause}", datetime.now().isoformat()))
+                              (sid, "field", "reject", Cause.NORMAL.value, "其他", f"{wo_id} 现场：{field_cause}", _clock_now().isoformat()))
                 continue
             if field_cause not in known_causes:
                 continue
@@ -459,11 +466,11 @@ class WorkOrderAgent(Agent):
             else:
                 continue
             store.execute("INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) VALUES (?,?,?,?,?,?,?)",
-                          (sid, "field", decision, field_cause, None, f"{wo_id} 现场：{field_cause} / {field_action}", datetime.now().isoformat()))
+                          (sid, "field", decision, field_cause, None, f"{wo_id} 现场：{field_cause} / {field_action}", _clock_now().isoformat()))
             if decision == "modify":
                 store.execute("UPDATE suspects SET rule_cause=? WHERE suspect_id=?", (field_cause, sid))
         # closed_at 记录"现场处理日"（而非录入时刻），复查以此为起点
-        closed_at = datetime.combine(done_date, datetime.now().time()).isoformat()
+        closed_at = datetime.combine(done_date, _clock_now().time()).isoformat()
         store.execute(
             "UPDATE workorders SET status=?, closed_at=?, field_cause=?, field_action=?, field_note=?, field_photos_json=?, recheck_due=? WHERE wo_id=?",
             (WorkOrderStatus.DONE.value, closed_at, field_cause, field_action, note,

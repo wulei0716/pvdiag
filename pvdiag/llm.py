@@ -23,6 +23,13 @@ from .agents.loss import LossAgent
 from .config import Settings
 from .storage import Store
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from .clock import now as _now
+    return _now()
+
+
+
 SYSTEM_PROMPT = (
     "你是光伏电站运维诊断分析师。用户给你一份组串异常案卷（JSON），请用简体中文写给一线复核员看的分析。"
     "要求：只引用案卷中的事实与数字，不要编造；结构固定为四段：【结论】一句话；【依据】3~5 条，每条带数字；"
@@ -158,11 +165,11 @@ def narrative(settings: Settings, store: Store, suspect_id: str, force: bool = F
     if client.available:
         try:
             text = client.complete(SYSTEM_PROMPT, "案卷：\n" + json.dumps(d, ensure_ascii=False, default=str))
-            out = {"text": text, "source": f"llm:{settings.llm.model}", "fp": fp, "at": datetime.now().isoformat()}
+            out = {"text": text, "source": f"llm:{settings.llm.model}", "fp": fp, "at": _clock_now().isoformat()}
         except Exception as e:      # 瞬时失败不缓存，下次打开再试
-            return {"text": template_narrative(d) + f"\n（大模型调用失败：{e}）", "source": "template", "fp": fp, "at": datetime.now().isoformat()}
+            return {"text": template_narrative(d) + f"\n（大模型调用失败：{e}）", "source": "template", "fp": fp, "at": _clock_now().isoformat()}
     else:
-        out = {"text": template_narrative(d), "source": "template", "fp": fp, "at": datetime.now().isoformat()}
+        out = {"text": template_narrative(d), "source": "template", "fp": fp, "at": _clock_now().isoformat()}
     store.set_state(key, out)
     return out
 
@@ -180,5 +187,5 @@ def ask(settings: Settings, store: Store, suspect_id: str, question: str) -> Dic
     else:
         text, source = template_answer(d, question), "template"
     store.execute("INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) VALUES (?,?,?,?,?,?,?)",
-                  (suspect_id, "assistant", "note", None, None, f"问：{question}\n答：{text}", datetime.now().isoformat()))
+                  (suspect_id, "assistant", "note", None, None, f"问：{question}\n答：{text}", _clock_now().isoformat()))
     return {"text": text, "source": source}

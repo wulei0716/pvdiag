@@ -29,6 +29,13 @@ from ..models import Cause, Grade, Signature
 from .base import Agent, AgentContext, AgentResult
 from .baseline import BaselineAgent
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 TUNABLE = {
     "thresholds.fault_floor": float,
     "thresholds.fault_persist_days": int,
@@ -244,7 +251,7 @@ class TuningAgent(Agent):
                     "INSERT INTO param_changes (run_date, param, old_value, new_value, reason, metrics_json, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
                     (ctx.run_date.isoformat(), k, json.dumps(cur["params"][k]), json.dumps(v),
                      f"影子回放 F1 {cur['f1']:.2f}→{best['f1']:.2f}", json.dumps({"before": cur, "after": best}, ensure_ascii=False), status,
-                     datetime.now().isoformat()))
+                     _clock_now().isoformat()))
 
     def apply(self, ctx: AgentContext, best: Dict, cur: Dict) -> str:
         from .review import ReviewAgent
@@ -255,13 +262,13 @@ class TuningAgent(Agent):
             if cur["params"][k] == v:
                 continue
             ctx.store.execute("INSERT OR REPLACE INTO param_overrides (param, value_json, updated_at, source) VALUES (?,?,?,?)",
-                              (k, json.dumps(v), datetime.now().isoformat(), "autotune"))
+                              (k, json.dumps(v), _clock_now().isoformat(), "autotune"))
             ctx.store.execute(
                 "INSERT INTO param_changes (run_date, param, old_value, new_value, reason, metrics_json, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
                 (ctx.run_date.isoformat(), k, json.dumps(cur["params"][k]), json.dumps(v),
                  f"影子回放 F1 {cur['f1']:.2f}→{best['f1']:.2f}",
                  json.dumps({"before": cur, "after": best, "before_confirm_rate_b": before_b,
-                             "n_reviews_before": st.get("n_reviewed", 0)}, ensure_ascii=False), "applied", datetime.now().isoformat()))
+                             "n_reviews_before": st.get("n_reviewed", 0)}, ensure_ascii=False), "applied", _clock_now().isoformat()))
             set_param(ctx.settings, k, v)           # 当天后续智能体立即用新口径
             changed.append(f"{k} {cur['params'][k]}→{v}")
         ctx.store.set_state("tuning:last_change", {"at": ctx.run_date.isoformat(), "params": best["params"]})
@@ -287,9 +294,9 @@ class TuningAgent(Agent):
         if after_b < before_b - cfg.rollback_confirm_drop:
             old = json.loads(c["old_value"])
             ctx.store.execute("INSERT OR REPLACE INTO param_overrides (param, value_json, updated_at, source) VALUES (?,?,?,?)",
-                              (c["param"], json.dumps(old), datetime.now().isoformat(), "rollback"))
+                              (c["param"], json.dumps(old), _clock_now().isoformat(), "rollback"))
             ctx.store.execute("UPDATE param_changes SET status='rolled_back', rolled_back_at=? WHERE change_id=?",
-                              (datetime.now().isoformat(), int(c["change_id"])))
+                              (_clock_now().isoformat(), int(c["change_id"])))
             set_param(ctx.settings, c["param"], old)
             ctx.store.set_state("tuning:last_change", {"at": ctx.run_date.isoformat(), "rollback": c["param"]})
             return {"rolled_back": True, "param": c["param"], "old_value": old,
@@ -322,5 +329,5 @@ class TuningAgent(Agent):
         ctx.store.execute(
             "INSERT INTO param_changes (run_date, param, old_value, new_value, reason, metrics_json, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
             (ctx.run_date.isoformat(), "thresholds.fault_floor", json.dumps(f0), json.dumps(f1), f"现场漏报 {missed} 起",
-             json.dumps({"estimated_extra_alarms": extra}), "proposed", datetime.now().isoformat()))
+             json.dumps({"estimated_extra_alarms": extra}), "proposed", _clock_now().isoformat()))
         return {"param": "thresholds.fault_floor", "from": f0, "to": f1, "estimated_extra_alarms": extra, "text": text}

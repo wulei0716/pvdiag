@@ -14,6 +14,13 @@ from typing import Dict, List
 from .config import Settings
 from .storage import SCHEMA_VERSION, Store
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from .clock import now as _now
+    return _now()
+
+
+
 
 def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[Dict]:
     checks: List[Dict] = []
@@ -111,7 +118,7 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     add("日志体积", *_logs_check(settings))
 
     # 落库
-    now = datetime.now().isoformat()
+    now = _clock_now().isoformat()
     store.execute("DELETE FROM health_checks WHERE run_date=?", (run_date.isoformat(),))
     store.executemany("INSERT INTO health_checks (run_date, name, status, detail, created_at) VALUES (?,?,?,?,?)",
                       [(run_date.isoformat(), c["name"], c["status"], c["detail"], now) for c in checks])
@@ -161,7 +168,7 @@ def _backup_check(settings: Settings) -> tuple[str, str]:
     path = latest_backup(settings)
     if path is None:
         return "warn", "还没有数据库备份：建议每天跑 `pvdiag backup`（VACUUM INTO，冷拷贝会漏 WAL）"
-    age = (datetime.now() - datetime.fromtimestamp(path.stat().st_mtime)).days
+    age = (_clock_now() - datetime.fromtimestamp(path.stat().st_mtime)).days
     status = "ok" if age <= 2 else ("warn" if age <= 7 else "fail")
     return status, f"最近备份 {path.name}（{age} 天前，{path.stat().st_size / 1e6:.1f} MB）"
 

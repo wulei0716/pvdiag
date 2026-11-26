@@ -16,6 +16,13 @@ import pandas as pd
 
 from .base import Agent, AgentContext, AgentResult
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 
 def psi(expected: np.ndarray, actual: np.ndarray, bins: int = 10) -> float:
     """Population Stability Index：>0.25 视为显著漂移"""
@@ -74,7 +81,7 @@ class MonitorAgent(Agent):
                 v = json.loads(r["value_json"]) if r["value_json"] else None
                 exp = v.get("expires") if isinstance(v, dict) else None
                 tokens[r["key"]] = exp
-                if exp and datetime.fromisoformat(exp) < datetime.now() + timedelta(hours=6):
+                if exp and datetime.fromisoformat(exp) < _clock_now() + timedelta(hours=6):
                     res.alerts.append(f"{r['key']} 即将/已经失效（{exp}），阳光平台需业主重新授权")
         hq = ctx.settings.platforms.huawei
         for k, used in quota.items():
@@ -93,7 +100,7 @@ class MonitorAgent(Agent):
                       "min_labels_for_ml": ctx.settings.confidence.min_labels_for_ml}
         if not mr.empty:
             trained = datetime.fromisoformat(mr["trained_at"].iloc[0])
-            model_info["days_since_trained"] = (datetime.now() - trained).days
+            model_info["days_since_trained"] = (_clock_now() - trained).days
             if model_info["days_since_trained"] >= ctx.settings.confidence.retrain_every_days:
                 res.alerts.append(f"模型 {model_info['active']} 已 {model_info['days_since_trained']} 天未重训（周期 {ctx.settings.confidence.retrain_every_days} 天）")
         recent = ctx.store.query("SELECT dev_today FROM baselines WHERE date>? AND weather_tag='clear' AND dev_today IS NOT NULL",

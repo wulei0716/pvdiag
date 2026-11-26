@@ -21,6 +21,13 @@ import pandas as pd
 from ..models import Action, Cause, Grade, Signature, SuspectStatus
 from .base import Agent, AgentContext, AgentResult
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 FEATURES = ["dev_today", "dev_vs_own", "dev_roll7", "persist_days_5", "persist_days_3", "baseline_n", "group_n",
             "zero_all_day", "stuck", "voltage_offset", "dip_depth", "dip_len_h", "dip_center_h", "outside_dip_ratio",
             "constant_offset", "ratio_mean", "ratio_std", "am_pm_skew", "overcast_dev", "known_shading",
@@ -203,7 +210,7 @@ class ClassifyAgent(Agent):
             verdicts.append({
                 "suspect_id": s["suspect_id"], "model_version": mv, "cause": cause, "confidence": conf, "action": action,
                 "explanation": expl, "proba_json": json.dumps(proba, ensure_ascii=False),
-                "novelty_score": novelty.get(s.get("string_id")), "created_at": datetime.now().isoformat(),
+                "novelty_score": novelty.get(s.get("string_id")), "created_at": _clock_now().isoformat(),
             })
         # ---- 无监督兜底：不在嫌疑表里但孤立森林打分很低的串 → E 级观察
         extra = self._novelty_suspects(ctx, novelty, set(susp["string_id"].dropna()))
@@ -213,7 +220,7 @@ class ClassifyAgent(Agent):
                 verdicts.append({"suspect_id": e["suspect_id"], "model_version": "isolation-forest", "cause": Cause.UNKNOWN.value,
                                  "confidence": 0.3, "action": Action.OBSERVE.value,
                                  "explanation": f"无监督异常分 {novelty[e['string_id']]:.3f}（越低越异常），规则未命中，疑新模式，入观察",
-                                 "proba_json": "{}", "novelty_score": novelty[e["string_id"]], "created_at": datetime.now().isoformat()})
+                                 "proba_json": "{}", "novelty_score": novelty[e["string_id"]], "created_at": _clock_now().isoformat()})
         if verdicts:
             ctx.store.upsert_df("verdicts", pd.DataFrame(verdicts))
         by_action = pd.Series([v["action"] for v in verdicts]).value_counts().to_dict() if verdicts else {}
@@ -416,7 +423,7 @@ class ClassifyAgent(Agent):
             if inc and inc.get("accuracy") is not None and ch_acc < inc["accuracy"] - c.promote_tolerance:
                 verdict_ok, why = False, why + [f"挑战者准确率 {ch_acc:.0%} 低于现役模型 {inc['accuracy']:.0%}"]
         promote = verdict_ok or force
-        stamp = f"{datetime.now():%Y%m%d%H%M%S}"
+        stamp = f"{_clock_now():%Y%m%d%H%M%S}"
         model = MLModel.train(X, y, stamp)          # 最终模型用全部标注训练
         path = ctx.settings.models_dir / f"{model.version}.joblib"
         model.save(path)
@@ -428,10 +435,10 @@ class ClassifyAgent(Agent):
         ctx.store.execute(
             "INSERT OR REPLACE INTO model_registry (model_version, trained_at, n_labels, classes_json, metrics_json, path, active, status, holdout_json) "
             "VALUES (?,?,?,?,?,?,?,?,?)",
-            (model.version, datetime.now().isoformat(), n, json.dumps(model.classes, ensure_ascii=False),
+            (model.version, _clock_now().isoformat(), n, json.dumps(model.classes, ensure_ascii=False),
              json.dumps(metrics, ensure_ascii=False, default=str), str(path), int(promote), status,
              json.dumps(exam, ensure_ascii=False, default=str)))
-        ctx.store.set_state("model:last_train", {"at": datetime.now().isoformat(), "n_labels": n, "version": model.version, "promoted": promote})
+        ctx.store.set_state("model:last_train", {"at": _clock_now().isoformat(), "n_labels": n, "version": model.version, "promoted": promote})
         return {"trained": True, "promoted": promote, "version": model.version, "n_labels": n, "exam": exam,
                 "cv_accuracy": ch_acc, "classes": model.classes, "feature_importance": model.feature_importance(),
                 "reason": reason, "rejected_because": why}
@@ -451,7 +458,7 @@ class ClassifyAgent(Agent):
         if new_labels >= c.retrain_min_new_labels:
             return True, f"新增标注 {new_labels} ≥ {c.retrain_min_new_labels}"
         if last.get("at"):
-            days = (datetime.now() - datetime.fromisoformat(last["at"])).days
+            days = (_clock_now() - datetime.fromisoformat(last["at"])).days
             if days >= c.retrain_every_days and new_labels >= 5:
                 return True, f"距上次训练 {days} 天且新增标注 {new_labels}"
         if drift_psi is not None and not np.isnan(drift_psi) and drift_psi > c.drift_psi_retrain and new_labels >= 5:
@@ -522,5 +529,5 @@ class ClassifyAgent(Agent):
                         "rule_cause": Cause.UNKNOWN.value, "dev_today": None, "persist_days": 0,
                         "signature_json": Signature(notes=[f"孤立森林异常分 {score:.3f}"]).model_dump_json(),
                         "low_confidence": 1, "archived_shading": 0, "status": SuspectStatus.OPEN.value,
-                        "created_at": datetime.now().isoformat()})
+                        "created_at": _clock_now().isoformat()})
         return out

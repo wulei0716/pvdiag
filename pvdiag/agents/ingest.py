@@ -20,6 +20,13 @@ from ..adapters.base import PlatformAuthorizationError
 from ..features import (compute_inverter_daily, compute_station_daily, compute_string_daily, station_noon_cv)
 from .base import Agent, AgentContext, AgentResult
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 
 class IngestAgent(Agent):
     name = "ingest"
@@ -111,7 +118,7 @@ class IngestAgent(Agent):
                 incomplete = True
                 self._record_failure(ctx, sid, "拉取失败 " + "；".join(failed_ranges)[:300], res)
             if ok_any:
-                ctx.store.set_state(f"ingest:{sid}:last_ok", {"date": ctx.run_date.isoformat(), "at": datetime.now().isoformat()})
+                ctx.store.set_state(f"ingest:{sid}:last_ok", {"date": ctx.run_date.isoformat(), "at": _clock_now().isoformat()})
                 if not failed_ranges:
                     ctx.store.set_state(f"ingest:{sid}:failures", 0)
                     ctx.store.resolve_alerts(source=self.name, contains=sid)   # 拉数恢复 → 旧失败告警自愈

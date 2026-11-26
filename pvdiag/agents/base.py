@@ -11,6 +11,13 @@ from typing import Any, Dict, List, Optional
 from ..config import Settings
 from ..storage import Store
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 
 @dataclass
 class AgentResult:
@@ -45,7 +52,7 @@ class Agent(ABC):
     def run(self, ctx: AgentContext) -> AgentResult: ...
 
     def __call__(self, ctx: AgentContext) -> AgentResult:
-        started = datetime.now()
+        started = _clock_now()
         ctx.logger.info("▶ %s (%s) run_date=%s", self.name, self.stage, ctx.run_date)
         try:
             res = self.run(ctx)

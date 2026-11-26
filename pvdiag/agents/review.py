@@ -17,6 +17,13 @@ from ..connections import latest_unused_inputs
 from ..models import Action, Cause, Grade, REJECT_REASONS, SuspectStatus
 from .base import Agent, AgentContext, AgentResult
 
+def _clock_now():
+    """审计时间戳统一按站点时区（展示一致；业务日期见 clock.today）"""
+    from ..clock import now as _now
+    return _now()
+
+
+
 
 class ReviewAgent(Agent):
     name = "review"
@@ -71,7 +78,7 @@ class ReviewAgent(Agent):
         cause = true_cause or row["rule_cause"].iloc[0]
         decision = "modify" if (true_cause and true_cause != row["rule_cause"].iloc[0]) else "confirm"
         store.execute("INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) VALUES (?,?,?,?,?,?,?)",
-                      (suspect_id, reviewer, decision, cause, None, note, datetime.now().isoformat()))
+                      (suspect_id, reviewer, decision, cause, None, note, _clock_now().isoformat()))
         store.execute("UPDATE suspects SET status=?, rule_cause=? WHERE suspect_id=?", (SuspectStatus.CONFIRMED.value, cause, suspect_id))
 
     @staticmethod
@@ -79,7 +86,7 @@ class ReviewAgent(Agent):
         if reason not in REJECT_REASONS:
             reason = "其他" if not reason else reason
         store.execute("INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) VALUES (?,?,?,?,?,?,?)",
-                      (suspect_id, reviewer, "reject", Cause.NORMAL.value, reason, note, datetime.now().isoformat()))
+                      (suspect_id, reviewer, "reject", Cause.NORMAL.value, reason, note, _clock_now().isoformat()))
         store.execute("UPDATE suspects SET status=? WHERE suspect_id=?", (SuspectStatus.REJECTED.value, suspect_id))
 
     # ------------------------------------------------------------------ 统计与调优建议
