@@ -264,6 +264,36 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 <p class="small muted" style="margin-top:10px">确认 = 真实异常（可改原因）；驳回 = 误报（选原因）。两者都写入标注库，是 AI 模型的训练数据。近 30 天已复核 {{ stats.n_reviewed }} 条{% if stats.confirm_rate is not none %}，确认率 {{ (stats.confirm_rate*100)|num(0) }}%{% endif %}。</p>
 {% endblock %}"""
 
+STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title %}{{ st.name or st.station_id }}{% endblock %}{% block body %}
+<div class="top"><h1>{{ st.name or st.station_id }}</h1><span class="sub">{{ st.station_id }} · {{ st.platform }} · {{ st.region or '—' }} · 装机 {{ st.capacity_kwp or '—' }} kWp</span>
+  <div class="right"><a class="btn sm" href="/strings?station={{ st.station_id }}">组串热力图</a><a class="btn sm" href="/calendar?station={{ st.station_id }}">月度日历</a><a class="btn sm" href="/">← 看板</a></div></div>
+<div class="kpis">
+  <div class="kpi fault"><div class="v">{{ kpi.lost_yuan | num(0) }}<small>元</small></div><div class="l">待修复损失</div></div>
+  <div class="kpi low"><div class="v">{{ kpi.open_cases }}</div><div class="l">在办案例</div></div>
+  <div class="kpi"><div class="v">{{ kpi.strings }}</div><div class="l">组串 / {{ kpi.inverters }} 台逆变器</div></div>
+  <div class="kpi"><div class="v">{{ kpi.latest or '—' }}</div><div class="l">最后数据（时延 {{ kpi.lag if kpi.lag is not none else '—' }} 天）</div></div>
+  <div class="kpi"><div class="v">{{ kpi.weather }}</div><div class="l">最近天气标记</div></div>
+</div>
+<section class="grid cols-2">
+  <div class="panel"><h2>近 30 天每日损失<span class="hint">缺口 = 该日无晴好天数据</span></h2>{{ chart_loss | safe }}</div>
+  <div class="panel"><h2>在办案例：原因分布</h2>{{ chart_cause | safe }}</div>
+</section>
+<section class="grid cols-2" style="margin-top:16px">
+  <div class="panel"><h2>逆变器<span class="hint">最新机间互比偏差</span></h2>
+    <table><thead><tr><th>逆变器</th><th>串数</th><th>在办</th><th>最新偏差</th><th>天气</th></tr></thead><tbody>
+    {% for i in inverters %}<tr><td class="id">{{ i.inverter_id }}</td><td class="num">{{ i.n }}</td>
+      <td class="num {% if i.cases %}neg{% endif %}">{{ i.cases }}</td>
+      <td class="num">{{ i.dev | pct if i.dev is not none else '—' }}</td><td class="small">{{ i.weather or '—' }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  <div class="panel"><h2>最近的案例</h2>
+    <table><thead><tr><th>对象</th><th>分级</th><th>原因</th><th>偏差</th><th>日期</th></tr></thead><tbody>
+    {% for c in cases %}<tr><td class="id"><a href="/suspect/{{ c.suspect_id }}">{{ c.string_id or c.inverter_id }}</a></td>
+      <td><span class="grade g{{ c.grade }}">{{ c.grade }}</span></td><td class="small">{{ c.rule_cause }}</td>
+      <td class="num">{{ c.dev_today | pct if c.dev_today is not none else '—' }}</td><td class="small">{{ c.date }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}"""
+
 SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}{{ s.string_id or s.inverter_id }}{% endblock %}{% block body %}
 <div class="top"><span class="grade g{{s.grade}}" style="height:28px;min-width:28px;font-size:14px">{{s.grade}}</span><h1 class="id">{{ s.string_id or s.inverter_id ~ '（整机）' }}</h1>
  <span class="sub">{{ s.station_id }} · 案例 {{ s.suspect_id }}</span>
@@ -471,7 +501,7 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
 
 HEATMAP_LEGEND = """<div class="legend"><span><i style="background:var(--c-cell-ok)"></i>偏差 &gt; -3%</span><span><i style="background:var(--c-cell-watch)"></i>−5% &lt; 偏差 ≤ −3%</span><span><i style="background:var(--c-cell-low)"></i>−15% &lt; 偏差 ≤ −5%</span><span><i style="background:var(--c-cell-bad)"></i>−50% &lt; 偏差 ≤ −15%</span><span><i style="background:var(--c-cell-dead)"></i>0 电流 / 偏差 ≤ −50%</span><span><i style="background:var(--c-cell-sampled)"></i>已采样 · 待基线</span><span><i style="background:var(--c-cell-na)"></i>无数据</span><span><i class="ring"></i>A 级在办</span><span><i class="ringb"></i>B 级在办</span><span>点格子看单串详情</span></div>"""
 
-TEMPLATES = {"heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
+TEMPLATES = {"station.html": STATION, "heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
              "suspect.html": SUSPECT, "workorders.html": WORKORDERS, "workorder.html": WORKORDER, "report.html": REPORT}
 
 TEMPLATES["interval_reports.html"] = r"""{% extends "base.html" %}{% set active="interval_reports" %}{% block title %}周期简报{% endblock %}{% block body %}

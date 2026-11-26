@@ -61,7 +61,7 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
 <section class="grid cols-2" style="margin-top:16px">
   <div class="panel"><h2>数据与管道健康<span class="hint">技术视图：每站最后数据、连续失败、智能体状态</span></h2>
     <table><thead><tr><th>电站</th><th>最后数据</th><th>时延</th><th>状态</th><th>拉数失败</th></tr></thead><tbody>
-    {% for s in stations_health %}<tr><td class="id">{{ s.station_id }}</td><td>{{ s.latest_feature or '—' }}</td>
+    {% for s in stations_health %}<tr><td class="id"><a href="/station/{{ s.station_id }}">{{ s.station_id }}</a></td><td>{{ s.latest_feature or '—' }}</td>
       <td>{{ s.lag_days if s.lag_days is not none else '—' }} 天</td>
       <td><span class="chip {% if s.fresh %}ok{% elif s.has_data %}warn{% else %}dim{% endif %}">{{ s.state }}</span></td>
       <td>{{ s.ingest_failures }}</td></tr>{% endfor %}

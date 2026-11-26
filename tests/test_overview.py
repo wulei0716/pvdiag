@@ -144,3 +144,17 @@ def test_health_page_shows_trend_and_failing_checks(tmp_path):
     assert "系统自检" in html and "近 30 天检查结果走势" in html
     assert "数据新鲜度 S1" in html and "连续无失败天数" in html
     assert html.count("<svg") >= 1
+
+
+def test_station_page_renders_kpis_and_inverters(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    client = TestClient(create_app(settings))
+    r = client.get("/station/S1")
+    assert r.status_code == 200
+    for text in ("待修复损失", "在办案例", "逆变器", "最近的案例"):
+        assert text in r.text, text
+    assert r.text.count("<svg") >= 2          # 损失趋势 + 原因分布
+    assert client.get("/station/NOPE").status_code == 404
+    assert 'href="/station/S1"' in client.get("/overview").text

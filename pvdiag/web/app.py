@@ -288,6 +288,57 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       trend_svg=bar_chart(trend["labels"], trend["dev"], trend["weather"], "互比偏差 %（虚线 -3% / -5%）"),
                       events=events.pipe(recs))
 
+    # ------------------------------------------------------------------ 单站详情
+    @app.get("/station/{station_id}", response_class=HTMLResponse)
+    def station_page(station_id: str):
+        st = store.query("SELECT * FROM stations WHERE station_id=?", (station_id,))
+        if st.empty:
+            raise HTTPException(404, "电站不存在")
+        st = st.iloc[0].to_dict()
+        strings = store.strings(station_id)
+        inverters = store.inverters(station_id)
+        latest = station_latest(station_id)
+        ops = store.query(
+            "SELECT rule_cause, COUNT(*) n FROM suspects WHERE station_id=? AND status IN "
+            "('open','reviewing','confirmed','dispatched') AND grade!='已备案' GROUP BY rule_cause ORDER BY n DESC",
+            (station_id,))
+        active = store.query("SELECT inverter_id, COUNT(*) n FROM suspects WHERE station_id=? AND scope='string' "
+                             "AND status IN ('open','reviewing','confirmed','dispatched') GROUP BY inverter_id",
+                             (station_id,)).set_index("inverter_id")["n"].to_dict() if inverters.size else {}
+        latest_ib = store.query(
+            "SELECT b.inverter_id, b.inv_dev, b.weather_tag FROM inverter_baselines b JOIN inverters i USING(inverter_id) "
+            "WHERE i.station_id=? AND b.date=(SELECT MAX(date) FROM inverter_baselines)", (station_id,))
+        dev_by = {r.inverter_id: (r.inv_dev, r.weather_tag) for r in latest_ib.itertuples()}
+        inv_rows = []
+        for r in inverters.itertuples():
+            d, w = dev_by.get(r.inverter_id, (None, None))
+            inv_rows.append({"inverter_id": r.inverter_id,
+                             "n": int((strings["inverter_id"] == r.inverter_id).sum()),
+                             "cases": int(active.get(r.inverter_id, 0)),
+                             "dev": None if d is None or pd.isna(d) else float(d), "weather": w})
+        loss_rows = store.query(
+            "SELECT l.date d, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+            "WHERE s.station_id=? AND l.date>=? GROUP BY l.date ORDER BY l.date",
+            (station_id, (date.today() - timedelta(days=30)).isoformat()))
+        days = loss_rows["d"].tolist()
+        chart_loss = line_chart([d[5:] for d in days], [{"label": "损失 元", "data": [round(float(v), 1) for v in loss_rows["v"]]}],
+                                "每日未修复损失（元）", "元", label_every=5) if days else '<p class="empty">近 30 天没有损失记录</p>'
+        chart_cause = hbar_chart([{"label": r.rule_cause, "value": int(r.n)} for r in ops.itertuples()],
+                                 unit=" 个") if not ops.empty else '<p class="empty">没有在办案例</p>'
+        kpi = {"lost_yuan": float(store.scalar(
+            "SELECT SUM(l.lost_yuan) FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+            "WHERE s.station_id=? AND s.status IN ('open','reviewing','confirmed','dispatched')", (station_id,)) or 0),
+            "open_cases": int(sum(active.values())), "strings": int(len(strings)), "inverters": int(len(inverters)),
+            "latest": latest, "lag": (date.today() - date.fromisoformat(latest)).days if latest else None,
+            "weather": WEATHER_CN.get((store.scalar(
+                "SELECT weather_tag FROM station_daily WHERE station_id=? AND date=?", (station_id, latest)) or ""), "—")}
+        cases = store.query(
+            "SELECT suspect_id, string_id, inverter_id, grade, rule_cause, dev_today, date FROM suspects "
+            "WHERE station_id=? AND status IN ('open','reviewing','confirmed','dispatched') "
+            "ORDER BY CASE grade WHEN 'A' THEN 0 WHEN 'B' THEN 1 ELSE 2 END, dev_today LIMIT 12", (station_id,))
+        return render("station.html", st=st, kpi=kpi, chart_loss=chart_loss, chart_cause=chart_cause,
+                      inverters=inv_rows, cases=cases.pipe(recs))
+
     # ------------------------------------------------------------------ 复核
     @app.get("/api/interval-points/{string_id}")
     def interval_points(string_id: str, day: date):
