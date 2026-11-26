@@ -339,6 +339,18 @@ class WorkOrderAgent(Agent):
             *[f"{i + 1}. {c}" for i, c in enumerate(json.loads(wo["checklist_json"]))],
             "", "处理后请回填：实际原因 / 处理动作 / 照片（系统将在 3 个晴好天后自动复查偏差是否归零）",
         ]
+        # 经验库：同类案例现场最后是怎么修的（来自工单回填），现场打开工单就能看到
+        try:
+            from ..insights import similar_actions, similar_causes
+            actions = similar_actions(store, wo["cause"])
+            causes = similar_causes(store, wo["cause"])
+            if actions or causes:
+                lines += ["", "**同类案例的现场处置（历史沉淀，供参考）**："]
+                lines += [f"{i + 1}. {a['action']}（{a['n']} 次）" for i, a in enumerate(actions)]
+                if causes:
+                    lines.append("被人工纠正后的真实原因：" + "；".join(f"{c['cause']}（{c['n']} 次）" for c in causes))
+        except Exception:
+            pass
         return "\n".join(lines)
 
     def _channel(self, ctx: AgentContext) -> DispatchChannel:

@@ -103,3 +103,24 @@ def test_preventive_drafts_are_created_once_and_stay_draft(tmp_path):
     assert row["status"] == "draft" and row["dispatch_result"] == "preventive:pending"
     assert "预测性维护" in row["symptom"] and row["cause"] == "组件衰减/积灰"
     assert create_preventive_drafts(store, s, limit=5) == []      # 幂等：已有工单就不再生成
+
+
+def test_workorder_body_includes_field_experience_and_loss_estimate(tmp_path):
+    from pvdiag.agents.workorder import WorkOrderAgent
+    from pvdiag.insights import create_preventive_drafts
+    devs = [-(0.010 + 0.003 * k) for k in range(12)]
+    s, store = _env(tmp_path, devs)
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,persist_days,status) VALUES ('p','s1','I','S1','2026-11-26','2026-11-20','string',"
+                  "'B','组件衰减/积灰',3,'reviewing')")
+    store.execute("INSERT INTO daily_features (string_id,date,day_energy_kwh) VALUES ('s1','2026-11-26',100.0)")
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,persist_days,status) VALUES ('p0','s9','I','S1','2026-11-01','2026-11-01','string',"
+                  "'B','组件衰减/积灰',3,'done')")
+    store.execute("INSERT INTO workorders (wo_id,station_id,suspect_ids_json,string_ids_json,cause,status,field_action) "
+                  "VALUES ('W1','S1','[\"p0\"]','[\"s9\"]','组件衰减/积灰','verified','全站清洗')")
+    create_preventive_drafts(store, s, limit=5)
+    wo = store.query("SELECT * FROM workorders WHERE dispatch_result='preventive:pending'").iloc[0].to_dict()
+    assert wo["loss_kwh_per_day"] > 0 and wo["loss_yuan_total"] > 0        # 5% × 100 kWh
+    body = WorkOrderAgent.render(store, wo)
+    assert "同类案例的现场处置" in body and "全站清洗" in body

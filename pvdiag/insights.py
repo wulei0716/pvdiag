@@ -213,6 +213,13 @@ def create_preventive_drafts(store, settings, *, limit: int = 10, max_eta_days: 
                    f"（R²={r['r2']}，可信度 {r['confidence']}），预计 {r['eta_days']} 天后跌破阈值")
         checklist = ["核对组件表面清洁度与遮挡变化", "检查该串 MC4 接头/保险丝是否发热变色",
                      "对比同机其它串电压确认串长一致", "处理后连续 2 个晴好天复查偏差是否回升"]
+        # 估算不修的代价：按"掉到阈值 −5%"折算到该串最近一个晴好天的发电量
+        energy = store.scalar("SELECT day_energy_kwh FROM daily_features WHERE string_id=? AND day_energy_kwh>0 "
+                              "ORDER BY date DESC LIMIT 1", (sid,))
+        price = settings.loss.tou_price.get("flat", settings.loss.default_price_yuan_per_kwh)
+        kwh_day = round(float(energy) * 0.05, 2) if energy else 0.0
+        kwh_total = round(kwh_day * settings.loss.expected_fault_days_default, 1)
+        yuan_total = round(kwh_total * price, 1)
         store.execute(
             "INSERT INTO workorders (wo_id,station_id,roof_area,suspect_ids_json,string_ids_json,cause,symptom,"
             "checklist_json,loss_kwh_per_day,loss_kwh_total,loss_yuan_total,priority,status,channel,dispatch_result,created_at) "
@@ -220,7 +227,7 @@ def create_preventive_drafts(store, settings, *, limit: int = 10, max_eta_days: 
             (wo_id, store.scalar("SELECT station_id FROM strings WHERE string_id=?", (sid,)), roof, "[]",
              pd.Series([sid]).to_json(orient="values", force_ascii=False),
              "组件衰减/积灰", symptom, pd.Series(checklist).to_json(orient="values", force_ascii=False),
-             0.0, 0.0, 0.0, float(max(r["eta_days"] and (30 - r["eta_days"]), 0)), "draft", "dryrun",
+             kwh_day, kwh_total, yuan_total, float(max(30 - (r["eta_days"] or 30), 0)), "draft", "dryrun",
              "preventive:pending", datetime.now().isoformat(timespec="seconds")))
         created.append(wo_id)
     return created
