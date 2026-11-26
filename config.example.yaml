@@ -61,6 +61,8 @@ dispatch:
   mode: gated                # draft: 永远草稿；auto: 门控通过即自动；gated: 连续达标自动放开、恶化自动收回（默认）
   channel: dryrun            # dryrun（写 outbox/*.md）| wecom（企业微信群机器人）
   wecom_webhook: null        # https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxxx
+  direct_known_events: false        # 证据充分的断线自动建单；采样冻结或缺测自动标注
+  station_wecom_webhook_env: {}    # 电站 ID 映射到存放该站企业微信群机器人地址的环境变量名
   auto_gate_fa_rate_max: 0.10
   auto_gate_min_reviews: 30
   gate_open_streak_days: 7   # gated：门控连续 7 个运行日通过才放开自动派单
@@ -142,3 +144,10 @@ platforms:
 #   csv:     { root: ./import }     # 对接已有拉数脚本的落地文件
 #   任意平台可加 fallback_csv_root: ./import —— 云平台连续拉取失败时自动降级读本地落地文件（自愈）
 #   新站第一次拉到数据而档案为空 → 自动建档案骨架（string_id/inverter_id/pv_index/mppt）；组件数/朝向用 pvdiag platform hints（华为 MPPT 容量反推）或 import-profiles 补
+
+# 15 分钟历史监测；开启后正式事件由周期判定生成，原日巡检继续计算趋势。
+interval_monitoring: false
+interval_quality: {}
+interval_daily: {}
+interval_rules: {}
+interval_dispatch: {}

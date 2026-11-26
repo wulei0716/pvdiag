@@ -30,6 +30,10 @@ class FetchResult:
     notes: List[str] = field(default_factory=list)
 
 
+class PlatformAuthorizationError(RuntimeError):
+    """The platform requires credentials, renewed consent, or access permissions."""
+
+
 class PlatformAdapter(ABC):
     platform: str = "base"
 
@@ -61,6 +65,10 @@ class PlatformAdapter(ABC):
         if df.empty:
             return pd.DataFrame(columns=STRING_COLS)
         df = df.copy()
+        if "source" in df:
+            df = df[~df["source"].astype(str).str.lower().isin(["realtime", "real_time", "live"])]
+        if "is_realtime" in df:
+            df = df[~df["is_realtime"].astype(str).str.lower().isin(["true", "1", "1.0", "yes"])]
         if "power_w" in df.columns:                      # 优化器/微逆：功率 → 等效电流
             p = pd.to_numeric(df["power_w"], errors="coerce")
             v = pd.to_numeric(df["voltage_v"], errors="coerce") if "voltage_v" in df.columns else pd.Series(np.nan, index=df.index)
@@ -73,18 +81,22 @@ class PlatformAdapter(ABC):
         for c in ("current_a", "voltage_v"):
             if c not in df.columns:
                 df[c] = np.nan
-        df = df[STRING_COLS].copy()
-        df["ts"] = pd.to_datetime(df["ts"]).dt.floor("5min")   # 时钟漂移对齐到 5 分钟格
+        extra = ["poa_w_m2", "cell_temp_c", "maintenance", "clipped", "estimated", "offline", "power_w",
+                 "source_type", "clock_offset_s", "source", "is_realtime"]
+        df = df[STRING_COLS + [c for c in extra if c in df]].copy()
+        df["ts"] = pd.to_datetime(df["ts"], errors="coerce")   # 保留历史源时间，按判定周期对齐
         df["current_a"] = pd.to_numeric(df["current_a"], errors="coerce")
         df["voltage_v"] = pd.to_numeric(df["voltage_v"], errors="coerce")
-        df = df.dropna(subset=["ts"]).drop_duplicates(subset=["string_id", "ts"], keep="last")
+        keys = ["string_id", "ts"] + (["source_type"] if "source_type" in df else [])
+        df = df.dropna(subset=["ts"]).drop_duplicates(subset=keys, keep="last")
         return df.sort_values(["string_id", "ts"]).reset_index(drop=True)
 
     @staticmethod
     def normalize_inverters(df: pd.DataFrame) -> pd.DataFrame:
         if df.empty:
             return pd.DataFrame(columns=INVERTER_COLS)
-        df = df.reindex(columns=INVERTER_COLS).copy()
+        extra = [c for c in ("pdc_kw", "daily_ac_kwh", "clipped", "offline", "maintenance") if c in df]
+        df = df.reindex(columns=INVERTER_COLS + extra).copy()
         df["ts"] = pd.to_datetime(df["ts"]).dt.floor("5min")
         df["pac_kw"] = pd.to_numeric(df["pac_kw"], errors="coerce")
         df = df.dropna(subset=["ts"]).drop_duplicates(subset=["inverter_id", "ts"], keep="last")

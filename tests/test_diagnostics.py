@@ -197,3 +197,47 @@ def test_empty_mppt_input_not_open_circuit(tmp_path):
     assert not oc.empty and oc["grade"].iloc[0] == "A" and oc["rule_cause"].iloc[0] == Cause.OPEN_CIRCUIT.value, susp.to_dict("records")
     ei = susp[susp["string_id"] == s(1, 2)]
     assert ei.empty or ei["grade"].iloc[0] not in ("A", "B"), ei.to_dict("records")
+
+
+def test_zero_streak_requires_consecutive_adequate_days(tmp_path):
+    from pvdiag.agents.detect import DetectAgent
+    from pvdiag.storage import Store
+
+    d = date(2026, 11, 16)
+    store = Store(tmp_path / "test.sqlite", tmp_path / "samples")
+    rows = []
+    for sid, days in {"gap": [0, 2], "sparse": [0, 1], "continuous": [0, 1]}.items():
+        for offset in days:
+            rows.append({"string_id": sid, "date": (d - timedelta(days=offset)).isoformat(),
+                         "zero_all_day": 1, "stuck": 0, "n_daytime_expected": 100,
+                         "n_missing": 30 if sid == "sparse" and offset == 1 else 0})
+    zero, _ = DetectAgent._zero_stuck_streaks(pd.DataFrame(rows), store, "ST", d)
+    assert zero == {"gap": 1, "sparse": 1, "continuous": 2}
+
+
+def test_case_recovery_requires_new_observed_clear_days(tmp_path):
+    from pvdiag.agents.base import AgentContext
+    from pvdiag.agents.detect import DetectAgent
+    from pvdiag.config import Settings
+    from pvdiag.storage import Store
+
+    d = date(2026, 11, 16)
+    store = Store(tmp_path / "test.sqlite", tmp_path / "samples")
+    settings = Settings()
+    settings.dispatch.recheck_clear_days = 2
+    ctx = AgentContext(settings, store, d)
+    store.execute("INSERT INTO suspects (suspect_id, string_id, scope, grade, date, status) "
+                  "VALUES ('case','pv1','string','A','2026-11-14','open')")
+    for day in ("2026-11-13", "2026-11-15", "2026-11-16"):
+        store.execute("INSERT INTO baselines (string_id,date,weather_tag,dev_today) VALUES ('pv1',?,'clear',0)", (day,))
+        store.execute("INSERT INTO daily_features (string_id,date,zero_all_day,stuck) VALUES ('pv1',?,0,0)", (day,))
+    agent = DetectAgent()
+    agent._reconcile_cases(ctx, [], set())
+    assert store.scalar("SELECT status FROM suspects") == "open"
+    # Old normal days before the last fault cannot complete the recovery streak.
+    ctx.run_date = d - timedelta(days=1)
+    agent._reconcile_cases(ctx, [], {"pv1"})
+    assert store.scalar("SELECT status FROM suspects") == "open"
+    ctx.run_date = d
+    agent._reconcile_cases(ctx, [], {"pv1"})
+    assert store.scalar("SELECT status FROM suspects") == "closed"

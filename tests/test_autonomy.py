@@ -244,3 +244,45 @@ def test_health_checks_and_notifier(sim_env):
     c = TestClient(create_app(settings))
     r = c.get("/autonomy")
     assert r.status_code == 200 and "自主运行" in r.text and "派单门控" in r.text and "健康自检" in r.text
+
+
+def test_known_events_build_and_route_without_manual_review(tmp_path, monkeypatch):
+    from pvdiag.agents.workorder import WeComChannel
+    from pvdiag.models import Action, Signature
+
+    d = date.today() - timedelta(days=1)
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    settings.dispatch.mode = "draft"
+    settings.dispatch.direct_known_events = True
+    store = Store(settings.db_path, settings.samples_dir)
+    ctx = AgentContext(settings, store, d, ["ST"])
+    store.execute("INSERT INTO stations (station_id) VALUES ('ST')")
+    for sid, cause, sig in (
+        ("zero", Cause.OPEN_CIRCUIT, Signature(zero_all_day=True, known_event="connected_zero_output")),
+        ("frozen", Cause.DATA_ISSUE, Signature(stuck=True, known_event="frozen_current")),
+        ("uncertain", Cause.PROFILE_ERROR, Signature()),
+    ):
+        store.execute("INSERT INTO strings (string_id,station_id) VALUES (?,'ST')", (sid,))
+        store.execute("INSERT INTO suspects (suspect_id,string_id,station_id,scope,grade,rule_cause,date,status,signature_json) "
+                      "VALUES (?,?,'ST','string','A',?,?,'open',?)",
+                      (sid, sid, cause.value, d.isoformat(), sig.model_dump_json()))
+    ClassifyAgent().run(ctx)
+    actions = store.query("SELECT suspect_id, action FROM verdicts").set_index("suspect_id")["action"].to_dict()
+    assert actions == {"zero": Action.AUTO_WORKORDER.value, "frozen": Action.AUTO_LABEL.value, "uncertain": Action.REVIEW.value}
+    assert ReviewAgent.queue(store)["suspect_id"].tolist() == ["uncertain"]
+    agent = WorkOrderAgent()
+    assert agent.run(ctx).metrics["known_route_pending"] == 1
+    assert store.scalar("SELECT status FROM workorders") == "draft"
+    settings.dispatch.station_wecom_webhook_env = {"ST": "PVDIAG_TEST_ST_ROUTE"}
+    monkeypatch.setenv("PVDIAG_TEST_ST_ROUTE", "https://example.invalid/wecom")
+    delivered = []
+    def send(_channel, workorder, _text):
+        delivered.append(workorder["station_id"])
+        return "wecom:ok"
+    monkeypatch.setattr(WeComChannel, "send", send)
+    assert agent.run(ctx).metrics["sent"] == 1
+    assert agent.run(ctx).metrics["sent"] == 0
+    assert delivered == ["ST"]
+    assert store.scalar("SELECT status FROM workorders") == "sent"
+    assert store.scalar("SELECT COUNT(*) FROM reviews") == 0

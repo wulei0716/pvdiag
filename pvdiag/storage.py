@@ -6,12 +6,18 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import os
+import tempfile
 from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 import pandas as pd
+
+from .interval_schema import INTERVAL_SCHEMA
+from .interval_daily import INTERVAL_DAILY_SCHEMA
+from .interval_dispatch import DISPATCH_SCHEMA
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stations (
@@ -125,10 +131,13 @@ CREATE TABLE IF NOT EXISTS health_checks (
 
 # 老库升级：按表逐列补齐（SQLite 的 CREATE TABLE IF NOT EXISTS 不会加新列）
 _MIGRATIONS = {
-    "daily_features": {"stale_run_min": "INTEGER", "noon_zero_frac": "REAL"},
+    "daily_features": {"stale_run_min": "INTEGER", "noon_zero_frac": "REAL", "noon_low_current_v": "REAL",
+                       "noon_low_current_v_n": "INTEGER", "noon_current_valid_n": "INTEGER"},
     "baselines": {"group_noise": "REAL", "orient_exp_ratio": "REAL"},
     "station_daily": {"irradiance_source": "TEXT"},
-    "strings": {"device_type": "TEXT", "module_type": "TEXT", "n_parallel": "INTEGER"},
+    "strings": {"device_type": "TEXT", "module_type": "TEXT", "n_parallel": "INTEGER", "connection_status": "TEXT", "connection_source": "TEXT",
+                "string_voc_v": "REAL", "input_isc_a": "REAL", "module_area_m2": "REAL", "module_efficiency": "REAL",
+                "performance_ratio": "REAL", "warranty_degradation_rate": "REAL", "alpha_per_c": "REAL", "combiner_id": "TEXT"},
     "signatures": {"outage_slots": "INTEGER", "tracker_flag": "INTEGER"},
     "model_registry": {"status": "TEXT", "holdout_json": "TEXT"},
     "pipeline_runs": {"attempt": "INTEGER"},
@@ -152,7 +161,7 @@ class Store:
         self.samples_dir.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.executescript(SCHEMA)
+        self._conn.executescript(SCHEMA + INTERVAL_SCHEMA + DISPATCH_SCHEMA + INTERVAL_DAILY_SCHEMA)
         self._migrate()
 
     def _migrate(self) -> None:
@@ -245,14 +254,44 @@ class Store:
         n = 0
         for d, part in df.groupby(df["ts"].dt.date):
             path = self._part_path(kind, station_id, d)
-            if path.exists():   # 断点续拉：与已有数据合并去重
-                old = pd.read_parquet(path)
-                part = pd.concat([old, part], ignore_index=True)
-                key = ["string_id", "ts"] if kind == "string" else ["inverter_id", "ts"]
-                part = part.drop_duplicates(subset=key, keep="last")
-            part.sort_values("ts").to_parquet(path, index=False)
+            # 不同进程可能同时补拉同一站日；锁内合并，原子替换让读端只见完整文件。
+            from .filelock import file_lock
+            with file_lock(path.with_suffix(".lock")):
+                if path.exists():
+                    part = pd.concat([pd.read_parquet(path), part], ignore_index=True)
+                id_col = {"string": "string_id", "inverter": "inverter_id"}.get(kind)
+                key = [id_col, "ts"] if id_col else ["ts"]
+                if kind == "string" and "source_type" in part:
+                    part["source_type"] = part.source_type.fillna("cloud")
+                    key.append("source_type")
+                part = part.drop_duplicates(subset=key, keep="last").sort_values("ts")
+                self._replace_parquet(path, part)
             n += len(part)
         return n
+
+    @staticmethod
+    def _replace_parquet(path, frame):
+        tmp = tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False)
+        tmp.close()
+        try:
+            frame.to_parquet(tmp.name, index=False)
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+    def write_interval_points(self, station_id, day, points):
+        columns = ("string_id", "ts", "current_a", "voltage_v", "power_w", "poa_w_m2", "cell_temp_c",
+                   "quality", "observed", "source_count", "source_type", "source_fallback",
+                   "multi_source_conflict", "clock_skew", "interpolated", "device_frozen", "had_invalid",
+                   "peer_ok", "soft_ok", "hard_ok", "theory_ok", "estimated", "clipped", "maintenance")
+        path = self._part_path("interval", station_id, day)
+        self._replace_parquet(path, points[[c for c in columns if c in points]])
+
+    def interval_evidence(self, station_id, day, string_id):
+        path = self.samples_dir / "interval" / station_id / f"{day.isoformat()}.parquet"
+        if not path.exists():
+            return pd.DataFrame()
+        return pd.read_parquet(path, filters=[("string_id", "==", string_id)]).sort_values("ts")
 
     def read_samples(self, kind: str, station_id: str, d: date | str) -> pd.DataFrame:
         path = self.samples_dir / kind / station_id / f"{_d(d)}.parquet"
