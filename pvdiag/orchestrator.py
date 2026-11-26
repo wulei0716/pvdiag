@@ -56,7 +56,8 @@ class DailyPipeline:
 
     # ------------------------------------------------------------------
     def run(self, run_date: Optional[date] = None, station_ids: Optional[List[str]] = None, write_report: bool = True, settlement: bool = False) -> Dict:
-        run_date = run_date or date.today()
+        from .clock import today as _today
+        run_date = run_date or _today()
         ctx = AgentContext(settings=self.settings, store=self.store, run_date=run_date, station_ids=station_ids)
         ctx.shared["pipeline_started_at"] = datetime.now().isoformat()
         if settlement and self.settings.interval_monitoring and run_date == date.today() - timedelta(days=1):

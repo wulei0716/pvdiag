@@ -397,7 +397,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
     @app.post("/workorder/{wo_id}/send")
     def workorder_send(wo_id: str):
-        ctx = AgentContext(settings=settings, store=store, run_date=date.today())
+        from ..clock import today as _today
+        ctx = AgentContext(settings=settings, store=store, run_date=_today())
         try:
             WorkOrderAgent().send(ctx, wo_id)
         except ValueError as exc:
@@ -410,7 +411,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         chosen = None
         if done_date:
             chosen = date.fromisoformat(done_date)
-            today = date.today()
+            today = _today()
             if chosen > today:            # 未来日期会把基线分段切到未来，后续偏差全错
                 raise HTTPException(422, "完成日期不能晚于今天")
             chosen = min(chosen, today)
@@ -464,18 +465,22 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         pushed = store.query("SELECT run_date, message FROM alerts WHERE source='notify' ORDER BY alert_id DESC LIMIT 10")
         latest_rep = report_json(latest_date() or "") if latest_date() else {}
         n_labels = int(store.scalar("SELECT COUNT(DISTINCT suspect_id) FROM reviews WHERE decision IN ('confirm','modify','reject')") or 0)
-        from ..insights import confidence_calibration
+        from ..insights import cold_start_summary, confidence_calibration
         try:
             calib = confidence_calibration(store)
         except Exception:
             calib = {}
+        try:
+            cold = cold_start_summary(store, eff)
+        except Exception:
+            cold = {}
         return render("autonomy.html", cfg_mode=settings.dispatch.mode, gate=gate, open_days=settings.dispatch.gate_open_streak_days,
                       autotune=settings.autotune, current=TuningAgent.current_params(eff),
                       overrides=store.query("SELECT param FROM param_overrides").pipe(recs),
                       tuning_decision=(latest_rep.get("tuning") or {}).get("decision"), changes=changes.pipe(recs),
                       models=models.pipe(recs) if not models.empty else [], live=store.get_state("model:live_agreement"),
                       n_labels=n_labels, min_labels=settings.confidence.min_labels_for_ml, health=health.pipe(recs) if not health.empty else [],
-                      health_date=hd, ingest=ingest, pushed=pushed.pipe(recs), calib=calib)
+                      health_date=hd, ingest=ingest, pushed=pushed.pipe(recs), calib=calib, cold=cold)
 
     # ------------------------------------------------------------------ JSON API
     @app.get("/api/queue")

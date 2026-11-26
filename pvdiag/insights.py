@@ -261,3 +261,29 @@ def confidence_calibration(store, *, buckets: int = 5) -> Dict[str, Any]:
     out["actual"] = round(float(correct.mean()), 3)
     out["overconfidence"] = round(out["mean_conf"] - out["actual"], 3)
     return out
+
+
+def cold_start_summary(store, settings) -> Dict[str, Any]:
+    """冷启动盘点：有多少串的晴好天基线样本还不够（此时分级只到 D，结论偏保守）。
+
+    交付初期最常见的疑问是"为什么系统什么都不报"——多半是全站还在冷启动。
+    这里按站给出：串数、冷启动串数、样本中位数、还差几天。
+    """
+    need = int(settings.baseline.min_clear_days)
+    rows = store.query(
+        "SELECT s.station_id, COUNT(*) n, SUM(CASE WHEN b.cold_start=1 THEN 1 ELSE 0 END) cold, "
+        "MAX(b.baseline_n) best, AVG(b.baseline_n) avg_n "
+        "FROM strings s LEFT JOIN baselines b ON b.string_id=s.string_id "
+        "WHERE b.date = (SELECT MAX(date) FROM baselines) GROUP BY s.station_id")
+    stations = []
+    for r in rows.itertuples():
+        n = int(r.n or 0)
+        cold = int(r.cold or 0)
+        stations.append({"station_id": r.station_id, "n_strings": n, "n_cold": cold,
+                         "cold_ratio": round(cold / n, 3) if n else 0.0,
+                         "best_days": int(r.best or 0),
+                         "avg_days": round(float(r.avg_n or 0), 1),
+                         "need_days": max(need - int(r.best or 0), 0)})
+    total = sum(s["n_cold"] for s in stations)
+    return {"stations": stations, "n_cold": total, "min_clear_days": need,
+            "ready": bool(stations) and all(s["n_cold"] == 0 for s in stations)}

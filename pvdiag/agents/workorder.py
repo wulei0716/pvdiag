@@ -394,7 +394,8 @@ class WorkOrderAgent(Agent):
         if wo.empty:
             raise KeyError(wo_id)
         wo = wo.iloc[0]
-        done_date = done_date or date.today()
+        from ..clock import today as _today
+        done_date = done_date or _today()
         ev = {"维修": EventType.REPAIR, "清洗": EventType.CLEANING, "更换": EventType.MODULE_REPLACE,
               "重接线": EventType.REWIRE, "换逆变器": EventType.INVERTER_REPLACE}.get(field_action, EventType.MAINTENANCE)
         for s in json.loads(wo["string_ids_json"]):

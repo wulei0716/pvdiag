@@ -76,7 +76,8 @@ class IngestAgent(Agent):
             ok_any, failed_ranges = False, []
             requested = sorted(set(missing) | set(gaps))
             if st["platform"] == "sungrow" and not getattr(adapter, "same_day", False):
-                requested = [day for day in requested if day < date.today()]
+                from ..clock import today as _today
+                requested = [day for day in requested if day < _today()]
             ranges = [(day, day) for day in requested] if st["platform"] == "sungrow" else self._ranges(requested)
             for lo, hi in ranges:
                 fr, err = self._fetch_with_retry(ctx, adapter, lo, hi, pconf)

@@ -145,3 +145,16 @@ def test_confidence_calibration_detects_overconfidence(tmp_path):
     hi = [b for b in calib["buckets"] if b["label"].startswith("80%")][0]
     assert hi["n"] == 4 and hi["actual"] == 0.5           # 80–90% 置信，实际只对一半
     assert calib["overconfidence"] > 0.15                  # 明显过度自信
+
+
+def test_cold_start_summary_counts_strings_and_gap(tmp_path):
+    from pvdiag.insights import cold_start_summary
+    s, store = _env(tmp_path, [-0.02] * 6)
+    store.execute("INSERT INTO strings (string_id,station_id,inverter_id,pv_index) VALUES ('s2','S1','I',2)")
+    store.execute("UPDATE baselines SET baseline_n=6, cold_start=0 WHERE string_id='s1'")
+    store.execute("INSERT INTO baselines (string_id,date,cold_start,baseline_n) VALUES ('s2','2026-11-26',1,2)")
+    out = cold_start_summary(store, s)
+    row = out["stations"][0]
+    assert row["n_strings"] == 2 and row["n_cold"] == 1
+    assert row["best_days"] == 6 and row["need_days"] == 0
+    assert out["ready"] is False

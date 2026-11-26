@@ -79,7 +79,8 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
 
 
 def _daily_case_series(store, days: int = 30) -> Dict:
-    since = (date.today() - timedelta(days=days - 1)).isoformat()
+    from ..clock import today as _today
+    since = (_today() - timedelta(days=days - 1)).isoformat()
     rows = store.query("SELECT date, grade, COUNT(*) n FROM suspects WHERE date>=? GROUP BY date, grade", (since,))
     labels = sorted({str(d) for d in rows["date"]}) if not rows.empty else []
     series = []
@@ -90,7 +91,8 @@ def _daily_case_series(store, days: int = 30) -> Dict:
 
 
 def _weekly_confirm_rate(store, weeks: int = 8) -> Dict:
-    since = (date.today() - timedelta(weeks=weeks)).isoformat()
+    from ..clock import today as _today
+    since = (_today() - timedelta(weeks=weeks)).isoformat()
     rows = store.query("SELECT reviewed_at, decision FROM reviews "
                        "WHERE decision IN ('confirm','modify','reject') AND reviewed_at>=? ORDER BY reviewed_at", (since,))
     if rows.empty:
@@ -193,7 +195,8 @@ def overview_router(store, settings, render):
             return render("calendar.html", station="", months=[], cal_loss="", cal_cases="",
                           month_total_yuan=0, month_cases=0, peak_day="—", peak_yuan=0)
         sid = station or stations["station_id"].iloc[0]
-        months = _month_options(store) or [date.today().isoformat()[:7]]
+        from ..clock import today as _today
+        months = _month_options(store) or [_today().isoformat()[:7]]
         mon = month or months[0]
         loss, cases = _calendar_series(store, sid, mon)
         y, m = int(mon[:4]), int(mon[5:7])
@@ -307,7 +310,8 @@ def _calendar_series(store, station_id: str, month: str):
 
 
 def _funnel_data(store, days: int = 60):
-    since = (date.today() - timedelta(days=days)).isoformat()
+    from ..clock import today as _today
+    since = (_today() - timedelta(days=days)).isoformat()
     found = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date>=?", (since,)) or 0)
     reviewed = int(store.scalar("SELECT COUNT(DISTINCT suspect_id) FROM reviews "
                                 "WHERE decision IN ('confirm','modify','reject') AND reviewed_at>=?", (since,)) or 0)
@@ -346,13 +350,14 @@ def _funnel_data(store, days: int = 60):
 
 
 def _stale_cases(store, days: int = 7, limit: int = 8):
-    cutoff = (date.today() - timedelta(days=days)).isoformat()
+    from ..clock import today as _today
+    cutoff = (_today() - timedelta(days=days)).isoformat()
     rows = store.query(
         "SELECT suspect_id, string_id, inverter_id, grade, status, date FROM suspects "
         "WHERE status IN ('open','reviewing','confirmed','dispatched') AND date<=? ORDER BY date LIMIT ?",
         (cutoff, limit))
     out = []
-    today = date.today()
+    today = _today()
     for r in rows.itertuples():
         try:
             age = (today - date.fromisoformat(str(r.date))).days

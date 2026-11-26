@@ -59,7 +59,8 @@ class ReviewAgent(Agent):
             params.extend(grades)
         sql += " ORDER BY CASE s.grade WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 WHEN 'D' THEN 3 ELSE 4 END, s.dev_today"
         rows = store.query(sql, params)
-        return rows[~rows["string_id"].isin(latest_unused_inputs(store, through or date.today(), zero_current_a))]
+        from ..clock import today as _today
+        return rows[~rows["string_id"].isin(latest_unused_inputs(store, through or _today(), zero_current_a))]
 
     # ------------------------------------------------------------------ 操作
     @staticmethod

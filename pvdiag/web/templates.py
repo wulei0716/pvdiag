@@ -435,6 +435,16 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
    <td class="small muted">{{ m.exam }}</td></tr>
   {% else %}<tr><td colspan="5" class="empty">规则代理（标注 {{ n_labels }} / {{ min_labels }} 条，够了自动训练）</td></tr>{% endfor %}</tbody></table>
 
+  {% if cold and cold.stations %}
+  <h2 style="margin-top:20px">冷启动盘点<span class="hint">晴好天基线样本不足 {{ cold.min_clear_days }} 天时，分级只到 D</span></h2>
+  <table><thead><tr><th>电站</th><th>组串</th><th>冷启动</th><th>占比</th><th>最多已积累</th><th>还差</th></tr></thead><tbody>
+  {% for c in cold.stations %}<tr><td class="id">{{ c.station_id }}</td><td class="num">{{ c.n_strings }}</td>
+    <td class="num {% if c.n_cold %}neg{% endif %}">{{ c.n_cold }}</td><td class="num">{{ '%.0f%%' % (c.cold_ratio * 100) }}</td>
+    <td class="num">{{ c.best_days }} 天</td><td class="num">{{ c.need_days }} 天</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="small muted" style="margin-top:8px">{% if cold.ready %}全部组串已完成基线积累，分级结论不再受冷启动限制。{% else %}共 {{ cold.n_cold }} 条组串仍在冷启动：这段时间的告警偏保守是正常的，等晴好天攒够会自动解除。{% endif %}</p>
+  {% endif %}
+
   {% if calib and calib.buckets %}
   <h2 style="margin-top:20px">模型置信校准<span class="hint">说 80% 准的事，实际对了多少</span></h2>
   <table><thead><tr><th>置信区间</th><th>样本</th><th>实际确认率</th><th>平均置信</th></tr></thead><tbody>
