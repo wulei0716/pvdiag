@@ -134,6 +134,10 @@ def _save(store, sid, day, through, events, quality, assessment):
         conn.execute("INSERT OR REPLACE INTO interval_days VALUES(?,?,?,?)", (sid, day_key, stamp, _json(snapshot)))
         conn.execute("INSERT OR REPLACE INTO interval_assessments VALUES(?,?,?,?,?,?,?,?,?,?)",
                      (sid, day_key, stamp, datetime.now().isoformat(timespec="seconds"), *assessment))
+        latest = conn.execute("SELECT MAX(day) FROM interval_assessments WHERE station_id=?", (sid,)).fetchone()
+    if latest and latest[0] and latest[0] > day_key:
+        # 回放了比最新评估更旧的日期：它之后那些天是用旧数据算的，必须标脏让下一次正常运行补算
+        store.set_state(f"interval:stale:{sid}", {"from": day_key, "at": datetime.now().isoformat(timespec="seconds")})
     return True
 
 
@@ -245,7 +249,18 @@ def run_intervals(settings, store, *, station=None, start=None, end=None, collec
         settle_previous = (not replay) and (not delayed) and now.hour < 6
         first = lo - timedelta(days=1) if (delayed and not replay) or settle_previous else lo
         last = first if not replay else hi
-        for day in pd.date_range(first, last).date:
+        days = list(pd.date_range(first, last).date)
+        stale_from = None
+        if not replay:
+            stale = store.get_state(f"interval:stale:{st.station_id}") or {}
+            try:
+                stale_from = date.fromisoformat(stale["from"]) if stale.get("from") else None
+            except (TypeError, ValueError):
+                stale_from = None
+            if stale_from and stale_from < first:
+                catch = [stale_from + timedelta(days=k) for k in range(min(3, (first - stale_from).days))]
+                days = catch + days
+        for day in days:
             row = {"station": st.station_id, "day": day.isoformat()}
             try:
                 lock_name = hashlib.sha256(st.station_id.encode()).hexdigest()[:16]
@@ -273,6 +288,15 @@ def run_intervals(settings, store, *, station=None, start=None, end=None, collec
                 logging.getLogger("pvdiag").exception("周期运行失败 %s %s", st.station_id, day)
                 row.update(status="error", error=type(exc).__name__)
             rows.append(row)
+        if not replay and stale_from is not None:
+            # 补算进度存回：一次最多 3 天，剩下的下一轮继续
+            catch_days = [r["day"] for r in rows if r["station"] == st.station_id and r["day"] < first.isoformat()]
+            if catch_days:
+                nxt = date.fromisoformat(max(catch_days)) + timedelta(days=1)
+                if nxt < first:
+                    store.set_state(f"interval:stale:{st.station_id}", {"from": nxt.isoformat(), "at": now.isoformat()})
+                else:
+                    store.execute("DELETE FROM platform_state WHERE key=?", (f"interval:stale:{st.station_id}",))
     if not replay:
         from .interval_bulletin import publish_due
         if collect and not station:
