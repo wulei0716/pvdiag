@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS interval_events (
 CREATE INDEX IF NOT EXISTS idx_interval_station_day ON interval_events(station_id,evaluated_day);
 CREATE TABLE IF NOT EXISTS interval_days (
  station_id TEXT NOT NULL, day TEXT NOT NULL, through TEXT NOT NULL,
- snapshot_json TEXT NOT NULL, PRIMARY KEY(station_id,day)
+ snapshot_json TEXT NOT NULL, revision INTEGER DEFAULT 1, content_hash TEXT,
+ PRIMARY KEY(station_id,day)
 );
 CREATE TABLE IF NOT EXISTS interval_quality_daily (
  station_id TEXT NOT NULL, day TEXT NOT NULL, string_id TEXT NOT NULL, inverter_id TEXT,

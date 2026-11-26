@@ -72,8 +72,15 @@ def _save(store, sid, day, through, events, quality, assessment):
     records = quality.reindex(columns=qcols).astype(object).where(pd.notna(quality.reindex(columns=qcols)), None)
     event_cols = ["event_id", "station_id", "scope", "target_id", "inverter_id", "kind", "state",
                   "opened_at", "last_at", "triggered_at", "severity"]
+    # 内容指纹：判定结果 + 质量行（不含 through）。指纹相同且水位相同 → 这次写入没有新信息
+    digest = hashlib.sha1(("|".join(f"{e.get('event_id')}:{e.get('state')}:{e.get('last_at')}" for e in events)
+                           + "||" + "|".join(str(v) for v in records.itertuples(index=False, name=None))
+                           ).encode("utf-8")).hexdigest()[:16]
     with store.tx() as conn:
-        before = conn.execute("SELECT through FROM interval_days WHERE station_id=? AND day=?", (sid, day_key)).fetchone()
+        before = conn.execute("SELECT through, revision, content_hash FROM interval_days WHERE station_id=? AND day=?",
+                              (sid, day_key)).fetchone()
+        if before and before[0] == stamp and before[2] == digest:
+            return True                       # 同一水位、同一内容：不重写、不 bump revision、不触发撤回
         if before and before[0] > stamp:
             # 静默丢修正是最难排查的一类问题：至少告诉现场"这一天已有更新的评估，本次回放被跳过"。
             store.alert(day, "warn", "interval_replay",
@@ -131,7 +138,12 @@ def _save(store, sid, day, through, events, quality, assessment):
             snapshot.append({**event, "event_id": row[0], "state": row[1], "opened_at": row[2],
                              "last_at": row[3], "triggered_at": row[4], "severity": row[5],
                              "evidence": json.loads(row[6] or "{}")})
-        conn.execute("INSERT OR REPLACE INTO interval_days VALUES(?,?,?,?)", (sid, day_key, stamp, _json(snapshot)))
+        revision = int(before[1] or 0) + 1 if before else 1        # 单调递增，供下游判断"这一天被重算过几次"
+        conn.execute(
+            "INSERT INTO interval_days (station_id,day,through,snapshot_json,revision,content_hash) VALUES (?,?,?,?,?,?) "
+            "ON CONFLICT(station_id,day) DO UPDATE SET through=excluded.through, snapshot_json=excluded.snapshot_json, "
+            "revision=excluded.revision, content_hash=excluded.content_hash",
+            (sid, day_key, stamp, _json(snapshot), revision, digest))
         conn.execute("INSERT OR REPLACE INTO interval_assessments VALUES(?,?,?,?,?,?,?,?,?,?)",
                      (sid, day_key, stamp, datetime.now().isoformat(timespec="seconds"), *assessment))
         latest = conn.execute("SELECT MAX(day) FROM interval_assessments WHERE station_id=?", (sid,)).fetchone()

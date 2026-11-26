@@ -30,13 +30,27 @@ def _env(tmp_path, monkeypatch, now):
     return settings, store
 
 
-def test_replay_of_older_day_marks_and_next_run_catches_up(tmp_path, monkeypatch):
+def test_identical_replay_does_not_mark_stale_or_bump_revision(tmp_path, monkeypatch):
+    settings, store = _env(tmp_path, monkeypatch, __import__("datetime").datetime(2026, 11, 27, 2, 0))
+    run_intervals(settings, store, station="T", start=D, end=D)
+    rev1 = store.scalar("SELECT revision FROM interval_days WHERE station_id='T' AND day=?", (D,))
+    run_intervals(settings, store, station="T", start=D, end=D)      # 内容没变
+    assert store.scalar("SELECT revision FROM interval_days WHERE station_id='T' AND day=?", (D,)) == rev1
+    assert store.get_state("interval:stale:T") is None               # 没变就不该标脏下游
+
+
+def test_changed_replay_marks_and_next_run_catches_up(tmp_path, monkeypatch):
     settings, store = _env(tmp_path, monkeypatch, __import__("datetime").datetime(2026, 11, 27, 2, 0))
     run_intervals(settings, store, station="T", start="2026-11-25", end="2026-11-25")
     run_intervals(settings, store, station="T", start="2026-11-26", end="2026-11-26")
     assert store.get_state("interval:stale:T") is None
 
-    run_intervals(settings, store, station="T", start=D, end=D)      # 回放更旧的日期
+    # 迟到数据补进来：25 日 P0 下午整段 0 电流 → 判定结果变了
+    times = pd.date_range("2026-11-25 13:00", periods=8, freq="15min")
+    store.write_samples("string", "T", pd.DataFrame([dict(ts=t, string_id="P0", current_a=0.0,
+                                                          voltage_v=360, poa_w_m2=650) for t in times]))
+    run_intervals(settings, store, station="T", start=D, end=D)      # 回放更旧的日期，结果变了
+    assert store.scalar("SELECT revision FROM interval_days WHERE station_id='T' AND day=?", (D,)) >= 2
     stale = store.get_state("interval:stale:T")
     assert stale and stale["from"] == D
 
