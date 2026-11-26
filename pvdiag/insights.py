@@ -174,3 +174,53 @@ def similar_cases(store, suspect_id: str, *, k: int = 5) -> List[Dict[str, Any]]
                     "outcome": outcome, "true_cause": r.true_cause, "dist": round(dist, 2)})
     out.sort(key=lambda x: x["dist"])
     return out[:k]
+
+
+def preventive_candidates(store, settings, *, limit: int = 10, max_eta_days: int = 30) -> List[Dict[str, Any]]:
+    """还没派单、但按趋势 30 天内会跌破阈值的通道 —— 预防性维护的对象。"""
+    rows = risk_board(store, settings, limit=limit * 3)
+    out = []
+    for r in rows:
+        if r["risk"] not in ("高", "中") or r["eta_days"] is None or r["eta_days"] > max_eta_days:
+            continue
+        exists = store.scalar(
+            "SELECT COUNT(*) FROM workorders WHERE status IN ('draft','sent','done','reopened') "
+            "AND string_ids_json LIKE ?", (f"%{r['string_id']}%",))
+        if exists:
+            continue
+        r["actions"] = similar_actions(store, "")[:0]
+        out.append(r)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def create_preventive_drafts(store, settings, *, limit: int = 10, max_eta_days: int = 30) -> List[str]:
+    """给"预测会坏"的通道生成**草稿**工单（status=draft，不自动派发），等人工确认。
+
+    只在还没有工单的情况下生成；`dispatch_result='preventive:pending'` 作为标记，
+    便于在工单列表里区分"预测性维护"和"已经出问题"。
+    """
+    created = []
+    for r in preventive_candidates(store, settings, limit=limit, max_eta_days=max_eta_days):
+        sid = r["string_id"]
+        prof = store.query("SELECT inverter_id, roof_area FROM strings WHERE string_id=?", (sid,))
+        inv = prof["inverter_id"].iloc[0] if not prof.empty else ""
+        roof = (prof["roof_area"].iloc[0] if not prof.empty else "") or "位置待补"
+        wo_id = "WO-P-" + pd.util.hash_pandas_object(pd.Series([sid]), index=False).iloc[0].astype(str)[:12] \
+            if hasattr(pd.util, "hash_pandas_object") else f"WO-P-{abs(hash(sid)) % 10**12}"
+        symptom = (f"预测性维护：近 {r['n']} 个晴好天偏差以 {r['slope_pct_per_day']:.2f}%/天恶化"
+                   f"（R²={r['r2']}，可信度 {r['confidence']}），预计 {r['eta_days']} 天后跌破阈值")
+        checklist = ["核对组件表面清洁度与遮挡变化", "检查该串 MC4 接头/保险丝是否发热变色",
+                     "对比同机其它串电压确认串长一致", "处理后连续 2 个晴好天复查偏差是否回升"]
+        store.execute(
+            "INSERT INTO workorders (wo_id,station_id,roof_area,suspect_ids_json,string_ids_json,cause,symptom,"
+            "checklist_json,loss_kwh_per_day,loss_kwh_total,loss_yuan_total,priority,status,channel,dispatch_result,created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (wo_id, store.scalar("SELECT station_id FROM strings WHERE string_id=?", (sid,)), roof, "[]",
+             pd.Series([sid]).to_json(orient="values", force_ascii=False),
+             "组件衰减/积灰", symptom, pd.Series(checklist).to_json(orient="values", force_ascii=False),
+             0.0, 0.0, 0.0, float(max(r["eta_days"] and (30 - r["eta_days"]), 0)), "draft", "dryrun",
+             "preventive:pending", datetime.now().isoformat(timespec="seconds")))
+        created.append(wo_id)
+    return created

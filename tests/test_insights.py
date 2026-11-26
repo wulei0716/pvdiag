@@ -86,3 +86,20 @@ def test_similar_cases_rank_by_shape_and_rule(tmp_path):
     assert out and out[0]["suspect_id"] in ("near", "far")
     assert out[0]["suspect_id"] == "near", out
     assert out[0]["outcome"] == "改判" and out[0]["true_cause"] == "旁路二极管"
+
+
+def test_preventive_drafts_are_created_once_and_stay_draft(tmp_path):
+    from pvdiag.insights import create_preventive_drafts, preventive_candidates
+    devs = [-(0.010 + 0.003 * k) for k in range(12)]     # 线性恶化、尚未越限
+    s, store = _env(tmp_path, devs)
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,persist_days,status) VALUES ('p','s1','I','S1','2026-11-26','2026-11-20','string',"
+                  "'D','未知',3,'reviewing')")
+    cand = preventive_candidates(store, s, limit=5)
+    assert cand and cand[0]["string_id"] == "s1"
+    ids = create_preventive_drafts(store, s, limit=5)
+    assert len(ids) == 1
+    row = store.query("SELECT status, dispatch_result, symptom, cause FROM workorders").iloc[0]
+    assert row["status"] == "draft" and row["dispatch_result"] == "preventive:pending"
+    assert "预测性维护" in row["symptom"] and row["cause"] == "组件衰减/积灰"
+    assert create_preventive_drafts(store, s, limit=5) == []      # 幂等：已有工单就不再生成

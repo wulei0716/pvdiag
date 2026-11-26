@@ -13,7 +13,7 @@ from typing import Dict, List
 
 import pandas as pd
 from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from ..agents.loss import LossAgent
 from ..agents.review import ReviewAgent
@@ -229,9 +229,20 @@ def overview_router(store, settings, render):
 
     @router.get("/funnel", response_class=HTMLResponse)
     def funnel_page(days: int = 60):
+        from ..insights import preventive_candidates
         steps, dwells = _funnel_data(store, days=max(7, min(days, 365)))
+        try:
+            preventive = preventive_candidates(store, settings, limit=8)
+        except Exception:
+            preventive = []
         return render("funnel.html", days=days, funnel=funnel_steps(steps), dwells=dwells,
-                      stale=_stale_cases(store))
+                      stale=_stale_cases(store), preventive=preventive)
+
+    @router.post("/preventive/create")
+    def preventive_create():
+        from ..insights import create_preventive_drafts
+        create_preventive_drafts(store, settings, limit=20)
+        return RedirectResponse("/workorders", status_code=303)
 
     return router
 
@@ -264,6 +275,13 @@ FUNNEL_TEMPLATE = r"""{% extends "base.html" %}{% set active='funnel' %}{% block
     <table><thead><tr><th>环节</th><th>中位天数</th><th>样本</th></tr></thead><tbody>
     {% for d in dwells %}<tr><td>{{ d.label }}</td><td class="num">{{ '%.1f' % d.days if d.days is not none else '—' }}</td><td class="num">{{ d.n }}</td></tr>{% endfor %}
     </tbody></table></div>
+  {% if preventive %}<div class="panel"><h2>预防性维护建议<span class="hint">还没坏，但按趋势会坏</span></h2>
+    <table><thead><tr><th>通道</th><th>预计跌破</th><th>恶化速度</th><th>可信度</th></tr></thead><tbody>
+    {% for r in preventive %}<tr><td class="id">{{ r.string_id }}</td><td>{{ r.eta_days }} 天</td>
+      <td class="num">{{ '%.2f%%/天' % r.slope_pct_per_day }}</td><td>{{ r.confidence }}</td></tr>{% endfor %}
+    </tbody></table>
+    <form method="post" action="/preventive/create" style="margin-top:10px"><button class="primary sm">生成草稿工单（人工确认后再派）</button></form>
+  </div>{% endif %}
   <div class="panel"><h2>卡住的在办<span class="hint">超过 7 天没动</span></h2>
     <table><thead><tr><th>对象</th><th>分级</th><th>状态</th><th>已挂起</th></tr></thead><tbody>
     {% for s in stale %}<tr><td class="id">{{ s.string_id or s.inverter_id }}</td><td><span class="grade g{{ s.grade }}">{{ s.grade }}</span></td>

@@ -5,6 +5,7 @@
   pvdiag backup [--keep 7]                            数据库一致性快照（VACUUM INTO，含 WAL 已提交数据）并清理旧份
   pvdiag features rebuild --station X                 用已落地的 Parquet 重算日特征（改了特征口径后回溯，不用重新拉数）
   pvdiag insights [--top 10]                          预测性维护：在办案例里"最先会出事"的通道（趋势外推 + 可信度）
+  pvdiag preventive [--create]                        给"预测会坏"的通道生成草稿工单（默认只看不建，--create 才落库）
   pvdiag init --data-dir ./data                         生成 config.yaml 与数据库
   pvdiag simulate --out ./demo --days 60 --load          合成电站数据（含注入故障）并直接入库
   pvdiag import-profiles ./import                        导入 stations/inverters/strings/events.csv
@@ -205,6 +206,28 @@ def cmd_platform(args):
         print(h[h["state"] != "connected"][["string_id", "mppt", "cap_w", "state", "note"]].to_string(index=False))
         if args.out:
             h.to_csv(args.out, index=False, encoding="utf-8-sig"); print("档案建议：", args.out, "（核对后可并入 strings.csv 导入）")
+
+
+def cmd_preventive(args):
+    """预防性维护：还没派单、但按趋势 30 天内会跌破阈值的通道。默认只列；--create 生成草稿工单。"""
+    from .insights import create_preventive_drafts, preventive_candidates
+    s = _settings(args)
+    store = Store(s.db_path, s.samples_dir)
+    try:
+        rows = preventive_candidates(store, s, limit=args.limit, max_eta_days=args.days)
+        if not rows:
+            print("没有需要预防性维护的通道（趋势不稳、已派单或都不在 30 天窗口内）")
+            return
+        for r in rows:
+            print(f"{r['string_id']:<28} 风险 {r['risk']} · 预计 {r['eta_days']} 天 · "
+                  f"{r['slope_pct_per_day']:.2f}%/天 · 可信度 {r['confidence']}")
+        if args.create:
+            ids = create_preventive_drafts(store, s, limit=args.limit, max_eta_days=args.days)
+            print(f"已生成 {len(ids)} 张草稿工单：{'、'.join(ids)}（在 /workorders 确认后派发）")
+        else:
+            print("（未落库；确认无误后加 --create 生成草稿工单）")
+    finally:
+        store.close()
 
 
 def cmd_insights(args):
@@ -741,6 +764,8 @@ def main(argv=None):
     p.add_argument("--module-wp", type=float); p.add_argument("--typical-modules", type=int); p.add_argument("--inputs-per-mppt", type=int, default=2)
     p.add_argument("--out"); p.set_defaults(fn=cmd_platform)
     p = add("insights"); p.add_argument("--top", type=int, default=10); p.set_defaults(fn=cmd_insights)
+    p = add("preventive"); p.add_argument("--limit", type=int, default=10); p.add_argument("--days", type=int, default=30)
+    p.add_argument("--create", action="store_true"); p.set_defaults(fn=cmd_preventive)
     p = add("features"); p.add_argument("action", choices=["rebuild"])
     p.add_argument("--station"); p.add_argument("--start"); p.add_argument("--end"); p.set_defaults(fn=cmd_features)
     p = add("backup"); p.add_argument("--keep", type=int, default=7, help="保留最近 N 份（默认 7）")
