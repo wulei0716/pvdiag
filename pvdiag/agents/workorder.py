@@ -119,7 +119,8 @@ class WorkOrderAgent(Agent):
         cfg = ctx.settings.dispatch
         if ctx.settings.interval_monitoring or not cfg.direct_known_events:
             return 0, 0
-        if not date.today() - timedelta(days=1) <= ctx.run_date <= date.today():
+        from ..clock import today as _today
+        if not _today() - timedelta(days=1) <= ctx.run_date <= _today():
             return 0, 0
         candidates = ctx.store.query(
             "SELECT w.wo_id, w.station_id FROM workorders w WHERE w.status='draft' "

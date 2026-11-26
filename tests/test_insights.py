@@ -68,3 +68,21 @@ def test_similar_actions_and_causes_from_history(tmp_path):
     assert similar_causes(store, "断线/未接")[0] == {"cause": "遮挡", "n": 1}
     advice = case_advice(store, s, "p1")
     assert advice["trend"]["string_id"] == "s1" and advice["actions"]
+
+
+def test_similar_cases_rank_by_shape_and_rule(tmp_path):
+    """相似案例按"偏差+持续天数+分级"距离排序，同规则原因优先。"""
+    from pvdiag.insights import similar_cases
+    s, store = _env(tmp_path, [-0.06] * 8)
+    rows = [("cur", "-0.060", 5, "B", "遮挡"), ("near", "-0.062", 6, "B", "遮挡"),
+            ("far", "-0.300", 30, "A", "断线/未接")]
+    for sid, dev, days, grade, cause in rows:
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,dev_today,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (sid, "s1", "I", "S1", "2026-11-20", "2026-11-20", "string", grade, cause, float(dev), days, "confirmed"))
+    store.execute("INSERT INTO reviews (suspect_id,reviewer,decision,true_cause,reviewed_at) "
+                  "VALUES ('near','t','modify','旁路二极管','2026-11-21T10:00:00')")
+    out = similar_cases(store, "cur", k=3)
+    assert out and out[0]["suspect_id"] in ("near", "far")
+    assert out[0]["suspect_id"] == "near", out
+    assert out[0]["outcome"] == "改判" and out[0]["true_cause"] == "旁路二极管"

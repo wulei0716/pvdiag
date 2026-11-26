@@ -133,4 +133,44 @@ def case_advice(store, settings, suspect_id: str) -> Dict[str, Any]:
     trend = degradation_trend(store, row["string_id"], fault_floor=settings.thresholds.fault_floor) \
         if row["string_id"] else {}
     return {"trend": trend, "actions": similar_actions(store, row["rule_cause"]),
-            "causes": similar_causes(store, row["rule_cause"])}
+            "causes": similar_causes(store, row["rule_cause"]),
+            "similar": similar_cases(store, suspect_id)}
+
+
+_GRADE_ORD = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}
+
+
+def similar_cases(store, suspect_id: str, *, k: int = 5) -> List[Dict[str, Any]]:
+    """历史相似案例：按"偏差 + 持续天数 + 分级"做标准化距离，取最近 k 个已复核案例。
+
+    用途：复核员看到"这个串和半年前那 5 个长得很像，现场查出来是接头氧化"，
+    比任何模型解释都直接。数据不足时返回空，不硬凑。
+    """
+    cur = store.query("SELECT suspect_id, rule_cause, grade, dev_today, persist_days FROM suspects WHERE suspect_id=?",
+                      (suspect_id,))
+    if cur.empty:
+        return []
+    c = cur.iloc[0]
+    base_dev = float(c["dev_today"]) if pd.notna(c["dev_today"]) else 0.0
+    base_days = float(c["persist_days"] or 0)
+    base_grade = _GRADE_ORD.get(str(c["grade"]), 4)
+    rows = store.query(
+        "SELECT s.suspect_id, s.string_id, s.rule_cause, s.grade, s.dev_today, s.persist_days, s.date, "
+        "r.decision, r.true_cause FROM suspects s JOIN reviews r ON r.suspect_id=s.suspect_id "
+        "WHERE s.suspect_id<>? AND r.decision IN ('confirm','modify','reject')", (suspect_id,))
+    if rows.empty:
+        return []
+    out = []
+    for r in rows.itertuples():
+        dev = float(r.dev_today) if pd.notna(r.dev_today) else 0.0
+        days = float(r.persist_days or 0)
+        grade = _GRADE_ORD.get(str(r.grade), 4)
+        dist = abs(dev - base_dev) / 0.03 + abs(days - base_days) / 3.0 + abs(grade - base_grade) * 1.5
+        if r.rule_cause == c["rule_cause"]:
+            dist -= 1.0                       # 同一规则原因优先
+        outcome = {"confirm": "确认", "modify": "改判", "reject": "驳回"}.get(str(r.decision), str(r.decision))
+        out.append({"suspect_id": r.suspect_id, "string_id": r.string_id, "date": str(r.date),
+                    "dev": round(dev, 4), "grade": r.grade, "rule_cause": r.rule_cause,
+                    "outcome": outcome, "true_cause": r.true_cause, "dist": round(dist, 2)})
+    out.sort(key=lambda x: x["dist"])
+    return out[:k]

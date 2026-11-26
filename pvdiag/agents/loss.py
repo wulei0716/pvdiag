@@ -171,7 +171,8 @@ class LossAgent(Agent):
     # ------------------------------------------------------------------ 台账
     @staticmethod
     def ledger_summary(store, *, through=None, zero_current_a: float = 0.5) -> Dict:
-        through = through or date.today()
+        from ..clock import today as _today
+        through = through or _today()
         unused_inputs = latest_unused_inputs(store, through, zero_current_a)
         df = store.query(
             "SELECT l.suspect_id, l.string_id, s.station_id, s.grade, s.rule_cause, s.status, "

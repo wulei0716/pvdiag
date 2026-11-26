@@ -268,6 +268,8 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
    {% for a in advice.actions %}<span class="chip">{{ a.action }} ×{{ a.n }}</span> {% endfor %}</p>{% endif %}
   {% if advice and advice.causes %}<p class="small" style="margin:0"><b>被人工纠正后的真实原因</b>：
    {% for c in advice.causes %}<span class="chip warn">{{ c.cause }} ×{{ c.n }}</span> {% endfor %}</p>{% endif %}
+  {% if advice and advice.similar %}<p class="small" style="margin:6px 0 0"><b>历史相似案例</b>：
+   {% for c in advice.similar %}<span class="chip" title="距离 {{ c.dist }}">{{ c.string_id }} · {{ c.date }} · {{ '%.1f%%' % (c.dev * 100) }} → {{ c.outcome }}{% if c.true_cause and c.true_cause != c.rule_cause %}（{{ c.true_cause }}）{% endif %}</span> {% endfor %}</p>{% endif %}
   {% if not (advice and advice.trend) and not (advice and advice.actions) %}<p class="small muted">还没有足够的历史样本</p>{% endif %}
  </div>
   <form class="inline" method="post" action="/suspect/{{s.suspect_id}}/ask" style="margin-top:8px"><input type="text" name="question" placeholder="追问：损失多少 / 为什么这样判 / 同类历史 / 现场怎么办" style="min-width:320px" required><button class="sm">问</button></form>

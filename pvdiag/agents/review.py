@@ -84,7 +84,8 @@ class ReviewAgent(Agent):
     # ------------------------------------------------------------------ 统计与调优建议
     @staticmethod
     def stats(store, days: int = 30) -> Dict:
-        since = (date.today() - timedelta(days=days)).isoformat()
+        from ..clock import today as _today
+        since = (_today() - timedelta(days=days)).isoformat()
         rv = store.query(
             "SELECT r.suspect_id, r.decision, r.reject_reason, r.reviewed_at, s.grade, s.rule_cause FROM reviews r JOIN suspects s ON s.suspect_id=r.suspect_id "
             "WHERE r.decision IN ('confirm','modify','reject') AND r.reviewed_at>=?", (since,))
