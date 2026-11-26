@@ -76,3 +76,15 @@ def test_timeline_page_renders_events(tmp_path):
     r = client.get("/timeline")
     assert r.status_code == 200 and "事件时间轴" in r.text
     assert r.text.count("<svg") == 1 and "S1-INV01-pv1" in r.text
+
+
+def test_mobile_viewport_and_responsive_rules(tmp_path):
+    """手机端：表格要能横向滚动、KPI 两列、导航横排——管理者多半在手机上看。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    html = TestClient(create_app(settings)).get("/overview").text
+    assert "width=device-width" in html
+    assert "@media (max-width:760px)" in html
+    assert "overflow-x:auto" in html
+    assert 'name="theme-color"' in html

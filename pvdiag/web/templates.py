@@ -1,7 +1,10 @@
 """控制台模板（Jinja2，内嵌字符串，无静态目录、无外网依赖）"""
 
 BASE = r"""<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f141a" media="(prefers-color-scheme:dark)">
+<meta name="format-detection" content="telephone=no">
 <title>{% block title %}pvdiag{% endblock %} · 组串诊断控制台</title>
 <style>
 :root{
@@ -42,6 +45,23 @@ main{padding:22px 28px 48px;min-width:0}
 .grid{display:grid;gap:16px}
 .cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
 @media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+/* 手机：表格横向滚动、KPI 两列、导航横排、面板紧凑 */
+@media (max-width:760px){
+  main{padding:12px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .kpi .v{font-size:20px}
+  .panel{padding:12px 12px}
+  .panel h2{font-size:13px}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}
+  .top{margin-bottom:12px}
+  .top h1{font-size:18px}
+  .grid{gap:10px}
+  .cols-2,.cols-3-1{grid-template-columns:1fr}
+  nav.side{overflow-x:auto;flex-wrap:nowrap;padding:10px}
+  nav.side a.item{white-space:nowrap}
+  svg.chart{max-width:100%}
+}
 @media (max-width:860px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}nav.side .foot,nav.side .brand{display:none}main{padding:16px}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
