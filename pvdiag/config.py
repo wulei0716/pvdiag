@@ -11,6 +11,11 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from .interval_daily import IntervalDailyCfg
+from .interval_quality import IntervalQualityCfg
+from .interval_events import IntervalEventRules
+from .interval_dispatch import IntervalDispatchCfg
+
 import yaml
 from pydantic import BaseModel, Field
 
@@ -82,6 +87,8 @@ class DispatchCfg(BaseModel):
     mode: str = "gated"                  # draft: 永远草稿待人工确认; auto: 门控通过即自动发送; gated: 门控连续达标自动放开、恶化自动收回（默认）
     channel: str = "dryrun"              # dryrun | wecom
     wecom_webhook: Optional[str] = None  # 企业微信群机器人 webhook
+    direct_known_events: bool = False
+    station_wecom_webhook_env: Dict[str, str] = Field(default_factory=dict)  # 站点 ID → 企业微信机器人 URL 环境变量名
     auto_gate_fa_rate_max: float = 0.10  # 误报率连续1个月<10% 才允许 auto
     auto_gate_window_days: int = 30
     auto_gate_min_reviews: int = 30      # 窗口内复核样本至少 30 条
@@ -204,6 +211,11 @@ class RuntimeCfg(BaseModel):
 class Settings(BaseModel):
     data_dir: Path = Path("./data")
     timezone: str = "Asia/Shanghai"
+    interval_monitoring: bool = False
+    interval_quality: IntervalQualityCfg = Field(default_factory=IntervalQualityCfg)
+    interval_daily: IntervalDailyCfg = Field(default_factory=IntervalDailyCfg)
+    interval_rules: IntervalEventRules = Field(default_factory=IntervalEventRules)
+    interval_dispatch: IntervalDispatchCfg = Field(default_factory=IntervalDispatchCfg)
     runtime: RuntimeCfg = RuntimeCfg()
     thresholds: Thresholds = Thresholds()
     baseline: BaselineCfg = BaselineCfg()

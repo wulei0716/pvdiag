@@ -105,9 +105,12 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}d
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <a class="item {% if active=='index' %}on{% endif %}" href="/">看板</a>
   <a class="item {% if active=='strings' %}on{% endif %}" href="/strings">组串热力图</a>
+  <a class="item {% if active=='intervals' %}on{% endif %}" href="/intervals">15 分钟事件</a>
+  <a class="item {% if active=='interval_quality' %}on{% endif %}" href="/interval-quality">采集质量与验收</a>
   <a class="item {% if active=='review' %}on{% endif %}" href="/review">复核队列 <span class="cnt {% if pending_n %}hot{% endif %}">{{ pending_n }}</span></a>
   <a class="item {% if active=='wo' %}on{% endif %}" href="/workorders">工单 <span class="cnt">{{ draft_n }}</span></a>
   <a class="item {% if active=='report' %}on{% endif %}" href="/reports">每日报告</a>
+  <a class="item {% if active=='interval_reports' %}on{% endif %}" href="/interval-reports">周期简报</a>
   <a class="item {% if active=='autonomy' %}on{% endif %}" href="/autonomy">自主运行</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}</div>
 </nav>
@@ -120,7 +123,7 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
  <div class="right"><div class="seg"><a href="/" class="{% if not station %}on{% endif %}">全部电站</a>{% for s in stations %}<a href="/?station={{s.station_id}}" class="{% if station==s.station_id %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div></div></div>
 
 <div class="kpis">
- <div class="kpi {% if by_grade.get('A') %}fault{% endif %}"><div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">待处理，直接派单</div></div>
+ <div class="kpi {% if by_grade.get('A') %}fault{% endif %}"><div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">日巡检候选</div></div>
  <div class="kpi {% if by_grade.get('B') %}low{% endif %}"><div class="v">{{ by_grade.get('B',0) }}<small>B 持续低发</small></div><div class="l">≤-5% 连续 ≥2 晴好天</div></div>
  <div class="kpi"><div class="v">{{ (by_grade.get('C',0)+by_grade.get('D',0)+by_grade.get('E',0)) }}<small>C/D/E</small></div><div class="l">档案核对 / 观察</div></div>
  <div class="kpi low"><div class="v">{{ loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复损失 ≈ {{ loss.totals.lost_kwh|num(0) }} kWh</div></div>
@@ -184,6 +187,7 @@ STRINGS = r"""{% extends "base.html" %}{% set active='strings' %}{% block title 
 STRING = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %}{{ prof.string_id }}{% endblock %}{% block body %}
 <div class="top"><h1 class="id">{{ prof.string_id }}</h1><span class="sub">{{ prof.station_id }} · {{ prof.inverter_id }} · pv{{ prof.pv_index }} · {{ prof.roof_area or '位置待补' }}</span>
  <div class="right">{% if bl %}<span class="chip {% if bl.dev_today is not none and bl.dev_today <= -0.05 %}bad{% elif bl.dev_today is not none and bl.dev_today <= -0.03 %}warn{% else %}ok{% endif %}">{{ date }} 偏差 {{ bl.dev_today|pct }} · {{ bl.weather_tag|wcn }}</span>{% endif %}
+ <a class="btn sm" href="/api/interval-points/{{prof.string_id}}?day={{date}}">15 分钟质量明细</a>
  <a class="btn sm" href="/strings?station={{prof.station_id}}">← 热力图</a></div></div>
 <div class="grid cols-2">
  <section class="panel"><h2>当日电流曲线 <span class="hint">实线 = 该串，虚线 = 同群组中位</span></h2>{{ chart_svg|safe }}</section>
@@ -290,7 +294,7 @@ WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}
 {% for w in rows %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{ w.created_at[:10] }}</div></td><td>{{w.station_id}}<div class="small muted">{{w.roof_area}}</div></td><td>{{w.cause}}</td>
 <td class="num">{{w.priority|num(1)}}</td><td class="num">{{w.loss_kwh_per_day|num(1)}} kWh</td><td class="num">{{w.loss_yuan_total|num(0)}} 元</td>
 <td><span class="chip {% if w.status=='draft' %}warn{% elif w.status=='verified' %}ok{% elif w.status=='reopened' %}bad{% elif w.status=='sent' %}info{% endif %}">{{ w.status|cn }}</span></td>
-<td>{% if w.status in ['draft','reopened'] %}<form class="inline" method="post" action="/workorder/{{w.wo_id}}/send"><button class="primary sm">确认发送</button></form>{% else %}<a class="btn sm" href="/workorder/{{w.wo_id}}">查看</a>{% endif %}</td></tr>
+<td>{% if w.status in ['draft','reopened'] and not (w.dispatch_result or '').startswith('known:') %}<form class="inline" method="post" action="/workorder/{{w.wo_id}}/send"><button class="primary sm">确认发送</button></form>{% else %}<a class="btn sm" href="/workorder/{{w.wo_id}}">查看</a>{% endif %}</td></tr>
 {% else %}<tr><td colspan="8" class="empty">还没有工单。复核确认的异常和高置信 A/B 级会自动生成草稿。</td></tr>{% endfor %}</tbody></table>
 </section>
 <p class="small muted" style="margin-top:10px">优先级 = 日损失电量 × 电价 × 预计持续天数 ÷ 修复成本；同屋面多串合并为一张区域工单。</p>
@@ -303,7 +307,9 @@ WORKORDER = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}{
  <section class="panel wo-body">{{ body_html|safe }}
   <p class="small muted" style="margin-top:12px">涉及案例：{% for s in suspect_ids %}<a class="id" href="/suspect/{{s}}">{{s}}</a> {% endfor %}</p></section>
  <section class="panel">
-  {% if wo.status in ['draft','reopened'] %}<h2>派发</h2><p class="muted small">渠道 {{ wo.channel }}（dryrun 写入 data/outbox/；配置企业微信 webhook 后直接推送到群）。</p>
+  {% if wo.dispatch_result == 'known:pending' %}<h2>自动派发</h2><p class="muted small">工单已生成，等待对应电站负责人群可用，并需有本次巡检的有效判定。</p>
+  {% elif wo.dispatch_result in ['known:sending','known:delivery_unknown'] %}<h2>自动派发</h2><p class="muted small">企业微信送达状态待核对。</p>
+  {% elif wo.status in ['draft','reopened'] %}<h2>派发</h2><p class="muted small">渠道 {{ wo.channel }}（dryrun 写入 data/outbox/；配置企业微信 webhook 后直接推送到群）。</p>
   <form method="post" action="/workorder/{{wo.wo_id}}/send"><button class="primary">确认发送工单</button></form><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">{% endif %}
   {% if wo.status in ['sent','reopened','draft'] %}<h2>现场结果回填</h2>
   <form method="post" action="/workorder/{{wo.wo_id}}/close" class="grid" style="gap:10px">
@@ -386,3 +392,11 @@ HEATMAP_LEGEND = """<div class="legend"><span><i style="background:var(--c-cell-
 
 TEMPLATES = {"heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
              "suspect.html": SUSPECT, "workorders.html": WORKORDERS, "workorder.html": WORKORDER, "report.html": REPORT}
+
+TEMPLATES["interval_reports.html"] = r"""{% extends "base.html" %}{% set active="interval_reports" %}{% block title %}周期简报{% endblock %}{% block body %}
+<div class="top"><h1>周期简报</h1><form method="get"><select name="period" onchange="this.form.submit()">{% for k,label in [('day','日报'),('week','周报'),('month','月报')] %}<option value="{{k}}" {% if kind==k %}selected{% endif %}>{{label}}</option>{% endfor %}</select></form>
+{% if dates %}<form method="get"><input type="hidden" name="period" value="{{kind}}"><select name="end" onchange="this.form.submit()">{% for d in dates %}<option {% if d==report.end_day %}selected{% endif %}>{{d}}</option>{% endfor %}</select></form>{% endif %}</div>
+{% if report %}<section class="panel"><h2>{{report.start_day}} 至 {{report.end_day}}</h2><p class="muted">生成于 {{report.generated_at}}。完整率按已评估的通道时槽计算。</p>
+<table><thead><tr><th>电站</th><th>有判定的天数</th><th>采集完整率</th><th>冻结 / 越限槽</th><th>到达预警</th><th>即时通知流程</th><th>已签收 / 误报 / 已复测闭环</th></tr></thead><tbody>
+{% for s in rows %}<tr><td>{{s.name or s.station_id}}</td><td>{{s.days}}</td><td>{% if s.expected %}{{(100*s.received/s.expected)|num(1)}}%{% else %}暂无覆盖{% endif %}</td><td>{{s.frozen}} / {{s.invalid}}</td><td>{{s.warnings}}</td><td>{{s.live}}</td><td>{{s.acknowledged}} / {{s.false_alarms}} / {{s.verified}}</td></tr>{% endfor %}</tbody></table></section>
+{% else %}<section class="panel"><p>尚无本周期简报。系统在每日 08:00 后首次巡检汇总前一日，每周一和每月一日同时汇总上周、上月。</p></section>{% endif %}{% endblock %}"""

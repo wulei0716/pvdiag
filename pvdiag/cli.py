@@ -53,6 +53,20 @@ def _date(s: str | None) -> date:
     return date.fromisoformat(s) if s else date.today()
 
 
+def cmd_intervals(args):
+    from .interval_run import run_intervals
+    settings = _settings(args)
+    store = Store(settings.db_path, settings.samples_dir)
+    try:
+        result = run_intervals(settings, store, station=args.station, start=args.start, end=args.end,
+                               collect=args.collect)
+        print(json.dumps(result, ensure_ascii=False))
+        if any(row.get("status") == "error" for row in result):
+            raise SystemExit(1)
+    finally:
+        store.close()
+
+
 def cmd_init(args):
     s = Settings(data_dir=Path(args.data_dir))
     s.ensure_dirs()
@@ -191,7 +205,7 @@ def cmd_run(args):
     from .orchestrator import DailyPipeline
     s = _settings(args)
     p = DailyPipeline(s, ingest=not args.no_ingest, backfill_days=args.backfill_days)
-    rep = p.run(_date(args.date), station_ids=[args.station] if args.station else None)
+    rep = p.run(_date(args.date), station_ids=[args.station] if args.station else None, settlement=getattr(args,"settlement",False))
     print(f"报告：{s.reports_dir / rep['date'] / 'report.md'}")
     for k, v in rep["agents"].items():
         print(f"  {v['status']:7s} {k:10s} {v['summary']}")
@@ -522,9 +536,13 @@ def main(argv=None):
     p = add("ingest"); p.add_argument("--root"); p.add_argument("--station"); p.add_argument("--start"); p.add_argument("--end")
     p.set_defaults(fn=cmd_ingest)
     p = add("run"); p.add_argument("--date"); p.add_argument("--station"); p.add_argument("--no-ingest", action="store_true")
+    p.add_argument("--settlement", action="store_true", help="记录昨日日结完成情况")
     p.add_argument("--backfill-days", type=int, default=0); p.set_defaults(fn=cmd_run)
     p = add("backfill"); p.add_argument("--start", required=True); p.add_argument("--end", required=True)
     p.add_argument("--station"); p.add_argument("--no-ingest", action="store_true"); p.set_defaults(fn=cmd_backfill)
+    p = add("intervals"); p.add_argument("--station"); p.add_argument("--start"); p.add_argument("--end")
+    p.add_argument("--collect", action="store_true", help="拉取已开放的历史窗口并处理；指定历史日期只用于离线回放")
+    p.set_defaults(fn=cmd_intervals)
     p = add("review"); p.add_argument("action", choices=["list", "confirm", "reject", "batch", "stats"])
     p.add_argument("--id"); p.add_argument("--cause"); p.add_argument("--reason"); p.add_argument("--note"); p.add_argument("--station")
     p.add_argument("--reviewer", default="reviewer"); p.set_defaults(fn=cmd_review)

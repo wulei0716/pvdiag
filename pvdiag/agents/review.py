@@ -49,8 +49,8 @@ class ReviewAgent(Agent):
               zero_current_a: float = 0.5) -> pd.DataFrame:
         sql = ("SELECT s.*, v.cause AS ai_cause, v.confidence, v.action, v.explanation FROM suspects s "
                "LEFT JOIN verdicts v ON v.suspect_id=s.suspect_id WHERE s.status IN ('open','reviewing') "
-               "AND s.grade != '已备案'")
-        params: List = []
+               "AND s.grade != '已备案' AND COALESCE(v.action,'') NOT IN (?,?)")
+        params: List = [Action.AUTO_LABEL.value, Action.AUTO_WORKORDER.value]
         if station_id:
             sql += " AND s.station_id=?"
             params.append(station_id)

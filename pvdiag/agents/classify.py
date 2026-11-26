@@ -189,7 +189,10 @@ class ClassifyAgent(Agent):
                     conf = min(conf, 0.8)
             else:
                 cause, conf, proba, mv = r_cause, r_conf, r_proba, proxy.version
-            action = self._action(ctx, s, cause, conf)
+            known = self._known_action(ctx, s, sig)
+            if known is not None:
+                cause, conf, proba, mv = r_cause, r_conf, r_proba, proxy.version
+            action = known or self._action(ctx, s, cause, conf)
             expl = self._explain(s, bl, sig, prof, cause, conf, action, mv)
             verdicts.append({
                 "suspect_id": s["suspect_id"], "model_version": mv, "cause": cause, "confidence": conf, "action": action,
@@ -216,6 +219,20 @@ class ClassifyAgent(Agent):
         return res
 
     # ------------------------------------------------------------------ 分流
+    @staticmethod
+    def _known_action(ctx: AgentContext, s: Dict, sig: Signature) -> Optional[str]:
+        if not ctx.settings.dispatch.direct_known_events:
+            return None
+        if sig.known_event == "insufficient_daylight_samples" and s["rule_cause"] == Cause.DATA_ISSUE.value:
+            return Action.AUTO_LABEL.value
+        if s.get("low_confidence") or s["grade"] != Grade.A.value:
+            return None
+        if sig.known_event == "connected_zero_output" and s["rule_cause"] == Cause.OPEN_CIRCUIT.value:
+            return Action.AUTO_WORKORDER.value
+        if sig.known_event == "frozen_current" and s["rule_cause"] == Cause.DATA_ISSUE.value:
+            return Action.AUTO_LABEL.value
+        return None
+
     def _action(self, ctx: AgentContext, s: Dict, cause: str, conf: float) -> str:
         c = ctx.settings.confidence
         if s["grade"] == Grade.ARCHIVED.value or cause == Cause.NORMAL.value:

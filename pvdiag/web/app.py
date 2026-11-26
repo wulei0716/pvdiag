@@ -46,7 +46,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     settings = settings or Settings.load()
     settings.ensure_dirs()
     store = Store(settings.db_path, settings.samples_dir)
-    env = Environment(loader=DictLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
+    from .intervals import INTERVAL_TEMPLATES, interval_router
+    from .interval_quality import QUALITY_TEMPLATES, quality_router
+    env = Environment(loader=DictLoader({**TEMPLATES, **INTERVAL_TEMPLATES, **QUALITY_TEMPLATES}), autoescape=select_autoescape(["html"]))
     env.filters["pct"] = lambda x: ("—" if _isnan(x) else f"{float(x):+.1%}")
     env.filters["num"] = lambda x, d=1: ("—" if _isnan(x) else f"{float(x):,.{d}f}")
     env.filters["cn"] = lambda x: STATUS_CN.get(x, x) if x else "—"
@@ -136,6 +138,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                       events=events.pipe(recs))
 
     # ------------------------------------------------------------------ 复核
+    @app.get("/api/interval-points/{string_id}")
+    def interval_points(string_id: str, day: date):
+        sid = store.scalar("SELECT station_id FROM strings WHERE string_id=?", (string_id,))
+        if not sid:
+            raise HTTPException(404, "无此通道")
+        frame = store.interval_evidence(sid, day, string_id)
+        return {"station_id": sid, "day": str(day), "points": recs(frame)}
+
     @app.get("/review", response_class=HTMLResponse)
     def review_list(station: Optional[str] = None, grade: Optional[str] = None):
         q = review_queue(station or None, [grade] if grade else None)
@@ -223,7 +233,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/workorder/{wo_id}/send")
     def workorder_send(wo_id: str):
         ctx = AgentContext(settings=settings, store=store, run_date=date.today())
-        WorkOrderAgent().send(ctx, wo_id)
+        try:
+            WorkOrderAgent().send(ctx, wo_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
         return RedirectResponse(f"/workorder/{wo_id}", status_code=303)
 
     @app.post("/workorder/{wo_id}/close")
@@ -235,6 +248,17 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return RedirectResponse(f"/workorder/{wo_id}", status_code=303)
 
     # ------------------------------------------------------------------ 报告
+    @app.get("/interval-reports", response_class=HTMLResponse)
+    def interval_reports(period: str = "day", end: Optional[date] = None):
+        if period not in ("day", "week", "month"):
+            raise HTTPException(422, "请选择日、周或月")
+        history = store.query("SELECT end_day FROM interval_bulletins WHERE period=? ORDER BY end_day DESC LIMIT 400", (period,))
+        stamp = str(end) if end else (history.end_day.iloc[0] if not history.empty else None)
+        row = store.query("SELECT * FROM interval_bulletins WHERE period=? AND end_day=?", (period,stamp))
+        record = recs(row)[0] if len(row) else {}
+        return render("interval_reports.html", kind=period, dates=history.end_day.tolist(), report=record,
+                      rows=json.loads(record["payload_json"]) if record else [])
+
     @app.get("/reports", response_class=HTMLResponse)
     def reports():
         dates = sorted([p.name for p in settings.reports_dir.iterdir() if (p / "report.json").exists()], reverse=True) if settings.reports_dir.exists() else []
@@ -300,6 +324,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             raise HTTPException(404)
         return JSONResponse(curve_chart(store, string_id, d or latest_date(), p["inverter_id"].iloc[0]))
 
+    app.include_router(interval_router(store, settings, render))
+    app.include_router(quality_router(store, settings, render))
     return app
 
 

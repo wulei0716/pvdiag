@@ -52,13 +52,15 @@ class DetectAgent(Agent):
     def run(self, ctx: AgentContext) -> AgentResult:
         res = AgentResult(agent=self.name)
         all_susp: List[Dict] = []
+        observed_today = set()
         from ..parallel import map_stations
         sids = ctx.stations()
         for susp, sig_rows in map_stations(ctx.settings, ctx, self.detect_station, sids, ctx.run_date):
             all_susp.extend(susp)
             if sig_rows:
+                observed_today.update(row["string_id"] for row in sig_rows)
                 ctx.store.upsert_df("signatures", pd.DataFrame(sig_rows))      # 写只在主进程做
-        all_susp = self._reconcile_cases(ctx, all_susp)
+        all_susp = self._reconcile_cases(ctx, all_susp, observed_today)
         if all_susp:
             ctx.store.upsert_df("suspects", pd.DataFrame(all_susp))
             # 每日快照（审计留痕 + 自调参影子回放的素材：某天某案例当时是什么分级/原因/偏差）
@@ -76,19 +78,20 @@ class DetectAgent(Agent):
         res.metrics["connection_checks"] = {inv: len(ids) for inv, ids in connection_checks.items()}
         ctx.shared["connection_checks"] = connection_checks
         for s in all_susp:
-            s.pop("_new", None); s.pop("_hard", None)
+            s.pop("_new", None); s.pop("_hard", None); s.pop("_sampling_limited", None)
         res.artifacts = {"suspects": all_susp}
         ctx.shared["suspects_today"] = all_susp
         res.summary = f"嫌疑 {len(all_susp)} 条（新案例 {res.metrics['new_cases']}）：" + " ".join(f"{k}={v}" for k, v in sorted(by_grade.items()))
         return res
 
     # ------------------------------------------------------------------ 案例连续性
-    def _reconcile_cases(self, ctx: AgentContext, cands: List[Dict]) -> List[Dict]:
+    def _reconcile_cases(self, ctx: AgentContext, cands: List[Dict], observed_today: set[str]) -> List[Dict]:
         """同一组串/逆变器的异常在多日之间是同一个"案例"：
         - 已有未关闭案例 → 沿用其 suspect_id/first_date/流程状态，只刷新偏差、持续度，分级只升不降
         - 最近一次案例被驳回（误报）→ 偏差未显著恶化、分级未升级时不再重复报警
         - 否则开新案例"""
-        hist = ctx.store.query("SELECT * FROM suspects ORDER BY date")
+        hist = ctx.store.query("SELECT * FROM suspects WHERE date<=? ORDER BY date",
+                               (ctx.run_date.isoformat(),))
         active: Dict[str, Dict] = {}
         latest_rejected: Dict[str, Dict] = {}
         for r in hist.to_dict("records"):
@@ -106,6 +109,10 @@ class DetectAgent(Agent):
                 c["first_date"] = a.get("first_date") or a["date"]
                 c["created_at"] = a["created_at"]
                 c["status"] = a["status"]
+                if c.get("_sampling_limited"):
+                    c["_new"] = False
+                    out.append(c)
+                    continue
                 if c.get("_connection_review"):
                     c["status"] = SuspectStatus.REVIEWING.value
                     c["_new"] = False
@@ -153,16 +160,17 @@ class DetectAgent(Agent):
         n_ok = ctx.settings.dispatch.recheck_clear_days
         cand_keys = {(c["string_id"] if c["scope"] == "string" else f"inv:{c['inverter_id']}") for c in cands}
         for key, a in active.items():
-            if key in cand_keys or a["status"] not in (SuspectStatus.OPEN.value, SuspectStatus.REVIEWING.value):
+            if key not in observed_today or key in cand_keys or a["status"] not in (SuspectStatus.OPEN.value, SuspectStatus.REVIEWING.value):
                 continue
             if a["scope"] != "string":
                 continue
             recent = ctx.store.query(
-                "SELECT b.dev_today, f.zero_all_day, f.stuck, s.dip_depth, s.voltage_offset FROM baselines b "
+                "SELECT b.date, b.dev_today, f.zero_all_day, f.stuck, s.dip_depth, s.voltage_offset FROM baselines b "
                 "JOIN daily_features f ON f.string_id=b.string_id AND f.date=b.date "
                 "LEFT JOIN signatures s ON s.string_id=b.string_id AND s.date=b.date "
-                "WHERE b.string_id=? AND b.date<=? AND b.weather_tag='clear' ORDER BY b.date DESC LIMIT ?", (key, today, n_ok))
-            if len(recent) < n_ok:
+                "WHERE b.string_id=? AND b.date>? AND b.date<=? AND b.weather_tag='clear' ORDER BY b.date DESC LIMIT ?",
+                (key, a["date"], today, n_ok))
+            if recent.empty or len(recent) < n_ok or recent["date"].iloc[0] != today:
                 continue
             th = ctx.settings.thresholds
             healthy = recent["dev_today"].notna() & (recent["dev_today"] > th.normal_floor) \
@@ -182,8 +190,8 @@ class DetectAgent(Agent):
 
     @staticmethod
     def _majority_cause(ctx: AgentContext, suspect_id: str, today_cause: str, active_cause: str) -> str:
-        h = ctx.store.query("SELECT rule_cause, COUNT(*) n FROM suspect_daily WHERE suspect_id=? AND rule_cause!=? GROUP BY rule_cause",
-                            (suspect_id, Cause.UNKNOWN.value))
+        h = ctx.store.query("SELECT rule_cause, COUNT(*) n FROM suspect_daily WHERE suspect_id=? AND rule_cause!=? AND date<? GROUP BY rule_cause",
+                            (suspect_id, Cause.UNKNOWN.value, ctx.run_date.isoformat()))
         votes = dict(zip(h["rule_cause"], h["n"])) if not h.empty else {}
         votes[today_cause] = votes.get(today_cause, 0) + 1
         best = max(votes.items(), key=lambda kv: (kv[1], kv[0] == active_cause))
@@ -288,6 +296,13 @@ class DetectAgent(Agent):
                              "voltage_offset": v_off, "outage_slots": out_slots, "tracker_flag": int(sig.tracker_stuck)})
             grade, cause, notes = self._grade(b, sig, p, zero_streak.get(sid, 0), stuck_streak.get(sid, 0),
                                               weather, dip_days, th, tracker_days)
+            sampling_limited = bool(f is not None and (sig.zero_all_day or sig.stuck)
+                                    and (f["n_daytime_expected"] <= 0
+                                         or f["n_missing"] > f["n_daytime_expected"] * 0.2))
+            if sampling_limited:
+                sig.known_event = "insufficient_daylight_samples"
+                grade, cause = Grade.E.value, Cause.DATA_ISSUE.value
+                notes = [f"日间缺测 {f['n_missing']}/{f['n_daytime_expected']}，等待完整采样确认零电流或钉死"]
             evidence = zero_context.get(sid, {})
             if "voltage_ratio" in evidence:
                 sig.notes.append(f"低电流电压为同机 {evidence['voltage_peer_count']} 路发电通道电压中位数的 {evidence['voltage_ratio']:.0%}")
@@ -312,14 +327,18 @@ class DetectAgent(Agent):
                     notes = [f"零发电待核查：接入档案={'已接入' if documented else '待核实'}，"
                              f"最近有效发电={last_production.get(sid, '无记录')}，"
                              f"缺测={f['n_missing']}/{expected}，同机有发电={'是' if producing_peer else '否'}"]
+            if grade == Grade.A.value and cause == Cause.OPEN_CIRCUIT.value and not sig.limited:
+                sig.known_event = "connected_zero_output"
+            elif grade == Grade.A.value and cause == Cause.DATA_ISSUE.value and stuck_streak.get(sid, 0) >= th.zero_days:
+                sig.known_event = "frozen_current"
             # 冷启动（该串晴好天基线样本不足）：仅凭互比偏差不下 B 级结论——只做同日互比、进观察带
             if grade == Grade.B.value and int(b.get("cold_start", 0) or 0) == 1 and not (sig.dip_depth or sig.outage_hours or sig.inverter_level):
                 grade = th.cold_start_cap_grade
                 notes.append(f"冷启动期（晴好天基线样本 {int(b.get('baseline_n', 0))} < {cfg.min_clear_days}），分级上限 {grade}，待基线建立后再升级")
             sig.notes.extend(notes)
             archived = grade == Grade.ARCHIVED.value
-            low_conf = bool(rainy_caution and grade in (Grade.B.value, Grade.D.value, Grade.E.value))
-            if low_conf:
+            low_conf = sampling_limited or bool(rainy_caution and grade in (Grade.B.value, Grade.D.value, Grade.E.value))
+            if rainy_caution and grade in (Grade.B.value, Grade.D.value, Grade.E.value):
                 sig.notes.append(f"连续 ≥{th.rainy_streak_caution_days} 天无晴好天后的首个晴天，置信度下调")
             first = b.get("first_breach_date") if isinstance(b.get("first_breach_date"), str) else None
             case_date = first or today
@@ -331,7 +350,7 @@ class DetectAgent(Agent):
             persist = int(b["persist_days_5"]) if grade == Grade.B.value else int(b["persist_days_3"])
             persist = max(persist, dip_days + 1 if sig.dip_depth is not None else 0, streak)
             hard = bool(sig.dip_depth is not None or sig.outage_hours or sig.zero_all_day or sig.stuck or sig.voltage_offset is not None or sig.tracker_stuck)
-            out.append({"_hard": hard, "_connection_review": connection_review,
+            out.append({"_hard": hard, "_connection_review": connection_review, "_sampling_limited": sampling_limited,
                 "suspect_id": f"{sid}@{case_date}", "string_id": sid, "inverter_id": p["inverter_id"],
                 "station_id": station_id, "date": today, "scope": "string", "grade": grade, "rule_cause": cause,
                 "dev_today": None if pd.isna(b["dev_today"]) else float(b["dev_today"]),
@@ -436,20 +455,22 @@ class DetectAgent(Agent):
 
     @staticmethod
     def _zero_stuck_streaks(feats: pd.DataFrame, store, station_id: str, d: date, stale_min: int = 90) -> Tuple[Dict[str, int], Dict[str, int]]:
-        """连续全天 0 电流 / 钉死天数；跳过全站无数据日（缺数据≠零发电）"""
+        """计算截至巡检日连续有充分采样的零电流或钉死天数。"""
         if feats.empty:
             return {}, {}
         sd = store.station_daily(station_id, d - timedelta(days=10), d)
         producing = set(sd[sd["weather_tag"] != "nodata"]["date"]) if not sd.empty else set(feats["date"])
         zero, stuck = {}, {}
         fp = feats[feats["date"].isin(producing)].sort_values(["string_id", "date"], ascending=[True, False])
-        z_all = fp["zero_all_day"].to_numpy(dtype=float) == 1
+        adequate = ((fp["n_daytime_expected"] > 0) & (fp["n_missing"] <= fp["n_daytime_expected"] * 0.2)).to_numpy()
+        z_all = (fp["zero_all_day"].to_numpy(dtype=float) == 1) & adequate
         sr = fp["stale_run_min"].to_numpy(dtype=float) if "stale_run_min" in fp.columns else np.zeros(len(fp))
-        # 全天钉死，或日间连续 ≥stale_min 分钟钉死不动（半天冻结：pvanalytics 标注数据里常见）
-        s_all = (fp["stuck"].to_numpy(dtype=float) == 1) | (np.nan_to_num(sr) >= stale_min)
+        s_all = ((fp["stuck"].to_numpy(dtype=float) == 1) | (np.nan_to_num(sr) >= stale_min)) & adequate
+        dates = fp["date"].to_numpy(dtype="datetime64[D]")
         for sid, idx in fp.groupby("string_id", sort=False).indices.items():
-            zero[sid] = int(DetectAgent._leading_true(z_all[idx]))
-            stuck[sid] = int(DetectAgent._leading_true(s_all[idx]))
+            consecutive = dates[idx] == np.datetime64(d) - np.arange(len(idx)).astype("timedelta64[D]")
+            zero[sid] = DetectAgent._leading_true(z_all[idx] & consecutive)
+            stuck[sid] = DetectAgent._leading_true(s_all[idx] & consecutive)
         return zero, stuck
 
     @staticmethod

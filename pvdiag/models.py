@@ -40,6 +40,8 @@ REJECT_REASONS: List[str] = ["云影", "限发", "数据脏", "已备案遮挡",
 
 
 class Action(str, Enum):
+    AUTO_WORKORDER = "自动建单"
+    AUTO_LABEL = "自动标注"
     DISPATCH = "直接派单"
     REVIEW = "转人工复核"
     OBSERVE = "仅观察"
@@ -141,6 +143,7 @@ class StringEvent(BaseModel):
 # ---------------------------------------------------------------- 判定结果
 class Signature(BaseModel):
     """全天曲线签名分型结果"""
+    known_event: Optional[str] = None
     zero_all_day: bool = False
     stuck: bool = False
     voltage_offset: Optional[float] = None    # 与群组中位电压相对偏差

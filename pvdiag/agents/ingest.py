@@ -235,7 +235,9 @@ class IngestAgent(Agent):
         if irradiance is not None and not irradiance.empty:
             irr = irradiance.copy()
             irr["ts"] = pd.to_datetime(irr["ts"])
-            irr_by_day = (irr.groupby(irr["ts"].dt.date)["ghi_w_m2"].sum() * (5 / 60) / 1000.0).to_dict()
+            ctx.store.write_samples("weather", station_id, irr)
+            if "ghi_w_m2" in irr:
+                irr_by_day = (irr.groupby(irr["ts"].dt.date)["ghi_w_m2"].sum() * (5 / 60) / 1000.0).to_dict()
         self._refresh_features(ctx, station_id, days, irr_by_day)
         return n
 

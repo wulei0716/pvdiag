@@ -45,16 +45,24 @@ class DailyPipeline:
         chain: List[Agent] = []
         if with_ingest:
             chain.append(IngestAgent(backfill_days=self.backfill_days))
-        chain += [ProfileAgent(), BaselineAgent(), DetectAgent(), ClassifyAgent(), LossAgent()]
+        chain.append(ProfileAgent())
+        if self.settings.interval_monitoring:
+            from .interval_run import IntervalHistoryAgent
+            chain.append(IntervalHistoryAgent())
+        chain += [BaselineAgent(), DetectAgent(), ClassifyAgent(), LossAgent()]
         if not light:
             chain += [ReviewAgent(), TuningAgent(), WorkOrderAgent(), RegionAgent(), MonitorAgent()]
         return chain
 
     # ------------------------------------------------------------------
-    def run(self, run_date: Optional[date] = None, station_ids: Optional[List[str]] = None, write_report: bool = True) -> Dict:
+    def run(self, run_date: Optional[date] = None, station_ids: Optional[List[str]] = None, write_report: bool = True, settlement: bool = False) -> Dict:
         run_date = run_date or date.today()
         ctx = AgentContext(settings=self.settings, store=self.store, run_date=run_date, station_ids=station_ids)
         ctx.shared["pipeline_started_at"] = datetime.now().isoformat()
+        if settlement and self.settings.interval_monitoring and run_date == date.today() - timedelta(days=1):
+            self.store.executemany("INSERT OR IGNORE INTO interval_settlements(station_id,day) VALUES (?,?)",
+                                   [(sid, run_date.isoformat()) for sid in ctx.stations()])
+            ctx.shared["scheduled_settlement"] = True
         results: List[AgentResult] = []
         retrain: Dict = {}
         for agent in self.agents(with_ingest=self.ingest):
@@ -64,6 +72,11 @@ class DailyPipeline:
         report = self.build_report(ctx, results, retrain)
         if write_report:
             self.write_report(report, run_date)
+        if ctx.shared.get("scheduled_settlement") and all(r.status != "fail" for r in results):
+            for row in ctx.shared.get("interval_stations", []):
+                if row["status"] == "ok" and row["received"] > 0:
+                    self.store.execute("UPDATE interval_settlements SET finished_at=COALESCE(finished_at,?) "
+                                       "WHERE station_id=? AND day=?", (datetime.now().isoformat(),row["station"],str(run_date)))
         return report
 
     def backfill(self, start: date, end: date, station_ids: Optional[List[str]] = None) -> List[Dict]:

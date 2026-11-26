@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # pvdiag · macOS 一键部署
-#   用法：cd <pvdiag 源码目录> && bash deploy/install_mac.sh [--demo] [--port 8080] [--hour 21] [--minute 0]
+#   用法：cd <pvdiag 源码目录> && bash deploy/install_mac.sh [--demo] [--port 8080] [--hour 0] [--minute 10]
 #   做的事：创建 .venv → 安装依赖 → 初始化 data/ 与 config.yaml → (可选) 灌合成演示数据并回放
-#           → 安装两个 launchd 用户代理：每日巡检（默认 21:00）+ 复核 Web 界面（127.0.0.1:端口，常驻）
+#           → 安装 launchd 用户代理：五分钟心跳、每日巡检（默认 00:10）+ 复核 Web 界面（127.0.0.1:端口，常驻）
 set -euo pipefail
 
-DEMO=0; PORT=8080; HOUR=21; MINUTE=0
+DEMO=0; PORT=8080; HOUR=0; MINUTE=10
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --demo) DEMO=1; shift;;
@@ -63,7 +63,7 @@ render() {  # $1 模板 $2 目标
   sed -e "s#__ROOT__#$ROOT#g" -e "s#__PORT__#$PORT#g" -e "s#__HOUR__#$HOUR#g" -e "s#__MINUTE__#$MINUTE#g" \
       -e "s#__HOME__#$HOME#g" "$1" > "$2"
 }
-for name in com.pvdiag.daily com.pvdiag.web; do
+for name in com.pvdiag.daily com.pvdiag.web com.pvdiag.intervals; do
   plist="$AGENTS/$name.plist"
   launchctl bootout "gui/$(id -u)/$name" >/dev/null 2>&1 || true
   render "deploy/$name.plist.template" "$plist"
