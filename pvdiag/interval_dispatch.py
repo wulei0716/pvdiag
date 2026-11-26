@@ -85,9 +85,14 @@ def _route(db, settings, event):
                 backup="", backup_env="", manager_env="", company_env="")
 
 
-def _switches(db, station):
-    return db.execute("SELECT COALESCE(MAX(mute),0), COALESCE(MAX(pause_cases),0) "
-                      "FROM interval_switches WHERE scope IN ('*',?)", (station,)).fetchone()
+def _switches(db, station, now=None):
+    """静默/暂停建单：带到期时间，过期自动失效（"忘了关"不该让监控永久闭嘴）。"""
+    stamp = _iso(now or datetime.now())
+    row = db.execute(
+        "SELECT COALESCE(MAX(CASE WHEN mute=1 AND (expires_at IS NULL OR expires_at>?) THEN 1 ELSE 0 END),0),"
+        "       COALESCE(MAX(CASE WHEN pause_cases=1 AND (expires_at IS NULL OR expires_at>?) THEN 1 ELSE 0 END),0) "
+        "FROM interval_switches WHERE scope IN ('*',?)", (stamp, stamp, station)).fetchone()
+    return (row[0], row[1])
 
 
 def _is_fresh(timestamp, now, minutes):

@@ -75,6 +75,10 @@ def _save(store, sid, day, through, events, quality, assessment):
     with store.tx() as conn:
         before = conn.execute("SELECT through FROM interval_days WHERE station_id=? AND day=?", (sid, day_key)).fetchone()
         if before and before[0] > stamp:
+            # 静默丢修正是最难排查的一类问题：至少告诉现场"这一天已有更新的评估，本次回放被跳过"。
+            store.alert(day, "warn", "interval_replay",
+                        f"{sid} {day_key} 的已有评估截止 {before[0]} 晚于本次回放 {stamp}，"
+                        f"本次结果未写入（重放更新日期，或先删除该日快照）")
             return False
         conn.execute("UPDATE interval_events SET withdrawn=1 WHERE station_id=? AND evaluated_day=?", (sid, day_key))
         conn.executemany(

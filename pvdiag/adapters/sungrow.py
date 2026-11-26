@@ -76,6 +76,10 @@ class SungrowAdapter(PlatformAdapter):
         self.same_day = bool(self.config.get("same_day_available", False))
         self.pac_divisor = float(self.config.get("pac_divisor", 1000.0))      # p24 逆变器总有功功率单位 W → kW
         self._last_call_at: Optional[float] = None
+        if not (self.appkey and self.secret):
+            raise PlatformAuthorizationError(
+                "阳光云凭证缺失：platform_config 需要 appkey / secret_key，"
+                "或改用 appkey_env / secret_key_env 指向环境变量")
 
     # ------------------------------------------------------------------ 令牌
     def _tok_key(self) -> str:

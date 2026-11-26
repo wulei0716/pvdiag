@@ -59,3 +59,21 @@ def test_switch_change_leaves_an_audit_trail(tmp_path):
     # 再点一次"保存"但值没变 → 不重复刷告警
     client.post("/intervals/switch", data={"scope": "T", "mute": "1"}, follow_redirects=False)
     assert store.scalar("SELECT COUNT(*) FROM alerts WHERE source='interval_switch'") == 1
+
+
+def test_switch_expires_automatically(tmp_path):
+    """有限期静默：过期后必须自动失效（"忘了关"是监控失效最常见的原因）。"""
+    from datetime import datetime, timedelta
+
+    settings = Settings(data_dir=tmp_path, interval_monitoring=True)
+    store = Store(settings.db_path, settings.samples_dir)
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="T", name="T", platform="csv")]))
+    past = (datetime.now() - timedelta(hours=1)).isoformat(timespec="seconds")
+    store.execute("INSERT INTO interval_switches (scope,mute,pause_cases,expires_at) VALUES ('T',1,1,?)", (past,))
+    from pvdiag.interval_dispatch import _switches
+    with store.tx() as conn:
+        assert _switches(conn, "T") == (0, 0)          # 已过期 → 视为未静默
+        future = (datetime.now() + timedelta(hours=2)).isoformat(timespec="seconds")
+        conn.execute("UPDATE interval_switches SET expires_at=? WHERE scope='T'", (future,))
+        assert _switches(conn, "T") == (1, 1)
+    store.close()

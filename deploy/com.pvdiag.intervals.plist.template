@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>com.pvdiag.intervals</string>
-<key>ProgramArguments</key><array><string>__ROOT__/.venv/bin/python</string><string>-m</string><string>pvdiag.interval_tick</string></array>
+<key>ProgramArguments</key><array><string>/bin/bash</string><string>-c</string><string>set -a; [ -f "$HOME/.pvdiag/secrets.env" ] &amp;&amp; . "$HOME/.pvdiag/secrets.env"; set +a; exec __ROOT__/.venv/bin/python -m pvdiag.interval_tick</string></array>
 <key>WorkingDirectory</key><string>__ROOT__</string>
 <key>RunAtLoad</key><true/>
 <key>StartInterval</key><integer>300</integer>

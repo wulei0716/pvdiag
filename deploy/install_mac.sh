@@ -57,6 +57,19 @@ if [[ "$DEMO" == "1" ]]; then
   echo "==> 演示报告: data/reports/2026-10-30/report.md"
 fi
 
+# ---- 平台凭证（可选）：密钥放仓库外的 600 文件，plist 启动时会先 source 它
+if [ ! -f "$HOME/.pvdiag/secrets.env" ]; then
+  mkdir -p "$HOME/.pvdiag" && chmod 700 "$HOME/.pvdiag"
+  cat > "$HOME/.pvdiag/secrets.env" <<'V'
+# pvdiag 平台凭证（chmod 600）。库里只存 *_env 变量名，不存密钥。
+# export PVDIAG_SG_APPKEY=''
+# export PVDIAG_SG_SECRET=''
+# export PVDIAG_HW_SECRET=''
+V
+  chmod 600 "$HOME/.pvdiag/secrets.env"
+  echo "==> 已生成 $HOME/.pvdiag/secrets.env 模板：填入平台凭证后重跑本脚本（或直接编辑 plist）"
+fi
+
 # ---- launchd
 AGENTS="$HOME/Library/LaunchAgents"; mkdir -p "$AGENTS"
 # 口令里可能有 & 或 #，先转义再交给 sed，否则会渲染成错误的值

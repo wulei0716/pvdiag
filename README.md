@@ -241,6 +241,20 @@ pvdiag backup --keep 7        # VACUUM INTO 一致性快照 + quick_check 校验
 ```
 `pvdiag doctor` 会检查：最近备份时间、明文平台凭证、日志体积、配置自洽。
 
+**平台凭证不要落库**（`doctor` 会检查明文）
+```bash
+mkdir -p ~/.pvdiag && chmod 700 ~/.pvdiag
+cat > ~/.pvdiag/secrets.env <<'V'
+export PVDIAG_SG_APPKEY='...'
+export PVDIAG_SG_SECRET='...'
+V
+chmod 600 ~/.pvdiag/secrets.env
+pvdiag platform register --station X --platform sungrow --set appkey_env=PVDIAG_SG_APPKEY \
+       --set secret_key_env=PVDIAG_SG_SECRET --set ps_id=XXXX      # 库里只存"环境变量名"，不存密钥
+```
+三个 launchd 代理会先 `set -a; . ~/.pvdiag/secrets.env` 再启动（模板已内置）；手动跑 CLI 时先 `source ~/.pvdiag/secrets.env`。
+华为用 `system_code_env`、锦浪用 `key_secret_env`，同一套做法。
+
 **控制台访问口令**（默认只绑 127.0.0.1；一旦上内网必须加）
 ```bash
 export PVDIAG_WEB_TOKEN='<口令>'      # 或 pvdiag serve --token '<口令>'

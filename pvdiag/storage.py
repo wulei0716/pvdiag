@@ -168,6 +168,7 @@ _MIGRATIONS = {
                                "clock_skew_slots": "INTEGER", "source_fallback_slots": "INTEGER", "dc_kwh": "REAL",
                                "energy_pairs": "INTEGER", "theory_kwh": "REAL", "measured_poa_kwh_m2": "REAL"},
     "interval_days": {"through": "TEXT"},
+    "interval_switches": {"expires_at": "TEXT"},
     "interval_assessments": {"through": "TEXT", "finished_at": "TEXT"},
 }
 

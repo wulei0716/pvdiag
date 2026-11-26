@@ -304,16 +304,23 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         return render("review.html", rows=q.pipe(recs), station=station or "", grade=grade or "",
                       counts=counts, causes=CAUSE_CHOICES, reasons=REJECT_REASONS, stats=ReviewAgent.stats(store))
 
+    def _reviewer(request: Request, reviewer: str) -> str:
+        """复核人留痕：默认填 "web" 时记来源（反代用户头或 IP），别再让所有记录都是同一个 "web"。"""
+        if reviewer and reviewer != "web":
+            return reviewer[:64]
+        return (request.headers.get("x-forwarded-user") or request.headers.get("x-remote-user")
+                or (request.client.host if request.client else "") or "web")[:64]
+
     @app.post("/review/{suspect_id}/confirm")
-    def review_confirm(suspect_id: str, true_cause: str = Form(""), note: str = Form(""), reviewer: str = Form("web"),
-                       back: str = Form("/review")):
-        ReviewAgent.confirm(store, suspect_id, true_cause or None, reviewer, note)
+    def review_confirm(request: Request, suspect_id: str, true_cause: str = Form(""), note: str = Form(""),
+                       reviewer: str = Form("web"), back: str = Form("/review")):
+        ReviewAgent.confirm(store, suspect_id, true_cause or None, _reviewer(request, reviewer), note)
         return RedirectResponse(safe_next(back), status_code=303)
 
     @app.post("/review/{suspect_id}/reject")
-    def review_reject(suspect_id: str, reason: str = Form("其他"), note: str = Form(""), reviewer: str = Form("web"),
-                      back: str = Form("/review")):
-        ReviewAgent.reject(store, suspect_id, reason, reviewer, note)
+    def review_reject(request: Request, suspect_id: str, reason: str = Form("其他"), note: str = Form(""),
+                      reviewer: str = Form("web"), back: str = Form("/review")):
+        ReviewAgent.reject(store, suspect_id, reason, _reviewer(request, reviewer), note)
         return RedirectResponse(safe_next(back), status_code=303)
 
     @app.get("/suspect/{suspect_id}", response_class=HTMLResponse)

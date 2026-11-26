@@ -4,7 +4,7 @@ from __future__ import annotations
 import io
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
@@ -179,7 +179,13 @@ def interval_router(store, settings, render):
     def contacts():
         with db_session(store) as db:
             scopes = [("*", "全局")] + [tuple(r) for r in db.execute("SELECT station_id,name FROM stations ORDER BY station_id")]
-            switches = {r["scope"]: dict(r) for r in db.execute("SELECT * FROM interval_switches")}
+            now_iso = datetime.now().isoformat(timespec="seconds")
+            switches = {}
+            for r in db.execute("SELECT * FROM interval_switches"):
+                row = dict(r)
+                if row.get("expires_at") and row["expires_at"] <= now_iso:      # 已过期 → 显示为未启用
+                    row["mute"] = row["pause_cases"] = 0
+                switches[row["scope"]] = row
             view = [dict(switches.get(k, dict(scope=k,mute=0,pause_cases=0)), name=n) for k,n in scopes]
             return render("interval_contacts.html", contacts=_contact_rows(db), switches=view)
 
@@ -216,7 +222,8 @@ def interval_router(store, settings, render):
         return RedirectResponse("/intervals/contacts", 303)
 
     @router.post("/intervals/switch")
-    def switch(request: Request, scope: str = Form(...), mute: bool = Form(False), pause_cases: bool = Form(False)):
+    def switch(request: Request, scope: str = Form(...), mute: bool = Form(False), pause_cases: bool = Form(False),
+               ttl_hours: int = Form(2)):
         """静默/暂停建单是"让监控闭嘴"的开关，必须留痕：谁来、什么时候、对哪个范围、改成了什么。
 
         原来这里只有一行 UPSERT，没有操作人、没有审计，一次请求就能让全站事件不再通知。
@@ -225,7 +232,11 @@ def interval_router(store, settings, render):
             if scope != "*" and not db.execute("SELECT 1 FROM stations WHERE station_id=?", (scope,)).fetchone():
                 raise HTTPException(404, "电站不存在")
             before = db.execute("SELECT mute,pause_cases FROM interval_switches WHERE scope=?", (scope,)).fetchone()
-            db.execute("INSERT OR REPLACE INTO interval_switches VALUES (?,?,?)", (scope, int(mute), int(pause_cases)))
+            # 有限期静默：默认 2 小时后自动恢复（"忘了关"是监控失效最常见的原因），可在表单里改
+            ttl = int(ttl_hours) if ttl_hours else 2
+            expires = (datetime.now() + timedelta(hours=ttl)).isoformat(timespec="seconds") if (mute or pause_cases) else None
+            db.execute("INSERT OR REPLACE INTO interval_switches (scope,mute,pause_cases,expires_at) VALUES (?,?,?,?)",
+                       (scope, int(mute), int(pause_cases), expires))
         old = (before["mute"], before["pause_cases"]) if before else (0, 0)
         changed = old != (int(mute), int(pause_cases))
         if changed:
@@ -237,7 +248,7 @@ def interval_router(store, settings, render):
             if int(pause_cases):
                 state.append("暂停建单")
             message = (f"周期事件开关变更：{target} → {'、'.join(state) or '恢复正常'}（操作方 {who}；"
-                       f"原值 mute={old[0]} pause={old[1]}）")
+                       f"原值 mute={old[0]} pause={old[1]}" + (f"；{ttl} 小时后自动恢复" if (mute or pause_cases) else "") + "）")
             store.alert(datetime.now().date(), "warn" if (int(mute) or int(pause_cases)) else "info",
                         "interval_switch", message)
         return RedirectResponse("/intervals/contacts", 303)
