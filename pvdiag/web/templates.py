@@ -139,6 +139,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}d
   <a class="item {% if active=='report' %}on{% endif %}" href="/reports">每日报告</a>
   <a class="item {% if active=='interval_reports' %}on{% endif %}" href="/interval-reports">周期简报</a>
   <a class="item {% if active=='autonomy' %}on{% endif %}" href="/autonomy">自主运行</a>
+  <a class="item {% if active=='health' %}on{% endif %}" href="/health">系统自检</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}</div>
 </nav>
 <main>{% block body %}{% endblock %}</main>

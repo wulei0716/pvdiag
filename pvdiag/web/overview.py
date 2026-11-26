@@ -210,6 +210,43 @@ def overview_router(store, settings, render):
                       month_total_yuan=sum(loss.values()), month_cases=int(sum(cases.values())),
                       peak_day=peak_day, peak_yuan=peak_yuan)
 
+    @router.get("/health", response_class=HTMLResponse)
+    def health_page():
+        latest_day = store.scalar("SELECT MAX(run_date) FROM health_checks")
+        summary = None
+        latest = []
+        if latest_day:
+            summary = {"ok": int(store.scalar("SELECT COUNT(*) FROM health_checks WHERE run_date=? AND status='ok'", (latest_day,)) or 0),
+                       "warn": int(store.scalar("SELECT COUNT(*) FROM health_checks WHERE run_date=? AND status='warn'", (latest_day,)) or 0),
+                       "fail": int(store.scalar("SELECT COUNT(*) FROM health_checks WHERE run_date=? AND status='fail'", (latest_day,)) or 0)}
+            latest = store.query(
+                "SELECT name,status,detail FROM health_checks WHERE run_date=? "
+                "ORDER BY CASE status WHEN 'fail' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END, check_id", (latest_day,)).to_dict("records")
+        days = store.query("SELECT DISTINCT run_date FROM health_checks ORDER BY run_date DESC LIMIT 30")["run_date"].tolist()
+        days = sorted(days)
+        per_day = store.query(
+            "SELECT run_date, SUM(CASE WHEN status='fail' THEN 1 ELSE 0 END) f, "
+            "SUM(CASE WHEN status='warn' THEN 1 ELSE 0 END) w FROM health_checks GROUP BY run_date")
+        fmap = dict(zip(per_day["run_date"], per_day["f"])) if not per_day.empty else {}
+        wmap = dict(zip(per_day["run_date"], per_day["w"])) if not per_day.empty else {}
+        trend = line_chart([d[5:] for d in days],
+                           [{"label": "失败", "data": [int(fmap.get(d, 0)) for d in days]},
+                            {"label": "提醒", "data": [int(wmap.get(d, 0)) for d in days]}],
+                           "每日失败/提醒项数", "项", label_every=5) if days else '<p class="empty">还没有自检记录（先跑 pvdiag doctor）</p>'
+        fails = store.query(
+            "SELECT name, COUNT(*) n, MAX(run_date) last FROM health_checks WHERE status='fail' "
+            "GROUP BY name ORDER BY n DESC LIMIT 10").to_dict("records")
+        recent = store.query("SELECT run_date, SUM(CASE WHEN status='fail' THEN 1 ELSE 0 END) f FROM health_checks "
+                             "GROUP BY run_date ORDER BY run_date DESC LIMIT 30").to_dict("records")
+        days_clean = 0
+        for r in recent:
+            if (r["f"] or 0) > 0:
+                break
+            days_clean += 1
+        return render("health.html", latest_day=latest_day, summary=summary, latest=latest, trend=trend,
+                      fails=fails, days_clean=days_clean,
+                      checks_total=(summary["ok"] + summary["warn"] + summary["fail"]) if summary else 0)
+
     @router.get("/timeline", response_class=HTMLResponse)
     def timeline_page(station: str = "", day: str = ""):
         stations = store.stations()
@@ -389,3 +426,29 @@ TIMELINE_TEMPLATE = r"""{% extends "base.html" %}{% set active='timeline' %}{% b
 
 
 OVERVIEW_TEMPLATES.update({"timeline.html": TIMELINE_TEMPLATE})
+
+
+HEALTH_TEMPLATE = r"""{% extends "base.html" %}{% set active='health' %}{% block title %}系统自检{% endblock %}{% block body %}
+<div class="top"><h1>系统自检</h1><span class="sub">每天 {{ checks_total }} 项检查 · 最近一次 {{ latest_day or '—' }}</span></div>
+{% if summary %}<div class="kpis">
+  <div class="kpi ok"><div class="v">{{ summary.ok }}</div><div class="l">正常</div></div>
+  <div class="kpi low"><div class="v">{{ summary.warn }}</div><div class="l">提醒</div></div>
+  <div class="kpi fault"><div class="v">{{ summary.fail }}</div><div class="l">失败</div></div>
+  <div class="kpi"><div class="v">{{ days_clean }}</div><div class="l">连续无失败天数</div></div>
+</div>{% endif %}
+<section class="panel"><h2>近 30 天检查结果走势<span class="hint">失败与提醒越少越好；突然升高说明管道/数据出问题</span></h2>
+  {{ trend | safe }}</section>
+{% if latest %}<section class="panel" style="margin-top:16px"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
+  <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
+  {% for c in latest %}<tr><td>{{ c.name }}</td>
+    <td><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='warn' %}warn{% else %}bad{% endif %}">{{ c.status }}</span></td>
+    <td class="small">{{ c.detail }}</td></tr>{% endfor %}
+  </tbody></table></section>{% endif %}
+{% if fails %}<section class="panel" style="margin-top:16px"><h2>近 30 天出现过的失败项</h2>
+  <table><thead><tr><th>检查项</th><th>失败次数</th><th>最近一天</th></tr></thead><tbody>
+  {% for f in fails %}<tr><td>{{ f.name }}</td><td class="num">{{ f.n }}</td><td>{{ f.last }}</td></tr>{% endfor %}
+  </tbody></table></section>{% endif %}
+{% endblock %}"""
+
+
+OVERVIEW_TEMPLATES.update({"health.html": HEALTH_TEMPLATE})

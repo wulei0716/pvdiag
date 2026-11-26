@@ -127,3 +127,20 @@ def test_autonomy_page_shows_confidence_calibration(tmp_path):
     store.close()
     html = TestClient(create_app(settings)).get("/autonomy").text
     assert "模型置信校准" in html and "过度自信" in html
+
+
+def test_health_page_shows_trend_and_failing_checks(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    store = Store(settings.db_path, settings.samples_dir)
+    for day in ("2026-11-25", "2026-11-26"):
+        store.execute("INSERT INTO health_checks (run_date,name,status,detail,created_at) VALUES (?,?,?,?,?)",
+                      (day, "sqlite 完整性", "ok", "PRAGMA ok", day))
+        store.execute("INSERT INTO health_checks (run_date,name,status,detail,created_at) VALUES (?,?,?,?,?)",
+                      (day, "数据新鲜度 S1", "fail", "最后数据 2026-11-20（时延 6 天）", day))
+    store.close()
+    html = TestClient(create_app(settings)).get("/health").text
+    assert "系统自检" in html and "近 30 天检查结果走势" in html
+    assert "数据新鲜度 S1" in html and "连续无失败天数" in html
+    assert html.count("<svg") >= 1
