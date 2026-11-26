@@ -343,6 +343,35 @@ def record_retest_day(store, settings, *, station_id, day, through, points, conn
                        (r["event_id"],r["repaired_at"],str(day),measured,expected,bad,verdict))
 
 
+MAIN_ACTIVE = ("open", "reviewing", "confirmed", "dispatched")
+
+
+def sync_main_chain(db, event, note: str, now) -> int:
+    """单向桥：间隔诊断把同一目标的处置做完后，主链路里的在办案例同步关闭。
+
+    两套体系（suspects/workorders 与 interval_events/cases）各自记账，以前会出现
+    "间隔工单修完复查通过，主链路案例还挂在 reviewing"。这里只做 interval → 主链路
+    的关闭同步，不反向建单（避免双份工单）。返回同步关闭的案例数。
+    """
+    scope, target = event["scope"], event["target_id"]
+    if scope == "string":
+        rows = db.execute("SELECT suspect_id FROM suspects WHERE string_id=? AND status IN (?,?,?,?)",
+                          (target, *MAIN_ACTIVE)).fetchall()
+    elif scope == "inverter":
+        rows = db.execute("SELECT suspect_id FROM suspects WHERE inverter_id=? AND status IN (?,?,?,?)",
+                          (target, *MAIN_ACTIVE)).fetchall()
+    else:
+        rows = db.execute("SELECT suspect_id FROM suspects WHERE station_id=? AND status IN (?,?,?,?)",
+                          (target, *MAIN_ACTIVE)).fetchall()
+    stamp = _iso(now)
+    for r in rows:
+        db.execute("UPDATE suspects SET status='closed' WHERE suspect_id=?", (r["suspect_id"],))
+        db.execute("INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) "
+                   "VALUES (?,?,?,?,?,?,?)",
+                   (r["suspect_id"], "system", "auto_close", None, None, note, stamp))
+    return len(rows)
+
+
 def _retest(db, event, now):
     days = db.execute("""SELECT day,result FROM interval_retests WHERE event_id=? AND repaired_at=?
         AND day<? ORDER BY day DESC LIMIT 2""", (event["event_id"],event["repaired_at"],str(now.date()))).fetchall()
@@ -364,6 +393,9 @@ def _retest(db, event, now):
         if status == "reopened":
             # 修了又坏：清掉首报/转派记录，让下一轮重新通知责任人（否则永远停在静默）
             db.execute("DELETE FROM interval_delivery WHERE event_id=? AND stage LIKE 'initial%'", (event["event_id"],))
+        elif status == "verified":
+            # 间隔侧复查通过 → 主链路里同一目标的在办案例同步关闭
+            sync_main_chain(db, event, f"{note}（间隔诊断复查通过，自动关闭主链路案例）", now)
 
 
 def dispatch_intervals(store, settings, *, now=None, station_id=None, deliver=False, send=None):
