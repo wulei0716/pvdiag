@@ -55,7 +55,8 @@ def _settings(args, with_overrides: bool = True) -> Settings:
 
 
 def _date(s: str | None) -> date:
-    return date.fromisoformat(s) if s else date.today()
+    from .clock import today as _today      # 按 settings.timezone 而不是宿主时区
+    return date.fromisoformat(s) if s else _today()
 
 
 def cmd_intervals(args):
