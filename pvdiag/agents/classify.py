@@ -181,15 +181,24 @@ class ClassifyAgent(Agent):
             if skew is not None and pd.notna(skew):
                 feats["am_pm_skew"] = float(skew)
             r_cause, r_conf, r_proba = proxy.predict(s, feats, sig)
+            guarded = False
             if model is not None:
                 m_cause, m_conf, m_proba = model.predict(feats)
                 cause, conf, proba, mv = m_cause, m_conf, m_proba, model.version
-                # 护栏：模型判"误报"但规则为 A/B 强信号时，转人工而不是直接忽略
+                # 护栏：模型判"误报"但规则 A/B 强信号时，转人工而不是直接忽略
                 if cause == Cause.NORMAL.value and s["grade"] in (Grade.A.value, Grade.B.value):
                     conf = min(conf, 0.8)
+                    guarded = True
             else:
                 cause, conf, proba, mv = r_cause, r_conf, r_proba, proxy.version
-            action = self._action(ctx, s, cause, conf)
+            known = self._known_action(ctx, s, sig)
+            if known is not None:
+                cause, conf, proba, mv = r_cause, r_conf, r_proba, proxy.version
+            action = known or self._action(ctx, s, cause, conf)
+            if guarded and known is None and action == Action.OBSERVE.value:
+                # 只降置信度是不够的：_action 对"正常"返回仅观察，A/B 级故障就此消失。
+                # 模型说误报、规则有强证据 → 交给人看。
+                action = Action.REVIEW.value
             expl = self._explain(s, bl, sig, prof, cause, conf, action, mv)
             verdicts.append({
                 "suspect_id": s["suspect_id"], "model_version": mv, "cause": cause, "confidence": conf, "action": action,
@@ -216,6 +225,20 @@ class ClassifyAgent(Agent):
         return res
 
     # ------------------------------------------------------------------ 分流
+    @staticmethod
+    def _known_action(ctx: AgentContext, s: Dict, sig: Signature) -> Optional[str]:
+        if not ctx.settings.dispatch.direct_known_events:
+            return None
+        if sig.known_event == "insufficient_daylight_samples" and s["rule_cause"] == Cause.DATA_ISSUE.value:
+            return Action.AUTO_LABEL.value
+        if s.get("low_confidence") or s["grade"] != Grade.A.value:
+            return None
+        if sig.known_event == "connected_zero_output" and s["rule_cause"] == Cause.OPEN_CIRCUIT.value:
+            return Action.AUTO_WORKORDER.value
+        if sig.known_event == "frozen_current" and s["rule_cause"] == Cause.DATA_ISSUE.value:
+            return Action.AUTO_LABEL.value
+        return None
+
     def _action(self, ctx: AgentContext, s: Dict, cause: str, conf: float) -> str:
         c = ctx.settings.confidence
         if s["grade"] == Grade.ARCHIVED.value or cause == Cause.NORMAL.value:
@@ -223,6 +246,8 @@ class ClassifyAgent(Agent):
         if s["grade"] == Grade.C.value or cause in (Cause.ORIENTATION.value, Cause.PROFILE_ERROR.value):
             return Action.REVIEW.value          # 档案问题：核排布图，不派现场
         if s["grade"] in (Grade.A.value, Grade.B.value) and conf >= c.high:
+            if s.get("low_confidence") or cause == Cause.DATA_ISSUE.value or s["rule_cause"] == Cause.DATA_ISSUE.value:
+                return Action.REVIEW.value
             return Action.DISPATCH.value
         if conf >= c.mid:
             return Action.REVIEW.value

@@ -6,16 +6,24 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>-lc</string>
-    <string>cd "__ROOT__" &amp;&amp; source .venv/bin/activate &amp;&amp; exec pvdiag serve --host 127.0.0.1 --port __PORT__ &gt;&gt; data/logs/web.log 2&gt;&amp;1</string>
+    <string>-c</string>
+    <string>cd "__ROOT__" &amp;&amp; exec ./.venv/bin/pvdiag serve --host 127.0.0.1 --port __PORT__</string>
   </array>
   <key>WorkingDirectory</key><string>__ROOT__</string>
+  <!-- 控制台上内网前必须设 PVDIAG_WEB_TOKEN：否则任何能访问该端口的人都能确认复核/发工单。
+       安装脚本会把当前环境变量 PVDIAG_WEB_TOKEN 渲染进 __TOKEN__（未设置则为空 = 不启用口令）。 -->
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string><key>LANG</key><string>zh_CN.UTF-8</string></dict>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>LANG</key><string>zh_CN.UTF-8</string>
+    <key>TZ</key><string>Asia/Shanghai</string>
+    <key>PVDIAG_CONFIG</key><string>__ROOT__/config.yaml</string>
+    <key>PVDIAG_WEB_TOKEN</key><string>__TOKEN__</string>
+  </dict>
   <key>KeepAlive</key><true/>
   <key>RunAtLoad</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
-  <key>StandardOutPath</key><string>__ROOT__/data/logs/web.launchd.log</string>
-  <key>StandardErrorPath</key><string>__ROOT__/data/logs/web.launchd.log</string>
+  <key>StandardOutPath</key><string>__ROOT__/data/logs/web.log</string>
+  <key>StandardErrorPath</key><string>__ROOT__/data/logs/web.log</string>
 </dict>
 </plist>

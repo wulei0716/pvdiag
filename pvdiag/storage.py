@@ -6,12 +6,19 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import os
+import tempfile
+import threading
 from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 import pandas as pd
+
+from .interval_schema import INTERVAL_SCHEMA
+from .interval_daily import INTERVAL_DAILY_SCHEMA
+from .interval_dispatch import DISPATCH_SCHEMA
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stations (
@@ -121,17 +128,47 @@ CREATE TABLE IF NOT EXISTS param_overrides (
 CREATE TABLE IF NOT EXISTS health_checks (
     check_id INTEGER PRIMARY KEY AUTOINCREMENT, run_date TEXT, name TEXT, status TEXT, detail TEXT, created_at TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_reviews_suspect ON reviews(suspect_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_at ON reviews(reviewed_at);
+CREATE INDEX IF NOT EXISTS idx_runs_date_agent ON pipeline_runs(run_date, agent);
+CREATE INDEX IF NOT EXISTS idx_alerts_open ON alerts(resolved, run_date);
+CREATE INDEX IF NOT EXISTS idx_health_date ON health_checks(run_date);
+CREATE INDEX IF NOT EXISTS idx_wo_status ON workorders(status);
+CREATE INDEX IF NOT EXISTS idx_events_target ON events(target_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_date ON loss_ledger(date);
 """
+
+# 当前 schema 版本：只在"需要改结构"时 +1，并同步在 _MIGRATION_STEPS 里写一步说明。
+# 老库靠 _MIGRATIONS 逐列补齐（幂等），新库直接建到最新；版本号落在 schema_migrations 表里，
+# doctor 会显示它，便于判断某个库到底升到哪一版。
+SCHEMA_VERSION = 2
+_MIGRATION_NOTES = {
+    1: "初始版本化：把历史 _MIGRATIONS 的列补齐记成基线",
+    2: "interval_* 表纳入列补齐（事件评价日/撤回标记/质量指标列）",
+}
 
 # 老库升级：按表逐列补齐（SQLite 的 CREATE TABLE IF NOT EXISTS 不会加新列）
 _MIGRATIONS = {
-    "daily_features": {"stale_run_min": "INTEGER", "noon_zero_frac": "REAL"},
+    "daily_features": {"stale_run_min": "INTEGER", "noon_zero_frac": "REAL", "noon_low_current_v": "REAL",
+                       "noon_low_current_v_n": "INTEGER", "noon_current_valid_n": "INTEGER"},
     "baselines": {"group_noise": "REAL", "orient_exp_ratio": "REAL"},
     "station_daily": {"irradiance_source": "TEXT"},
-    "strings": {"device_type": "TEXT", "module_type": "TEXT", "n_parallel": "INTEGER"},
+    "strings": {"device_type": "TEXT", "module_type": "TEXT", "n_parallel": "INTEGER", "connection_status": "TEXT", "connection_source": "TEXT",
+                "string_voc_v": "REAL", "input_isc_a": "REAL", "module_area_m2": "REAL", "module_efficiency": "REAL",
+                "performance_ratio": "REAL", "warranty_degradation_rate": "REAL", "alpha_per_c": "REAL", "combiner_id": "TEXT"},
     "signatures": {"outage_slots": "INTEGER", "tracker_flag": "INTEGER"},
     "model_registry": {"status": "TEXT", "holdout_json": "TEXT"},
     "pipeline_runs": {"attempt": "INTEGER"},
+    # interval 子系统：这些表是后加的，老库可能整张表不存在（PRAGMA 返回空 → 跳过），
+    # 存在但缺列时补齐，否则创建索引/查询会在启动阶段直接报 no such column。
+    "interval_events": {"evaluated_day": "TEXT NOT NULL DEFAULT ''"},
+    "interval_quality_daily": {"frozen_slots": "INTEGER", "invalid_slots": "INTEGER", "drift_slots": "INTEGER",
+                               "interpolated_slots": "INTEGER", "gap_slots": "INTEGER", "health_valid": "INTEGER",
+                               "health_expected": "INTEGER", "conflict_slots": "INTEGER", "clock_checked_slots": "INTEGER",
+                               "clock_skew_slots": "INTEGER", "source_fallback_slots": "INTEGER", "dc_kwh": "REAL",
+                               "energy_pairs": "INTEGER", "theory_kwh": "REAL", "measured_poa_kwh_m2": "REAL"},
+    "interval_days": {"through": "TEXT"},
+    "interval_assessments": {"through": "TEXT", "finished_at": "TEXT"},
 }
 
 
@@ -145,41 +182,116 @@ def _d(x) -> str:
 
 
 class Store:
-    def __init__(self, db_path: Path | str, samples_dir: Path | str):
+    """SQLite + Parquet 存取的唯一入口。
+
+    并发模型：进程内多个线程（FastAPI 同步端点跑在线程池）共用一条连接，
+    因此所有触碰连接的调用都用可重入锁串行化；跨进程（launchd 定时任务、
+    CLI、间隔 tick）靠 WAL + busy_timeout 让写者排队而不是立刻报 database is locked。
+    """
+
+    def __init__(self, db_path: Path | str, samples_dir: Path | str, busy_timeout_ms: int = 15000,
+                 readonly: bool = False):
         self.db_path = Path(db_path)
         self.samples_dir = Path(samples_dir)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.samples_dir.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self._lock = threading.RLock()
+        self.readonly = readonly
+        if readonly:
+            # 并行 worker 只读：不跑 DDL/迁移，不抢写锁（多个 worker 同时建表正是最不该并发的时刻）
+            self._conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True,
+                                         check_same_thread=False, timeout=busy_timeout_ms / 1000)
+            self._conn.execute(f"PRAGMA busy_timeout={int(busy_timeout_ms)}")
+            return
+        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False, timeout=busy_timeout_ms / 1000)
         self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.executescript(SCHEMA)
+        self._conn.execute(f"PRAGMA busy_timeout={int(busy_timeout_ms)}")
+        self._conn.execute("PRAGMA synchronous=NORMAL")
+        self._apply_schema()
+        try:                                  # 库里有平台凭证，限制为仅本人可读
+            os.chmod(self.db_path, 0o600)
+        except OSError:                        # Windows / 只读盘
+            pass
+
+    def _apply_schema(self) -> None:
+        """建表 → 补列 → 建索引。
+
+        顺序很重要：索引可能引用"新列"，而老库里的表还没有那一列。若先建索引再迁移，
+        老库启动时会直接 `no such column` 把整个应用（CLI/Web/每日链路）带崩。
+        """
+        with self._lock:
+            script = SCHEMA + INTERVAL_SCHEMA + DISPATCH_SCHEMA + INTERVAL_DAILY_SCHEMA
+            statements = [x.strip() for x in script.split(";") if x.strip()]
+            tables = [x for x in statements if not x.lstrip().upper().startswith("CREATE INDEX")]
+            indexes = [x for x in statements if x.lstrip().upper().startswith("CREATE INDEX")]
+            self._conn.executescript(";".join(tables))
         self._migrate()
+        with self._lock:
+            for stmt in indexes:
+                try:
+                    self._conn.execute(stmt)
+                except sqlite3.OperationalError:
+                    continue          # 老表缺列且迁移未覆盖：跳过该索引，不让启动失败
+            self._conn.commit()
 
     def _migrate(self) -> None:
-        """自愈：老数据库自动补齐新列，不需要人工迁移脚本"""
-        for table, cols in _MIGRATIONS.items():
-            have = set(self.table_columns(table))
-            for col, typ in cols.items():
-                if col not in have:
-                    self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
-        self._conn.commit()
+        """自愈：老数据库自动补齐新列，并把版本记进 schema_migrations。
+
+        - 表不存在 → 跳过（新建库的 interval_* 表还未创建时不会炸）
+        - ALTER TABLE 加列是幂等的，重复执行安全
+        - 迁移前不再整库备份（每次启动都备份太重），改用 `pvdiag backup` 的每日快照兜底
+        """
+        with self._lock:
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                "version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL, note TEXT)")
+            applied = {int(r[0]) for r in self._conn.execute("SELECT version FROM schema_migrations")}
+            for table, cols in _MIGRATIONS.items():
+                have = set(self.table_columns(table))
+                if not have:                    # 表还不存在（该模块没启用/旧版本没建过）
+                    continue
+                for col, typ in cols.items():
+                    if col not in have:
+                        self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+            # 把 1..SCHEMA_VERSION 逐版记台账（已有的跳过）
+            for version in range(1, SCHEMA_VERSION + 1):
+                if version not in applied:
+                    self._conn.execute("INSERT OR IGNORE INTO schema_migrations (version, applied_at, note) VALUES (?,?,?)",
+                                       (version, datetime.now().isoformat(timespec="seconds"),
+                                        _MIGRATION_NOTES.get(version, "")))
+            self._conn.execute(f"PRAGMA user_version={int(SCHEMA_VERSION)}")
+            self._conn.commit()
+
+    def schema_version(self) -> int:
+        """库的 schema 版本（老库没有台账时返回 PRAGMA user_version，可能为 0）。"""
+        with self._lock:
+            try:
+                row = self._conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()
+            except sqlite3.OperationalError:
+                row = None
+            if row and row[0] is not None:
+                return int(row[0])
+            return int(self._conn.execute("PRAGMA user_version").fetchone()[0] or 0)
 
     def quick_check(self) -> str:
         """SQLite 完整性快速检查：返回 'ok' 或错误描述"""
         try:
-            return str(self._conn.execute("PRAGMA quick_check").fetchone()[0])
+            with self._lock:
+                return str(self._conn.execute("PRAGMA quick_check").fetchone()[0])
         except Exception as e:  # pragma: no cover
             return f"error: {e}"
 
     # ------------------------------------------------------------ 基础 SQL
     @contextmanager
     def tx(self):
-        try:
-            yield self._conn
-            self._conn.commit()
-        except Exception:
-            self._conn.rollback()
-            raise
+        """一个事务：成功提交、失败回滚。持锁期间其它线程的读写排队等待。"""
+        with self._lock:
+            try:
+                yield self._conn
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
 
     def execute(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Cursor:
         with self.tx() as c:
@@ -190,12 +302,14 @@ class Store:
             c.executemany(sql, rows)
 
     def query(self, sql: str, params: Sequence[Any] = ()) -> pd.DataFrame:
-        return pd.read_sql_query(sql, self._conn, params=list(params))
+        with self._lock:
+            return pd.read_sql_query(sql, self._conn, params=list(params))
 
     def scalar(self, sql: str, params: Sequence[Any] = ()) -> Any:
-        cur = self._conn.execute(sql, params)
-        row = cur.fetchone()
-        return row[0] if row else None
+        with self._lock:
+            cur = self._conn.execute(sql, params)
+            row = cur.fetchone()
+            return row[0] if row else None
 
     def upsert_df(self, table: str, df: pd.DataFrame) -> int:
         """INSERT OR REPLACE 整个 DataFrame（列名需与表一致；多余列忽略）"""
@@ -211,15 +325,21 @@ class Store:
             elif df[c].dtype == bool:
                 df[c] = df[c].astype(int)
         placeholders = ",".join("?" * len(cols))
-        sql = f"INSERT OR REPLACE INTO {table} ({','.join(cols)}) VALUES ({placeholders})"
+        # 不能再用 INSERT OR REPLACE：它等价于"删除整行再插入"，没提供的列会被清成 NULL
+        # （典型事故：只更新 strings 的朝向，把 known_shading/notes/shading_* 一起抹掉）。
+        # ON CONFLICT DO UPDATE 只覆盖本次给到的列。
+        updates = ",".join(f"{c}=excluded.{c}" for c in cols)
+        sql = (f"INSERT INTO {table} ({','.join(cols)}) VALUES ({placeholders}) "
+               f"ON CONFLICT DO UPDATE SET {updates}")
         rows = [tuple(None if (isinstance(v, float) and pd.isna(v)) else (v.item() if hasattr(v, "item") else v)
                       for v in r) for r in df.itertuples(index=False, name=None)]
         self.executemany(sql, rows)
         return len(rows)
 
     def table_columns(self, table: str) -> List[str]:
-        cur = self._conn.execute(f"PRAGMA table_info({table})")
-        return [r[1] for r in cur.fetchall()]
+        with self._lock:
+            cur = self._conn.execute(f"PRAGMA table_info({table})")
+            return [r[1] for r in cur.fetchall()]
 
     # ------------------------------------------------------------ 平台状态 (token/配额)
     def set_state(self, key: str, value: Any) -> None:
@@ -245,14 +365,44 @@ class Store:
         n = 0
         for d, part in df.groupby(df["ts"].dt.date):
             path = self._part_path(kind, station_id, d)
-            if path.exists():   # 断点续拉：与已有数据合并去重
-                old = pd.read_parquet(path)
-                part = pd.concat([old, part], ignore_index=True)
-                key = ["string_id", "ts"] if kind == "string" else ["inverter_id", "ts"]
-                part = part.drop_duplicates(subset=key, keep="last")
-            part.sort_values("ts").to_parquet(path, index=False)
+            # 不同进程可能同时补拉同一站日；锁内合并，原子替换让读端只见完整文件。
+            from .filelock import file_lock
+            with file_lock(path.with_suffix(".lock")):
+                if path.exists():
+                    part = pd.concat([pd.read_parquet(path), part], ignore_index=True)
+                id_col = {"string": "string_id", "inverter": "inverter_id"}.get(kind)
+                key = [id_col, "ts"] if id_col else ["ts"]
+                if kind == "string" and "source_type" in part:
+                    part["source_type"] = part.source_type.fillna("cloud")
+                    key.append("source_type")
+                part = part.drop_duplicates(subset=key, keep="last").sort_values("ts")
+                self._replace_parquet(path, part)
             n += len(part)
         return n
+
+    @staticmethod
+    def _replace_parquet(path, frame):
+        tmp = tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False)
+        tmp.close()
+        try:
+            frame.to_parquet(tmp.name, index=False)
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+    def write_interval_points(self, station_id, day, points):
+        columns = ("string_id", "ts", "current_a", "voltage_v", "power_w", "poa_w_m2", "cell_temp_c",
+                   "quality", "observed", "source_count", "source_type", "source_fallback",
+                   "multi_source_conflict", "clock_skew", "interpolated", "device_frozen", "had_invalid",
+                   "peer_ok", "soft_ok", "hard_ok", "theory_ok", "estimated", "clipped", "maintenance")
+        path = self._part_path("interval", station_id, day)
+        self._replace_parquet(path, points[[c for c in columns if c in points]])
+
+    def interval_evidence(self, station_id, day, string_id):
+        path = self.samples_dir / "interval" / station_id / f"{day.isoformat()}.parquet"
+        if not path.exists():
+            return pd.DataFrame()
+        return pd.read_parquet(path, filters=[("string_id", "==", string_id)]).sort_values("ts")
 
     def read_samples(self, kind: str, station_id: str, d: date | str) -> pd.DataFrame:
         path = self.samples_dir / kind / station_id / f"{_d(d)}.parquet"
@@ -308,8 +458,28 @@ class Store:
              json.dumps(metrics or {}, ensure_ascii=False, default=str), message))
 
     def alert(self, run_date: date | str, level: str, source: str, message: str) -> None:
-        self.execute("INSERT INTO alerts (run_date, level, source, message, created_at) VALUES (?,?,?,?,?)",
-                     (_d(run_date), level, source, message, datetime.now().isoformat()))
+        """写一条告警；同一条未处理告警不重复插入（重跑/补跑同一天不会刷出多行）。"""
+        with self.tx() as conn:
+            dup = conn.execute("SELECT 1 FROM alerts WHERE resolved=0 AND source=? AND message=? LIMIT 1",
+                               (source, message)).fetchone()
+            if dup:
+                return
+            conn.execute("INSERT INTO alerts (run_date, level, source, message, created_at) VALUES (?,?,?,?,?)",
+                         (_d(run_date), level, source, message, datetime.now().isoformat()))
+
+    def resolve_alerts(self, source: Optional[str] = None, contains: Optional[str] = None) -> int:
+        """条件消失时把旧告警标记为已处理（自愈）：仪表盘只显示"还没解决的"。"""
+        sql = "UPDATE alerts SET resolved=1 WHERE resolved=0"
+        params: List[Any] = []
+        if source:
+            sql += " AND source=?"
+            params.append(source)
+        if contains:
+            sql += " AND message LIKE ?"
+            params.append(f"%{contains}%")
+        with self.tx() as conn:
+            return int(conn.execute(sql, params).rowcount or 0)
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()

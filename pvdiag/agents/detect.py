@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import json
 import warnings
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 
 from ..features import slot_label
+from ..connections import input_evidence, zero_output_context
 from ..models import Cause, Grade, Signature, SuspectStatus
 from ..solar import TRACKER_MOUNTS, tracker_stuck_fit
 from .base import Agent, AgentContext, AgentResult
@@ -38,6 +39,14 @@ def _n_parallel_of(p) -> float:
         return 1.0
 
 
+def _signature_field(raw, key: str):
+    """从签名 JSON 里取一个字段（解析失败返回 None），避免用子串匹配判类型。"""
+    try:
+        return (json.loads(raw or "{}") or {}).get(key)
+    except (TypeError, ValueError):
+        return None
+
+
 def _n_parallel(prof: pd.DataFrame) -> Dict[str, float]:
     if "n_parallel" not in prof.columns:
         return {}
@@ -51,13 +60,19 @@ class DetectAgent(Agent):
     def run(self, ctx: AgentContext) -> AgentResult:
         res = AgentResult(agent=self.name)
         all_susp: List[Dict] = []
+        observed_today = set()
         from ..parallel import map_stations
         sids = ctx.stations()
         for susp, sig_rows in map_stations(ctx.settings, ctx, self.detect_station, sids, ctx.run_date):
             all_susp.extend(susp)
             if sig_rows:
+                observed_today.update(row["string_id"] for row in sig_rows)
                 ctx.store.upsert_df("signatures", pd.DataFrame(sig_rows))      # 写只在主进程做
-        all_susp = self._reconcile_cases(ctx, all_susp)
+        from ..connections import latest_unused_inputs
+        unused_today = latest_unused_inputs(ctx.store, ctx.run_date, ctx.settings.thresholds.zero_current_a)
+        all_susp = self._reconcile_cases(ctx, all_susp, observed_today, unused_today)
+        if unused_today:
+            self._close_unused_cases(ctx, unused_today)
         if all_susp:
             ctx.store.upsert_df("suspects", pd.DataFrame(all_susp))
             # 每日快照（审计留痕 + 自调参影子回放的素材：某天某案例当时是什么分级/原因/偏差）
@@ -68,20 +83,48 @@ class DetectAgent(Agent):
         by_grade = pd.Series([s["grade"] for s in all_susp]).value_counts().to_dict() if all_susp else {}
         res.metrics = {"suspects": len(all_susp), "by_grade": by_grade,
                        "new_cases": sum(1 for s in all_susp if s.get("_new"))}
+        connection_checks: Dict[str, List[str]] = {}
         for s in all_susp:
-            s.pop("_new", None); s.pop("_hard", None)
+            if s.pop("_connection_review", False):
+                connection_checks.setdefault(s["inverter_id"], []).append(s["string_id"])
+        res.metrics["connection_checks"] = {inv: len(ids) for inv, ids in connection_checks.items()}
+        ctx.shared["connection_checks"] = connection_checks
+        for s in all_susp:
+            s.pop("_new", None); s.pop("_hard", None); s.pop("_sampling_limited", None)
         res.artifacts = {"suspects": all_susp}
         ctx.shared["suspects_today"] = all_susp
         res.summary = f"嫌疑 {len(all_susp)} 条（新案例 {res.metrics['new_cases']}）：" + " ".join(f"{k}={v}" for k, v in sorted(by_grade.items()))
         return res
 
     # ------------------------------------------------------------------ 案例连续性
-    def _reconcile_cases(self, ctx: AgentContext, cands: List[Dict]) -> List[Dict]:
+    @staticmethod
+    def _close_unused_cases(ctx: AgentContext, unused: set[str]) -> None:
+        """空输入（档案确认没接线）不计嫌疑，但历史案例不能留在库里当幽灵：
+        打一条自动复核记录后关闭；日后真接线了会重新建案。"""
+        rows = ctx.store.query(
+            "SELECT suspect_id, string_id FROM suspects WHERE status IN ('open','reviewing') AND scope='string'")
+        targets = [r.suspect_id for r in rows.itertuples() if r.string_id in unused]
+        if not targets:
+            return
+        marks = ",".join("?" * len(targets))
+        ctx.store.execute(f"UPDATE suspects SET status='closed' WHERE suspect_id IN ({marks})", targets)
+        now = datetime.now().isoformat()
+        # 注意用 auto_close 而不是 reject：reviews 是人工标注表，`reject/正常·误报` 会被
+        # 复核统计与训练集当成"误报"标签，等于教模型以后忽略 dev=-100% 的真实断线。
+        ctx.store.executemany(
+            "INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            [(sid, "system", "auto_close", None, None, "通道判定为空输入（未接线），案例自动关闭", now)
+             for sid in targets])
+
+    def _reconcile_cases(self, ctx: AgentContext, cands: List[Dict], observed_today: set[str],
+                         unused_today: set[str] | None = None) -> List[Dict]:
         """同一组串/逆变器的异常在多日之间是同一个"案例"：
         - 已有未关闭案例 → 沿用其 suspect_id/first_date/流程状态，只刷新偏差、持续度，分级只升不降
         - 最近一次案例被驳回（误报）→ 偏差未显著恶化、分级未升级时不再重复报警
         - 否则开新案例"""
-        hist = ctx.store.query("SELECT * FROM suspects ORDER BY date")
+        hist = ctx.store.query("SELECT * FROM suspects WHERE date<=? ORDER BY date",
+                               (ctx.run_date.isoformat(),))
         active: Dict[str, Dict] = {}
         latest_rejected: Dict[str, Dict] = {}
         for r in hist.to_dict("records"):
@@ -99,16 +142,31 @@ class DetectAgent(Agent):
                 c["first_date"] = a.get("first_date") or a["date"]
                 c["created_at"] = a["created_at"]
                 c["status"] = a["status"]
+                if c.get("_sampling_limited"):
+                    # 缺测是"今天看不见"，不是"故障消失了"：已有 A/B 硬案例不能被降级成 E 数据问题
+                    if SEVERITY.get(a["grade"], 9) <= SEVERITY.get(Grade.B.value, 9):
+                        c["grade"], c["rule_cause"] = a["grade"], a["rule_cause"]
+                        c["low_confidence"] = 1
+                    c["_new"] = False
+                    out.append(c)
+                    continue
+                if c.get("_connection_review"):
+                    c["status"] = SuspectStatus.REVIEWING.value
+                    c["_new"] = False
+                    out.append(c)
+                    continue
                 # 分级只升不降；C（朝向/档案解释）是对偏差的"解释"，优先于 B 的"未知低发"
                 escalated = SEVERITY.get(c["grade"], 9) < SEVERITY.get(a["grade"], 9)
                 # 已被解释为朝向/档案差异（C）的案例：非晴好天"沿用持续低发"给出的 B 不能推翻解释，只有 A 级硬证据才升级
-                physics_c = a["grade"] == Grade.C.value and '"orientation_fit":"' in (a.get("signature_json") or "")
+                # 不要用子串匹配 JSON：`json.dumps` 默认输出 `"key": value`（冒号后带空格），
+                # 而 pydantic 的 model_dump_json 是紧凑的 —— 两边一混，第二天保护就失效，B/C 来回翻。
+                physics_c = a["grade"] == Grade.C.value and bool(_signature_field(a.get("signature_json"), "orientation_fit"))
                 if physics_c and c["grade"] == Grade.B.value and not (c.get("_hard") or False):
                     c["grade"], c["rule_cause"], escalated = Grade.C.value, a["rule_cause"], False
                     try:        # 把物理拟合结论带到今天的签名里，否则下一个阴天保护就失效
                         old_sig, new_sig = json.loads(a["signature_json"]), json.loads(c["signature_json"])
                         new_sig["orientation_fit"], new_sig["orientation_like"] = old_sig.get("orientation_fit"), True
-                        c["signature_json"] = json.dumps(new_sig, ensure_ascii=False)
+                        c["signature_json"] = json.dumps(new_sig, ensure_ascii=False, separators=(",", ":"))
                     except Exception:
                         pass
                 if c["grade"] != Grade.C.value and SEVERITY.get(a["grade"], 9) < SEVERITY.get(c["grade"], 9):
@@ -129,8 +187,11 @@ class DetectAgent(Agent):
                 worse = (c.get("dev_today") is not None and rj.get("dev_today") is not None
                          and c["dev_today"] <= rj["dev_today"] - 0.05)
                 escalated = SEVERITY.get(c["grade"], 9) < SEVERITY.get(rj["grade"], 9)
+                # 0 电流时 dev 饱和在 -100%，"再低 5 个点"永远不成立 → 真实重复断线被压 30 天。
+                # 若今天出现硬签名且原因与当时驳回的原因不同（例如驳回是数据脏，今天是真断线），不再抑制。
+                changed_kind = bool(c.get("_hard")) and c["rule_cause"] != rj["rule_cause"]
                 recent = (pd.Timestamp(c["date"]) - pd.Timestamp(rj["date"])).days <= 30
-                if recent and not worse and not escalated:
+                if recent and not worse and not escalated and not changed_kind:
                     continue
             c["first_date"] = c["date"]
             c["_new"] = True
@@ -141,16 +202,41 @@ class DetectAgent(Agent):
         n_ok = ctx.settings.dispatch.recheck_clear_days
         cand_keys = {(c["string_id"] if c["scope"] == "string" else f"inv:{c['inverter_id']}") for c in cands}
         for key, a in active.items():
+            if unused_today and a["scope"] == "string" and a["string_id"] in unused_today:
+                continue                      # 交给 _close_unused_cases 显式关闭
             if key in cand_keys or a["status"] not in (SuspectStatus.OPEN.value, SuspectStatus.REVIEWING.value):
                 continue
+            # 整机案例的"今天观测到了"证据在 inverter_baselines（下面再查），
+            # 而 observed_today 只装组串签名 —— 原来那把两个 scope 混在一个守卫里，
+            # 导致整机案例永远被 continue 掉、永远关不掉。
+            if a["scope"] == "string" and key not in observed_today:
+                continue
             if a["scope"] != "string":
+                # 整机（逆变器级）案例也要能自愈：看机间互比而不是组串基线。
+                # 原来这里直接 continue，整机案例修好了也永远停在 reviewing。
+                th = ctx.settings.thresholds
+                inv = a["inverter_id"]
+                ib = ctx.store.query(
+                    "SELECT date, inv_dev FROM inverter_baselines WHERE inverter_id=? AND date>? AND date<=? "
+                    "AND weather_tag='clear' ORDER BY date DESC LIMIT ?", (inv, a["date"], today, n_ok))
+                if len(ib) >= n_ok and ib["date"].iloc[0] == today and ib["inv_dev"].notna().all() \
+                        and (ib["inv_dev"] > th.normal_floor).all():
+                    ctx.store.execute("UPDATE suspects SET status=? WHERE suspect_id=?",
+                                      (SuspectStatus.CLOSED.value, a["suspect_id"]))
+                    ctx.store.execute(
+                        "INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) "
+                        "VALUES (?,?,?,?,?,?,?)",
+                        (a["suspect_id"], "system", "auto_close", None, None,
+                         f"{today} 机间互比连续 {n_ok} 个晴好天回到正常带，自愈关闭",
+                         pd.Timestamp.now().isoformat()))
                 continue
             recent = ctx.store.query(
-                "SELECT b.dev_today, f.zero_all_day, f.stuck, s.dip_depth, s.voltage_offset FROM baselines b "
+                "SELECT b.date, b.dev_today, f.zero_all_day, f.stuck, s.dip_depth, s.voltage_offset FROM baselines b "
                 "JOIN daily_features f ON f.string_id=b.string_id AND f.date=b.date "
                 "LEFT JOIN signatures s ON s.string_id=b.string_id AND s.date=b.date "
-                "WHERE b.string_id=? AND b.date<=? AND b.weather_tag='clear' ORDER BY b.date DESC LIMIT ?", (key, today, n_ok))
-            if len(recent) < n_ok:
+                "WHERE b.string_id=? AND b.date>? AND b.date<=? AND b.weather_tag='clear' ORDER BY b.date DESC LIMIT ?",
+                (key, a["date"], today, n_ok))
+            if recent.empty or len(recent) < n_ok or recent["date"].iloc[0] != today:
                 continue
             th = ctx.settings.thresholds
             healthy = recent["dev_today"].notna() & (recent["dev_today"] > th.normal_floor) \
@@ -170,8 +256,8 @@ class DetectAgent(Agent):
 
     @staticmethod
     def _majority_cause(ctx: AgentContext, suspect_id: str, today_cause: str, active_cause: str) -> str:
-        h = ctx.store.query("SELECT rule_cause, COUNT(*) n FROM suspect_daily WHERE suspect_id=? AND rule_cause!=? GROUP BY rule_cause",
-                            (suspect_id, Cause.UNKNOWN.value))
+        h = ctx.store.query("SELECT rule_cause, COUNT(*) n FROM suspect_daily WHERE suspect_id=? AND rule_cause!=? AND date<? GROUP BY rule_cause",
+                            (suspect_id, Cause.UNKNOWN.value, ctx.run_date.isoformat()))
         votes = dict(zip(h["rule_cause"], h["n"])) if not h.empty else {}
         votes[today_cause] = votes.get(today_cause, 0) + 1
         best = max(votes.items(), key=lambda kv: (kv[1], kv[0] == active_cause))
@@ -221,6 +307,13 @@ class DetectAgent(Agent):
         hist_by: Dict[str, List[Dict]] = {sid: g.to_dict("records") for sid, g in sig_hist.groupby("string_id", sort=False)} if not sig_hist.empty else {}
         outage_cut = (d - timedelta(days=7)).isoformat()
         prof_rows = prof.to_dict("index"); ft_rows = ft.to_dict("index")
+        unused_inputs, last_production = input_evidence(ctx.store, station_id, d, th.zero_current_a)
+        zero_context = zero_output_context(ctx.store, station_id, today, th.zero_current_a)
+        producing_inverters = {
+            prof_rows[sid]["inverter_id"] for sid, f in ft_rows.items()
+            if sid in prof_rows and not f["stuck"] and f["noon_median_i"] >= th.zero_current_a
+            and prof_rows[sid].get("connection_status") != "unused"
+        }
         rainy_caution = weather == "clear" and ("n_clear_recent" in bl and bl["n_clear_recent"].max() <= 1)
         # 近 10 个晴好天偏差的离散度：朝向差异是恒定的（std 很小），积灰/衰减会漂移
         dev_hist = ctx.store.query(
@@ -233,8 +326,10 @@ class DetectAgent(Agent):
         sig_rows: List[Dict] = []
         for sid, b in bl.to_dict("index").items():
             p = prof_rows.get(sid)
-            if p is None:
+            if p is None or sid in unused_inputs:
                 continue
+            modules = p.get("n_modules")
+            documented = p.get("connection_status") == "connected" or (pd.notna(modules) and modules > 0)
             f = ft_rows.get(sid)
             h = hist_by.get(sid, [])
             ref = ref_orient.get(p["inverter_id"])
@@ -267,22 +362,49 @@ class DetectAgent(Agent):
                              "voltage_offset": v_off, "outage_slots": out_slots, "tracker_flag": int(sig.tracker_stuck)})
             grade, cause, notes = self._grade(b, sig, p, zero_streak.get(sid, 0), stuck_streak.get(sid, 0),
                                               weather, dip_days, th, tracker_days)
+            sampling_limited = bool(f is not None and (sig.zero_all_day or sig.stuck)
+                                    and (f["n_daytime_expected"] <= 0
+                                         or f["n_missing"] > f["n_daytime_expected"] * 0.2))
+            if sampling_limited:
+                sig.known_event = "insufficient_daylight_samples"
+                grade, cause = Grade.E.value, Cause.DATA_ISSUE.value
+                notes = [f"日间缺测 {f['n_missing']}/{f['n_daytime_expected']}，等待完整采样确认零电流或钉死"]
+            evidence = zero_context.get(sid, {})
+            if "voltage_ratio" in evidence:
+                sig.notes.append(f"低电流电压为同机 {evidence['voltage_peer_count']} 路发电通道电压中位数的 {evidence['voltage_ratio']:.0%}")
+            if evidence.get("same_model_channel_zero", 0) >= 2:
+                sig.notes.append(f"同型号同通道号在 {evidence['same_model_channel_reporting']} 台有采样的逆变器中有 "
+                                 f"{evidence['same_model_channel_zero']} 台为零，优先核对接线布局和测点映射")
             if grade is None:
                 continue
-            # 空输入：华为/阳光每 MPPT 两路，只接一路时另一路读到共压电压、电流恒 0。档案未登记组件数且同 MPPT 兄弟路正常 → 不是断线
-            if cause == Cause.OPEN_CIRCUIT.value and sig.zero_all_day and self._is_empty_input(sid, p, prof_rows, ft_rows, th):
-                grade, cause = Grade.E.value, Cause.DATA_ISSUE.value
-                notes = ["同 MPPT 另一路在正常发电、档案未登记组件数 → 判为空输入（共压读到电压、电流 0），不报断线；现场确有接线请补档案 n_modules"]
-                sig.notes.append(notes[0])
-
+            connection_review = False
+            if cause == Cause.OPEN_CIRCUIT.value and sig.zero_all_day:
+                inverter = inv_daily.loc[p["inverter_id"]] if p["inverter_id"] in inv_daily.index else {}
+                expected = f.get("n_daytime_expected") or 0
+                sufficient = expected > 0 and f["n_missing"] <= expected * 0.2
+                producing_peer = p["inverter_id"] in producing_inverters
+                low_v = f.get("noon_low_current_v")
+                if pd.notna(low_v):
+                    sig.notes.append(f"中午低电流时电压中位数 {low_v:.1f} V（{f['noon_low_current_v_n']} 个有效电压点）")
+                if not ((documented or sid in last_production) and sufficient
+                        and producing_peer and not inverter.get("offline_flag")):
+                    connection_review = True
+                    grade, cause = Grade.C.value, Cause.PROFILE_ERROR.value
+                    notes = [f"零发电待核查：接入档案={'已接入' if documented else '待核实'}，"
+                             f"最近有效发电={last_production.get(sid, '无记录')}，"
+                             f"缺测={f['n_missing']}/{expected}，同机有发电={'是' if producing_peer else '否'}"]
+            if grade == Grade.A.value and cause == Cause.OPEN_CIRCUIT.value and not sig.limited:
+                sig.known_event = "connected_zero_output"
+            elif grade == Grade.A.value and cause == Cause.DATA_ISSUE.value and stuck_streak.get(sid, 0) >= th.zero_days:
+                sig.known_event = "frozen_current"
             # 冷启动（该串晴好天基线样本不足）：仅凭互比偏差不下 B 级结论——只做同日互比、进观察带
             if grade == Grade.B.value and int(b.get("cold_start", 0) or 0) == 1 and not (sig.dip_depth or sig.outage_hours or sig.inverter_level):
                 grade = th.cold_start_cap_grade
                 notes.append(f"冷启动期（晴好天基线样本 {int(b.get('baseline_n', 0))} < {cfg.min_clear_days}），分级上限 {grade}，待基线建立后再升级")
             sig.notes.extend(notes)
             archived = grade == Grade.ARCHIVED.value
-            low_conf = bool(rainy_caution and grade in (Grade.B.value, Grade.D.value, Grade.E.value))
-            if low_conf:
+            low_conf = sampling_limited or bool(rainy_caution and grade in (Grade.B.value, Grade.D.value, Grade.E.value))
+            if rainy_caution and grade in (Grade.B.value, Grade.D.value, Grade.E.value):
                 sig.notes.append(f"连续 ≥{th.rainy_streak_caution_days} 天无晴好天后的首个晴天，置信度下调")
             first = b.get("first_breach_date") if isinstance(b.get("first_breach_date"), str) else None
             case_date = first or today
@@ -294,7 +416,7 @@ class DetectAgent(Agent):
             persist = int(b["persist_days_5"]) if grade == Grade.B.value else int(b["persist_days_3"])
             persist = max(persist, dip_days + 1 if sig.dip_depth is not None else 0, streak)
             hard = bool(sig.dip_depth is not None or sig.outage_hours or sig.zero_all_day or sig.stuck or sig.voltage_offset is not None or sig.tracker_stuck)
-            out.append({"_hard": hard,
+            out.append({"_hard": hard, "_connection_review": connection_review, "_sampling_limited": sampling_limited,
                 "suspect_id": f"{sid}@{case_date}", "string_id": sid, "inverter_id": p["inverter_id"],
                 "station_id": station_id, "date": today, "scope": "string", "grade": grade, "rule_cause": cause,
                 "dev_today": None if pd.isna(b["dev_today"]) else float(b["dev_today"]),
@@ -316,10 +438,9 @@ class DetectAgent(Agent):
                 sig = Signature(inverter_level=True, notes=[
                     f"整机参照（各串中位电流/Imp）低于站内中位 {r.inv_dev:+.1%}，连续 {r.persist_days} 个晴好天",
                     f"近 7 天限发标记 {int(limited_days)} 天"])
-                first_clear = ctx.store.query(
-                    "SELECT date FROM inverter_baselines WHERE inverter_id=? AND date<=? AND inv_dev<=? ORDER BY date",
-                    (r.inverter_id, today, th.fault_floor))
-                first = first_clear["date"].iloc[0] if not first_clear.empty else today
+                # 起算日 = 本次连续段的起点（与组串案例同口径）。用"全历史最早一次跌破"会把
+                # 损失起算日拉到几个月前，损失台账和 KPI 的发现时延都会失真。
+                first = (d - timedelta(days=max(int(r.persist_days) - 1, 0))).isoformat()
                 out.append({
                     "suspect_id": f"{r.inverter_id}@inv@{first}", "string_id": None, "inverter_id": r.inverter_id,
                     "station_id": station_id, "date": today, "scope": "inverter", "grade": Grade.B.value,
@@ -347,22 +468,6 @@ class DetectAgent(Agent):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)      # 夜间槽全 NaN 属正常
             return {k: np.nanmedian(np.vstack(v), axis=0) for k, v in curves.items() if len(v) >= 3}
-
-    @staticmethod
-    def _is_empty_input(sid: str, p: Dict, prof_rows: Dict[str, Dict], ft_rows: Dict[str, Dict], th) -> bool:
-        nm = p.get("n_modules")
-        if nm is not None and not pd.isna(nm) and float(nm) > 0:
-            return False                                   # 档案说接了组件 → 0 电流就是真断线
-        mp = p.get("mppt")
-        if mp is None or pd.isna(mp):
-            return False
-        for osid, op in prof_rows.items():
-            if osid == sid or op.get("inverter_id") != p.get("inverter_id") or op.get("mppt") != mp:
-                continue
-            f = ft_rows.get(osid)
-            if f is not None and not f.get("zero_all_day") and not pd.isna(f.get("noon_median_i")) and f.get("noon_median_i", 0) >= th.zero_current_a:
-                return True
-        return False
 
     @staticmethod
     def _voltage_offsets(ft: pd.DataFrame, prof: pd.DataFrame, bl: pd.DataFrame) -> Dict[str, float]:
@@ -415,20 +520,22 @@ class DetectAgent(Agent):
 
     @staticmethod
     def _zero_stuck_streaks(feats: pd.DataFrame, store, station_id: str, d: date, stale_min: int = 90) -> Tuple[Dict[str, int], Dict[str, int]]:
-        """连续全天 0 电流 / 钉死天数；跳过全站无数据日（缺数据≠零发电）"""
+        """计算截至巡检日连续有充分采样的零电流或钉死天数。"""
         if feats.empty:
             return {}, {}
         sd = store.station_daily(station_id, d - timedelta(days=10), d)
         producing = set(sd[sd["weather_tag"] != "nodata"]["date"]) if not sd.empty else set(feats["date"])
         zero, stuck = {}, {}
         fp = feats[feats["date"].isin(producing)].sort_values(["string_id", "date"], ascending=[True, False])
-        z_all = fp["zero_all_day"].to_numpy(dtype=float) == 1
+        adequate = ((fp["n_daytime_expected"] > 0) & (fp["n_missing"] <= fp["n_daytime_expected"] * 0.2)).to_numpy()
+        z_all = (fp["zero_all_day"].to_numpy(dtype=float) == 1) & adequate
         sr = fp["stale_run_min"].to_numpy(dtype=float) if "stale_run_min" in fp.columns else np.zeros(len(fp))
-        # 全天钉死，或日间连续 ≥stale_min 分钟钉死不动（半天冻结：pvanalytics 标注数据里常见）
-        s_all = (fp["stuck"].to_numpy(dtype=float) == 1) | (np.nan_to_num(sr) >= stale_min)
+        s_all = ((fp["stuck"].to_numpy(dtype=float) == 1) | (np.nan_to_num(sr) >= stale_min)) & adequate
+        dates = fp["date"].to_numpy(dtype="datetime64[D]")
         for sid, idx in fp.groupby("string_id", sort=False).indices.items():
-            zero[sid] = int(DetectAgent._leading_true(z_all[idx]))
-            stuck[sid] = int(DetectAgent._leading_true(s_all[idx]))
+            consecutive = dates[idx] == np.datetime64(d) - np.arange(len(idx)).astype("timedelta64[D]")
+            zero[sid] = DetectAgent._leading_true(z_all[idx] & consecutive)
+            stuck[sid] = DetectAgent._leading_true(s_all[idx] & consecutive)
         return zero, stuck
 
     @staticmethod

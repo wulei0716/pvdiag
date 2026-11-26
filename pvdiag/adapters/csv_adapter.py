@@ -53,9 +53,9 @@ class CsvAdapter(PlatformAdapter):
             i = self._filter(i, start, end)
             res.inverters = self.normalize_inverters(i)
         irr = self._read_dir("irradiance")
-        if not irr.empty and "ghi_w_m2" in irr.columns:
+        if not irr.empty and {"ghi_w_m2", "poa_w_m2"}.intersection(irr.columns):
             irr = self._filter(irr, start, end)
-            res.irradiance = irr[["ts", "ghi_w_m2"]]
+            res.irradiance = irr[[c for c in ("ts", "ghi_w_m2", "poa_w_m2", "cell_temp_c", "estimated") if c in irr]]
         if res.strings.empty and res.inverters.empty:
             res.notes.append(f"{self.root} 下无可用文件")
         return res

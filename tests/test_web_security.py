@@ -1,0 +1,92 @@
+"""控制台网关：CSRF 拦截、可选口令、探活与报告路径校验。
+
+这套断言保护的是"内网控制台也不会被随手打穿"：无登录态时恶意网页可以借用户浏览器
+向 127.0.0.1:8080 提交表单（确认复核/发送工单/触发 LLM），浏览器对 POST 一定带
+Origin，所以比对 Origin 就能挡住；跨网段部署则用 --token 加一道口令。
+"""
+import pytest
+from fastapi.testclient import TestClient
+
+from pvdiag.config import Settings
+from pvdiag.web.app import create_app
+
+
+@pytest.fixture
+def client(tmp_path):
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    return TestClient(create_app(s)), s
+
+
+def test_cross_origin_post_is_rejected(client):
+    c, _ = client
+    r = c.post("/review/X/confirm", data={"true_cause": "遮挡"},
+               headers={"Origin": "http://evil.example.com"}, follow_redirects=False)
+    assert r.status_code == 403
+    assert "跨站" in r.text
+
+
+def test_same_origin_post_is_allowed_to_reach_the_route(client):
+    c, _ = client
+    # 同源请求要穿过网关；嫌疑不存在时业务层抛 KeyError，必须翻译成 404 而不是 500 堆栈页
+    r = c.post("/review/NOPE/confirm", data={"true_cause": "遮挡"},
+               headers={"Origin": "http://testserver"}, follow_redirects=False)
+    assert r.status_code == 404
+    assert "Traceback" not in r.text
+
+
+def test_token_protects_pages_and_api(tmp_path):
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    c = TestClient(create_app(s, token="s3cret"))
+
+    assert c.get("/", follow_redirects=False).status_code == 303
+    assert c.get("/api/queue").status_code == 401
+    assert c.get("/healthz").status_code == 200          # 探活不需要口令
+    assert c.post("/login", data={"token": "wrong"}).status_code == 401
+
+    ok = c.post("/login", data={"token": "s3cret"}, follow_redirects=False)
+    assert ok.status_code == 303 and "pv_auth" in ok.cookies
+    assert c.get("/", follow_redirects=False).status_code == 200
+    assert c.get("/api/queue").status_code == 200
+
+
+def test_healthz_reports_db_ok(client):
+    c, _ = client
+    r = c.get("/healthz")
+    assert r.status_code == 200 and r.json()["ok"] is True
+
+
+@pytest.mark.parametrize("bad", ["../etc", "2026-13-99abc", "20261126"])
+def test_report_path_rejects_non_date(client, bad):
+    c, _ = client
+    assert c.get(f"/report/{bad}").status_code in (404, 422)
+
+
+def test_open_redirect_is_blocked(client):
+    from pvdiag.web.app import safe_next
+    assert safe_next("/review?station=X") == "/review?station=X"
+    assert safe_next("//evil.com") == "/review"
+    assert safe_next("https://evil.com") == "/review"
+    assert safe_next("/\\evil.com") == "/review"
+    assert safe_next(None) == "/review"
+    c, _ = client
+    r = c.post("/review/NOPE/confirm", data={"true_cause": "遮挡", "back": "//evil.com"},
+               headers={"Origin": "http://testserver"}, follow_redirects=False)
+    assert r.status_code == 404            # 嫌疑不存在，先报 404（重定向白名单另有单测）
+
+
+def test_healthz_does_not_scan_whole_database_by_default(client):
+    c, s = client
+    body = c.get("/healthz").json()
+    assert body["ok"] is True
+    assert "db" not in body and "integrity" not in body      # 不泄漏路径、不做全库扫描
+    deep = c.get("/healthz?deep=1").json()
+    assert deep["integrity"] == "ok"
+
+
+def test_foreign_host_header_is_rejected(client):
+    """DNS rebinding：请求 Host 不是本站名字时必须拒绝，而不是把它当同源。"""
+    c, _ = client
+    r = c.get("/", headers={"Host": "evil.example.com"}, follow_redirects=False)
+    assert r.status_code == 400

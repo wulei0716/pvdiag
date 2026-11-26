@@ -197,3 +197,82 @@ def test_empty_mppt_input_not_open_circuit(tmp_path):
     assert not oc.empty and oc["grade"].iloc[0] == "A" and oc["rule_cause"].iloc[0] == Cause.OPEN_CIRCUIT.value, susp.to_dict("records")
     ei = susp[susp["string_id"] == s(1, 2)]
     assert ei.empty or ei["grade"].iloc[0] not in ("A", "B"), ei.to_dict("records")
+
+
+def test_zero_streak_requires_consecutive_adequate_days(tmp_path):
+    from pvdiag.agents.detect import DetectAgent
+    from pvdiag.storage import Store
+
+    d = date(2026, 11, 16)
+    store = Store(tmp_path / "test.sqlite", tmp_path / "samples")
+    rows = []
+    for sid, days in {"gap": [0, 2], "sparse": [0, 1], "continuous": [0, 1]}.items():
+        for offset in days:
+            rows.append({"string_id": sid, "date": (d - timedelta(days=offset)).isoformat(),
+                         "zero_all_day": 1, "stuck": 0, "n_daytime_expected": 100,
+                         "n_missing": 30 if sid == "sparse" and offset == 1 else 0})
+    zero, _ = DetectAgent._zero_stuck_streaks(pd.DataFrame(rows), store, "ST", d)
+    assert zero == {"gap": 1, "sparse": 1, "continuous": 2}
+
+
+def test_case_recovery_requires_new_observed_clear_days(tmp_path):
+    from pvdiag.agents.base import AgentContext
+    from pvdiag.agents.detect import DetectAgent
+    from pvdiag.config import Settings
+    from pvdiag.storage import Store
+
+    d = date(2026, 11, 16)
+    store = Store(tmp_path / "test.sqlite", tmp_path / "samples")
+    settings = Settings()
+    settings.dispatch.recheck_clear_days = 2
+    ctx = AgentContext(settings, store, d)
+    store.execute("INSERT INTO suspects (suspect_id, string_id, scope, grade, date, status) "
+                  "VALUES ('case','pv1','string','A','2026-11-14','open')")
+    for day in ("2026-11-13", "2026-11-15", "2026-11-16"):
+        store.execute("INSERT INTO baselines (string_id,date,weather_tag,dev_today) VALUES ('pv1',?,'clear',0)", (day,))
+        store.execute("INSERT INTO daily_features (string_id,date,zero_all_day,stuck) VALUES ('pv1',?,0,0)", (day,))
+    agent = DetectAgent()
+    agent._reconcile_cases(ctx, [], set())
+    assert store.scalar("SELECT status FROM suspects") == "open"
+    # Old normal days before the last fault cannot complete the recovery streak.
+    ctx.run_date = d - timedelta(days=1)
+    agent._reconcile_cases(ctx, [], {"pv1"})
+    assert store.scalar("SELECT status FROM suspects") == "open"
+    ctx.run_date = d
+    agent._reconcile_cases(ctx, [], {"pv1"})
+    assert store.scalar("SELECT status FROM suspects") == "closed"
+
+
+def test_c_grade_protection_survives_json_formatting(tmp_path):
+    """C（朝向/档案解释）案例的保护不能依赖 JSON 的冒号空格。
+
+    历史实现用 `'"orientation_fit":"' in signature_json` 判断：pydantic 的 model_dump_json
+    是紧凑的（匹配），但代码自己用 json.dumps 回写时带空格（不匹配）→ 第二天保护失效，
+    同一个朝向问题在 B/C 之间来回翻转。
+    """
+    import json
+
+    from pvdiag.agents.base import AgentContext
+    from pvdiag.agents.detect import DetectAgent
+    from pvdiag.config import Settings
+    from pvdiag.storage import Store
+
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO stations (station_id,name,platform) VALUES ('S1','站','csv')")
+    store.execute("INSERT INTO inverters (inverter_id,station_id) VALUES ('S1-INV01','S1')")
+    store.execute("INSERT INTO strings (string_id,station_id,inverter_id,pv_index) VALUES ('s1','S1','S1-INV01',1)")
+    pretty = json.dumps({"orientation_fit": "方位 90°", "orientation_like": True})   # 带空格
+    store.execute(
+        "INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,rule_cause,"
+        "persist_days,signature_json,status) VALUES ('s1@2026-11-10','s1','S1-INV01','S1','2026-11-10','2026-11-10',"
+        "'string','C','朝向差异',5,?,'reviewing')", (pretty,))
+    ctx = AgentContext(settings=s, store=store, run_date=date(2026, 11, 26), station_ids=["S1"])
+    cand = {"suspect_id": "s1@2026-11-10", "string_id": "s1", "inverter_id": "S1-INV01", "station_id": "S1",
+            "date": "2026-11-26", "scope": "string", "grade": "B", "rule_cause": "未知",
+            "dev_today": -0.06, "persist_days": 2,
+            "signature_json": json.dumps({"orientation_like": False}), "status": "open"}
+    out = DetectAgent()._reconcile_cases(ctx, [cand], {"s1"})
+    assert out[0]["grade"] == "C" and out[0]["rule_cause"] == "朝向差异"
+    assert '"orientation_fit":"方位 90°"' in out[0]["signature_json"]      # 紧凑写回，明天还能认出来

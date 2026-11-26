@@ -25,8 +25,14 @@ def _kaggle_available() -> bool:
         return False
 
 
-@pytest.mark.skipif(not _kaggle_available(), reason="Kaggle 镜像数据不可用（无网/未下载）")
-def test_kaggle_two_plants(tmp_path):
+@pytest.fixture(scope="module")
+def kaggle_ready():
+    """在"跑测试"时才判可用性——别放在 skipif 里，否则 pytest --co 收集阶段就会联网下载并写 data/。"""
+    if not _kaggle_available():
+        pytest.skip("Kaggle 镜像数据不可用（无网/未下载）")
+
+
+def test_kaggle_two_plants(tmp_path, kaggle_ready):
     from pvdiag.public.bench import bench_kaggle
     rep = bench_kaggle(tmp_path / "work", fetch=False)
     p1, p2 = rep["plants"]["1"], rep["plants"]["2"]
@@ -50,8 +56,7 @@ def test_nrel_labeled_fragments(tmp_path):
     assert cl["recall"] >= 0.75 and cl["precision"] >= 0.6, cl
 
 
-@pytest.mark.skipif(not _kaggle_available(), reason="Kaggle 镜像数据不可用（无网/未下载）")
-def test_train_on_public_data(tmp_path):
+def test_train_on_public_data(tmp_path, kaggle_ready):
     """Kaggle 两站参考标签 + 合成电站注入真值 → 弱标注 → 训练 → 时间留出集考试 → 达标才上线"""
     from pvdiag.public.bench import bench_train
     rep = bench_train(tmp_path / "work", fetch=False)

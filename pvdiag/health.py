@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from datetime import date, datetime, timedelta
@@ -11,7 +12,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from .config import Settings
-from .storage import Store
+from .storage import SCHEMA_VERSION, Store
 
 
 def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[Dict]:
@@ -19,6 +20,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     add = lambda name, status, detail: checks.append({"name": name, "status": status, "detail": detail})
 
     # 数据库
+    version = store.schema_version()
+    add("数据库 schema", "ok" if version == SCHEMA_VERSION else "warn",
+        f"v{version}（代码要求 v{SCHEMA_VERSION}）" + ("" if version == SCHEMA_VERSION else "：升级不完整，检查 migrations"))
     qc = store.quick_check()
     add("sqlite 完整性", "ok" if qc == "ok" else "fail", qc if qc != "ok" else "PRAGMA quick_check ok")
     try:
@@ -79,12 +83,13 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     if mr.empty:
         add("分类模型", "ok", "规则代理（标注不足或未训练）")
     else:
-        p = Path(mr["path"].iloc[0])
-        add("分类模型", "ok" if p.exists() else "fail", f"{mr['model_version'].iloc[0]} 训练于 {mr['trained_at'].iloc[0][:10]}" + ("" if p.exists() else f"，模型文件缺失 {p}（将回退规则代理）"))
-    live = store.get_state("model:live_agreement")
-    if live:
+        p = Path(str(mr["path"].iloc[0] or ""))
+        trained = str(mr["trained_at"].iloc[0] or "")[:10] or "未知日期"
+        add("分类模型", "ok" if p.exists() else "fail", f"{mr['model_version'].iloc[0]} 训练于 {trained}" + ("" if p.exists() else f"，模型文件缺失 {p}（将回退规则代理）"))
+    live = store.get_state("model:live_agreement") or {}
+    if live.get("model") is not None and live.get("rule_proxy") is not None:
         add("模型线上一致率", "ok" if live["model"] >= live["rule_proxy"] - 0.05 else "warn",
-            f"模型 {live['model']:.0%} vs 规则 {live['rule_proxy']:.0%}（n={live['n']}）")
+            f"模型 {live['model']:.0%} vs 规则 {live['rule_proxy']:.0%}（n={live.get('n', 0)}）")
 
     # 配置自洽
     th = settings.thresholds
@@ -95,6 +100,16 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     gate = store.get_state("dispatch:gate") or {}
     add("派单门控", "ok", f"配置 {settings.dispatch.mode} / 当前 {gate.get('effective', 'draft')}（{gate.get('reason', '-')}）")
 
+    # 时区：ZoneInfo 解析 + 进程 TZ 是否与配置一致（不一致会让"今天"错开一天）
+    add("时区", *_timezone_check(settings))
+
+    # 凭证是否明文落库（能用但不安全：一次备份/一次误提交就泄漏账号密钥）
+    add("平台凭证", *_credential_check(store))
+
+    # 备份与日志（跑半年才发现的往往是这两件事）
+    add("数据库备份", *_backup_check(settings))
+    add("日志体积", *_logs_check(settings))
+
     # 落库
     now = datetime.now().isoformat()
     store.execute("DELETE FROM health_checks WHERE run_date=?", (run_date.isoformat(),))
@@ -103,12 +118,70 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     return checks
 
 
+def _timezone_check(settings: Settings) -> tuple[str, str]:
+    import time
+    try:
+        from zoneinfo import ZoneInfo
+        ZoneInfo(settings.timezone)
+    except Exception as exc:                      # noqa: BLE001 - 缺 tzdata 时会抛 ZoneInfoNotFoundError
+        return "fail", f"配置时区 {settings.timezone} 无法解析（{exc}）：容器/Windows 请安装 tzdata"
+    process_tz = os.environ.get("TZ")
+    # 别比时区缩写（"CST" 既可能是中国标准时间也可能是美国中部时间）：直接比同一时刻的本地时间差
+    try:
+        from datetime import datetime as _dt
+        from zoneinfo import ZoneInfo
+        skew = (_dt.now() - _dt.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)).total_seconds()
+    except Exception:                             # pragma: no cover - 上一段已处理解析失败
+        return "warn", f"无法比较进程时区与 {settings.timezone}"
+    if abs(skew) > 60:
+        return "warn", (f"进程时区与配置 {settings.timezone} 相差 {skew/3600:+.0f} 小时"
+                        f"（TZ={process_tz or '未设置'}）：日报与间隔诊断的日期会错开")
+    return "ok", f"{settings.timezone}（进程 TZ={process_tz or '未设置'}，与配置一致）"
+
+
+def _credential_check(store) -> tuple[str, str]:
+    secret_keys = {"secret_key", "appkey", "password", "pwd", "token", "system_code", "key_secret", "access_key"}
+    leaked = []
+    for row in store.query("SELECT station_id, extra_json FROM stations").itertuples(index=False):
+        try:
+            cfg = (json.loads(row.extra_json or "{}") or {}).get("platform_config", {}) or {}
+        except (TypeError, ValueError):
+            continue
+        for key, value in cfg.items():
+            if key in secret_keys and value:
+                leaked.append(f"{row.station_id}.{key}")
+    if not leaked:
+        return "ok", "平台凭证未以明文存在库里"
+    return "warn", ("明文凭证：" + "、".join(leaked[:6])
+                    + "；建议改用 *_env 指向环境变量后重新 platform register（如 secret_key_env=PVDIAG_SG_SECRET）")
+
+
+def _backup_check(settings: Settings) -> tuple[str, str]:
+    from .backup import latest_backup
+    path = latest_backup(settings)
+    if path is None:
+        return "warn", "还没有数据库备份：建议每天跑 `pvdiag backup`（VACUUM INTO，冷拷贝会漏 WAL）"
+    age = (datetime.now() - datetime.fromtimestamp(path.stat().st_mtime)).days
+    status = "ok" if age <= 2 else ("warn" if age <= 7 else "fail")
+    return status, f"最近备份 {path.name}（{age} 天前，{path.stat().st_size / 1e6:.1f} MB）"
+
+
+def _logs_check(settings: Settings) -> tuple[str, str]:
+    logs = Path(settings.data_dir) / "logs"
+    if not logs.exists():
+        return "ok", "无日志目录"
+    size = sum(f.stat().st_size for f in logs.rglob("*") if f.is_file())
+    mb = size / 1e6
+    return ("ok" if mb < 512 else "warn" if mb < 2048 else "fail"), f"{mb:.0f} MB（无自动轮转，建议配 newsyslog 或定期清理）"
+
+
 def summarize(checks: List[Dict]) -> Dict:
     return {"ok": sum(c["status"] == "ok" for c in checks), "warn": sum(c["status"] == "warn" for c in checks),
             "fail": sum(c["status"] == "fail" for c in checks), "failed": [c for c in checks if c["status"] == "fail"]}
 
 
 def vacuum(store: Store) -> str:
-    store._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    store._conn.execute("VACUUM")
+    with store.tx() as conn:                  # 借事务拿连接锁，避免与 web 查询互踩
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    store.execute("VACUUM")
     return "已执行 wal_checkpoint(TRUNCATE) + VACUUM"

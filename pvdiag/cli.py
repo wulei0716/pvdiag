@@ -1,5 +1,9 @@
 """pvdiag 命令行：
 
+  pvdiag platform register|test|auth|hints           云平台接站：登记凭证 / 设备清单 / 授权码 / MPPT 容量反推档案
+  pvdiag station list|remove|restore                  电站运维：看清每站有没有数据 / 级联下线（删前整站备份）/ 用备份还原
+  pvdiag backup [--keep 7]                            数据库一致性快照（VACUUM INTO，含 WAL 已提交数据）并清理旧份
+  pvdiag features rebuild --station X                 用已落地的 Parquet 重算日特征（改了特征口径后回溯，不用重新拉数）
   pvdiag init --data-dir ./data                         生成 config.yaml 与数据库
   pvdiag simulate --out ./demo --days 60 --load          合成电站数据（含注入故障）并直接入库
   pvdiag import-profiles ./import                        导入 stations/inverters/strings/events.csv
@@ -51,6 +55,20 @@ def _settings(args, with_overrides: bool = True) -> Settings:
 
 def _date(s: str | None) -> date:
     return date.fromisoformat(s) if s else date.today()
+
+
+def cmd_intervals(args):
+    from .interval_run import run_intervals
+    settings = _settings(args)
+    store = Store(settings.db_path, settings.samples_dir)
+    try:
+        result = run_intervals(settings, store, station=args.station, start=args.start, end=args.end,
+                               collect=args.collect)
+        print(json.dumps(result, ensure_ascii=False))
+        if any(row.get("status") == "error" for row in result):
+            raise SystemExit(1)
+    finally:
+        store.close()
 
 
 def cmd_init(args):
@@ -187,21 +205,143 @@ def cmd_platform(args):
             h.to_csv(args.out, index=False, encoding="utf-8-sig"); print("档案建议：", args.out, "（核对后可并入 strings.csv 导入）")
 
 
+def cmd_features(args):
+    """离线重算日特征：改了特征口径（例如采样节律/期望点数）后，历史行不会自动跟着变，
+    这里直接从 data/samples 的 Parquet 重算 daily_features / inverter_daily / station_daily。"""
+    from .agents.base import AgentContext
+    from .agents.ingest import IngestAgent
+    s = _settings(args)
+    store = Store(s.db_path, s.samples_dir)
+    try:
+        stations = [args.station] if args.station else store.stations()["station_id"].tolist()
+        total = 0
+        for st in stations:
+            days = [date.fromisoformat(x) for x in store.available_dates("string", st)]
+            if args.start:
+                days = [d for d in days if d >= date.fromisoformat(args.start)]
+            if args.end:
+                days = [d for d in days if d <= date.fromisoformat(args.end)]
+            if not days:
+                print(f"{st}: 无明细，跳过")
+                continue
+            ctx = AgentContext(settings=s, store=store, run_date=days[-1], station_ids=[st])
+            IngestAgent()._refresh_features(ctx, st, sorted(days))
+            total += len(days)
+            print(f"{st}: 重算 {len(days)} 天（{days[0]}~{days[-1]}）")
+        print(f"共重算 {total} 站·日；接着跑 pvdiag run --date <日期> --no-ingest 重出判定")
+    finally:
+        store.close()
+
+
+def cmd_backup(args):
+    """数据库一致性快照：定时任务里每天跑一次，保留 N 份。"""
+    from .backup import snapshot
+    s = _settings(args)
+    res = snapshot(s, out_dir=Path(args.out) if args.out else None, keep=args.keep)
+    print(f"已备份 {res['path']}（{res['size_mb']} MB，quick_check={res['integrity']}，保留 {res['kept']} 份）")
+    if res["pruned"]:
+        print("已清理旧份：", "、".join(res["pruned"]))
+
+
+def cmd_station(args):
+    """电站运维：list 看清每站有没有数据；remove 级联下线（删前整站备份）；restore 用备份还原。"""
+    from .station_admin import remove_station, restore_station, station_summary
+    s = _settings(args)
+    store = Store(s.db_path, s.samples_dir)
+    try:
+        if args.action == "list":
+            df = station_summary(store, stale_days=args.stale_days)
+            if df.empty:
+                print("（还没有登记电站：pvdiag platform register / import-profiles）")
+                return
+            if args.json:
+                print(df.to_json(orient="records", force_ascii=False, indent=2))
+            else:
+                cols = ["station_id", "name", "platform", "strings", "inverters", "open_cases",
+                        "latest_feature", "lag_days", "ingest_failures", "state"]
+                print(df[cols].to_string(index=False))
+            return
+        if args.action == "restore":
+            if not args.file:
+                print("用法：pvdiag station restore --file data/backups/station-XXX-YYYYMMDD-HHMMSS.json")
+                raise SystemExit(2)
+            print("已还原：", json.dumps(restore_station(store, args.file), ensure_ascii=False))
+            return
+
+        targets = args.station or []
+        if not targets:
+            print("用法：pvdiag station remove --station X [--station Y] [--dry-run] [--force]")
+            raise SystemExit(2)
+        refused = 0
+        for sid in targets:
+            res = remove_station(store, s, sid, dry_run=args.dry_run, force=args.force,
+                                 stale_days=args.stale_days, keep_samples=args.keep_samples,
+                                 purge_reports=args.purge_reports)
+            if res.get("refused"):
+                refused += 1
+                print(f"✗ {sid} 未删除：{res.get('reason')}")
+                continue
+            total = sum(res.get("counts", {}).values())
+            verb = "将删除" if args.dry_run else "已删除"
+            print(f"{'·' if args.dry_run else '✓'} {sid}（{res.get('name') or sid}，{res.get('state')}）：{verb} {total} 行")
+            for table, n in sorted(res.get("counts", {}).items(), key=lambda kv: -kv[1]):
+                print(f"    {table:<24} {n}")
+            if res.get("samples"):
+                print(f"    明细目录（未删，--dry-run）：{len(res['samples'])} 个")
+            if res.get("removed_sample_dirs"):
+                print(f"    已删明细目录 {len(res['removed_sample_dirs'])} 个（--keep-samples 可保留）")
+            if res.get("removed_state_keys"):
+                print(f"    已清平台状态键 {len(res['removed_state_keys'])} 个")
+            if res.get("purged_bulletins"):
+                print(f"    已清周期简报 {res['purged_bulletins']} 份（下次运行自动重算）")
+            if res.get("purged_reports"):
+                print(f"    已清历史日报 {res['purged_reports']} 份")
+            if res.get("backup_path"):
+                print(f"    备份：{res['backup_path']}（还原：pvdiag station restore --file <该文件>）")
+        if refused:
+            raise SystemExit(1)
+    finally:
+        store.close()
+
+
 def cmd_run(args):
     from .orchestrator import DailyPipeline
+    from .filelock import file_lock
     s = _settings(args)
     p = DailyPipeline(s, ingest=not args.no_ingest, backfill_days=args.backfill_days)
-    rep = p.run(_date(args.date), station_ids=[args.station] if args.station else None)
+    try:
+        # 运行级互斥：上一次巡检还没跑完（或手工 CLI 正在跑）时直接跳过这一轮，
+        # 否则同一天双跑会重复建工单、互相覆盖报告。
+        with file_lock(s.data_dir / ".run.lock", blocking=False):
+            rep = p.run(_date(args.date), station_ids=[args.station] if args.station else None,
+                        settlement=getattr(args, "settlement", False))
+    except TimeoutError:
+        print("已有一次巡检在运行（data/.run.lock），本次跳过")
+        return
     print(f"报告：{s.reports_dir / rep['date'] / 'report.md'}")
+    failed = []
     for k, v in rep["agents"].items():
         print(f"  {v['status']:7s} {k:10s} {v['summary']}")
+        if v["status"] == "fail":
+            failed.append(k)
+    if failed:
+        # 退出码非 0：launchd/cron 才会认为这次巡检失败并重试/告警，而不是"成功但报告是空的"
+        print(f"✗ {len(failed)} 个智能体失败：{'、'.join(failed)}（退出码 1）")
+        raise SystemExit(1)
 
 
 def cmd_backfill(args):
     from .orchestrator import DailyPipeline
+    from .filelock import file_lock
     s = _settings(args)
     p = DailyPipeline(s, ingest=not args.no_ingest)
-    reps = p.backfill(_date(args.start), _date(args.end), station_ids=[args.station] if args.station else None)
+    try:
+        with file_lock(s.data_dir / ".run.lock", blocking=False):
+            reps = p.backfill(_date(args.start), _date(args.end),
+                              station_ids=[args.station] if args.station else None)
+    except TimeoutError:
+        print("已有一次巡检在运行（data/.run.lock），本次跳过")
+        return
     print(f"回放完成，最终报告：{s.reports_dir / reps[-1]['date'] / 'report.md'}" if reps else "无输出")
 
 
@@ -271,10 +411,25 @@ def cmd_report(args):
 
 
 def cmd_serve(args):
+    import os
     s = _settings(args)
     from .web.app import create_app
     import uvicorn
-    uvicorn.run(create_app(s), host=args.host, port=args.port)
+    token = getattr(args, "token", None) or os.environ.get("PVDIAG_WEB_TOKEN")
+    hosts = ["127.0.0.1", "localhost", "::1", "testserver"]
+    if args.host not in ("0.0.0.0", "::", ""):
+        hosts.append(args.host)                    # 绑定在哪就允许访问名字是什么
+    for extra in (os.environ.get("PVDIAG_WEB_HOSTS") or "").split(","):
+        if extra.strip():
+            hosts.append(extra.strip())
+    if args.host in ("0.0.0.0", "::") and not os.environ.get("PVDIAG_WEB_HOSTS"):
+        hosts = ["*"]                              # 通配监听无法预知访问名，只能放开 Host 校验
+        print("⚠ 通配监听且未设 PVDIAG_WEB_HOSTS：已放开 Host 校验（DNS rebinding 防护失效）。\n"
+              f"  建议：export PVDIAG_WEB_HOSTS='<你的域名或IP>' 或 pvdiag serve --host {args.host} --token '<口令>'")
+    if not token and args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"⚠ 监听 {args.host}（非本机回环）但未设置访问口令：内网任何能访问该端口的人都能确认复核/发送工单。\n"
+              f"  建议：pvdiag serve --host {args.host} --token '<口令>'  或  export PVDIAG_WEB_TOKEN='<口令>'")
+    uvicorn.run(create_app(s, token=token, allowed_hosts=hosts), host=args.host, port=args.port)
 
 
 def cmd_doctor(args):
@@ -522,9 +677,13 @@ def main(argv=None):
     p = add("ingest"); p.add_argument("--root"); p.add_argument("--station"); p.add_argument("--start"); p.add_argument("--end")
     p.set_defaults(fn=cmd_ingest)
     p = add("run"); p.add_argument("--date"); p.add_argument("--station"); p.add_argument("--no-ingest", action="store_true")
+    p.add_argument("--settlement", action="store_true", help="记录昨日日结完成情况")
     p.add_argument("--backfill-days", type=int, default=0); p.set_defaults(fn=cmd_run)
     p = add("backfill"); p.add_argument("--start", required=True); p.add_argument("--end", required=True)
     p.add_argument("--station"); p.add_argument("--no-ingest", action="store_true"); p.set_defaults(fn=cmd_backfill)
+    p = add("intervals"); p.add_argument("--station"); p.add_argument("--start"); p.add_argument("--end")
+    p.add_argument("--collect", action="store_true", help="拉取已开放的历史窗口并处理；指定历史日期只用于离线回放")
+    p.set_defaults(fn=cmd_intervals)
     p = add("review"); p.add_argument("action", choices=["list", "confirm", "reject", "batch", "stats"])
     p.add_argument("--id"); p.add_argument("--cause"); p.add_argument("--reason"); p.add_argument("--note"); p.add_argument("--station")
     p.add_argument("--reviewer", default="reviewer"); p.set_defaults(fn=cmd_review)
@@ -535,7 +694,9 @@ def main(argv=None):
     p.add_argument("--notes"); p.set_defaults(fn=cmd_event)
     p = add("train"); p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_train)
     p = add("report"); p.add_argument("--date"); p.set_defaults(fn=cmd_report)
-    p = add("serve"); p.add_argument("--host", default="127.0.0.1"); p.add_argument("--port", type=int, default=8080); p.set_defaults(fn=cmd_serve)
+    p = add("serve"); p.add_argument("--host", default="127.0.0.1"); p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--token", help="访问口令（也可用环境变量 PVDIAG_WEB_TOKEN）；设置后所有页面需登录，含 /api")
+    p.set_defaults(fn=cmd_serve)
     p = add("doctor"); p.add_argument("--vacuum", action="store_true"); p.add_argument("--date"); p.set_defaults(fn=cmd_doctor)
     p = add("tune"); p.add_argument("action", choices=["show", "apply", "rollback", "clear"]); p.add_argument("param", nargs="?")
     p.add_argument("value", nargs="?"); p.add_argument("--note"); p.set_defaults(fn=cmd_tune)
@@ -550,6 +711,19 @@ def main(argv=None):
     p.add_argument("--mount"); p.add_argument("--code"); p.add_argument("--start"); p.add_argument("--end")
     p.add_argument("--module-wp", type=float); p.add_argument("--typical-modules", type=int); p.add_argument("--inputs-per-mppt", type=int, default=2)
     p.add_argument("--out"); p.set_defaults(fn=cmd_platform)
+    p = add("features"); p.add_argument("action", choices=["rebuild"])
+    p.add_argument("--station"); p.add_argument("--start"); p.add_argument("--end"); p.set_defaults(fn=cmd_features)
+    p = add("backup"); p.add_argument("--keep", type=int, default=7, help="保留最近 N 份（默认 7）")
+    p.add_argument("--out", help="备份目录（默认 <data_dir>/backups）"); p.set_defaults(fn=cmd_backup)
+    p = add("station"); p.add_argument("action", choices=["list", "remove", "restore"])
+    p.add_argument("--station", action="append", help="可重复：一次下线多站，如 --station A --station B")
+    p.add_argument("--file", help="restore 用的备份文件（data/backups/station-*.json）")
+    p.add_argument("--dry-run", action="store_true", help="只统计将删除的行数，不落库")
+    p.add_argument("--force", action="store_true", help="最近 --stale-days 天内仍有数据的电站也允许删除")
+    p.add_argument("--stale-days", type=int, default=7, help="判定『最近还有数据』的回看天数（默认 7）")
+    p.add_argument("--keep-samples", action="store_true", help="保留 Parquet 明细目录（只删库内档案与诊断）")
+    p.add_argument("--purge-reports", action="store_true", help="同时删除提到该站的历史日报（默认保留留档）")
+    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_station)
     p = add("daily"); p.add_argument("action", choices=["import", "diagnose"]); p.add_argument("--station", required=True)
     p.add_argument("--file"); p.add_argument("--platform"); p.add_argument("--inputs-per-mppt", type=int, default=2)
     p.add_argument("--start"); p.add_argument("--end"); p.add_argument("--group", choices=["auto", "inverter", "channel"], default="auto")

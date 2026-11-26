@@ -6,16 +6,26 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>-lc</string>
-    <string>cd "__ROOT__" &amp;&amp; source .venv/bin/activate &amp;&amp; pvdiag run --backfill-days 2 &gt;&gt; data/logs/daily.log 2&gt;&amp;1</string>
+    <string>-c</string>
+    <!-- 不用 -l（登录 shell 会读用户 profile，PATH/别名/set -u 都能改变行为）；
+         --backfill-days 7：Mac 睡眠/关机跨过触发点时补跑，停机 3 天也能追平 -->
+    <string>cd "__ROOT__" &amp;&amp; ./​.venv/bin/pvdiag run --date "$(/bin/date -v-1d +%F)" --backfill-days 7 --settlement</string>
   </array>
   <key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>__HOUR__</integer><key>Minute</key><integer>__MINUTE__</integer></dict>
   <key>WorkingDirectory</key><string>__ROOT__</string>
+  <!-- 时区与配置路径必须显式注入：宿主机时区一变，日报日期就会和 15 分钟诊断错开一天 -->
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string><key>LANG</key><string>zh_CN.UTF-8</string></dict>
-  <key>StandardOutPath</key><string>__ROOT__/data/logs/daily.launchd.log</string>
-  <key>StandardErrorPath</key><string>__ROOT__/data/logs/daily.launchd.log</string>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>LANG</key><string>zh_CN.UTF-8</string>
+    <key>TZ</key><string>Asia/Shanghai</string>
+    <key>PVDIAG_CONFIG</key><string>__ROOT__/config.yaml</string>
+    <!-- 平台密钥/访问口令请在这里追加（不要写进 config.yaml）：
+         <key>PVDIAG_SG_SECRET</key><string>你的密钥</string> -->
+  </dict>
+  <key>StandardOutPath</key><string>__ROOT__/data/logs/daily.log</string>
+  <key>StandardErrorPath</key><string>__ROOT__/data/logs/daily.log</string>
   <key>RunAtLoad</key><false/>
 </dict>
 </plist>

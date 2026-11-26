@@ -59,6 +59,18 @@ def stale_run_minutes(values: np.ndarray, zero_a: float, step_min: int = 5, rtol
     return int((best + 1) * step_min) if best else 0
 
 
+def _cadence_minutes(ts: pd.Series, default: float = 5.0) -> float:
+    """推断采样节律（分钟）：时间戳去重后相邻差的中位数，限制在 1~60 分钟。"""
+    t = pd.to_datetime(pd.Series(ts)).dropna().drop_duplicates().sort_values()
+    if len(t) < 3:
+        return default
+    diffs = t.diff().dt.total_seconds().div(60.0).dropna()
+    diffs = diffs[diffs > 0]
+    if diffs.empty:
+        return default
+    return float(min(60.0, max(1.0, float(diffs.median()))))
+
+
 # ---------------------------------------------------------------------------- 组串
 def compute_string_daily(samples: pd.DataFrame, day: date, cfg: BaselineCfg, th: Thresholds) -> pd.DataFrame:
     """samples: string_id, ts, current_a, voltage_v（单日、单站）"""
@@ -72,13 +84,21 @@ def compute_string_daily(samples: pd.DataFrame, day: date, cfg: BaselineCfg, th:
     mins = _minutes(df["ts"])
     n0, n1 = hhmm_to_minutes(cfg.noon_start), hhmm_to_minutes(cfg.noon_end)
     d0, d1 = hhmm_to_minutes(cfg.daylight_start), hhmm_to_minutes(cfg.daylight_end)
-    expected_daytime = (d1 - d0) // 5
+    # 采样节律：从时间戳差推断（5 分钟云平台 / 15 分钟逆变器导出 / 小时级 CSV 都见过）。
+    # 把节律写死成 5 分钟会让 15 分钟数据被算成"缺测 2/3"，全站被判采样不足。
+    cadence = _cadence_minutes(df["ts"])
     df["is_noon"] = (mins >= n0) & (mins < n1)
     df["is_day"] = (mins >= d0) & (mins < d1)
     df["is_core"] = (mins >= 9 * 60) & (mins < 16 * 60)          # 钉死检测窗口
+    # 期望点数的分母用"当天平台实际报数的时间窗口"，而不是固定的 05:00-19:30：
+    # 冬季日长短、平台只报发电时段（实测有的站 06:25-17:55），固定分母会造出 20%+ 的结构性
+    # "缺测"，把断线/钉死的 A 级故障永久压在"采样不足"里。
+    configured_slots = max(1, int(round((d1 - d0) / cadence)))
+    window_slots = int(df.loc[df["is_day"], "ts"].nunique())
+    expected_daytime = window_slots if window_slots >= 0.4 * configured_slots else 0
     df["i"] = pd.to_numeric(df["current_a"], errors="coerce")
     df["v"] = pd.to_numeric(df["voltage_v"], errors="coerce")
-    df["i_clean"] = df["i"].where(df["i"] >= th.zero_current_a, 0.0)   # <0.5A 按未接/夜间 → 0
+    df["i_clean"] = df["i"].mask(df["i"] < th.zero_current_a, 0.0)   # 低电流归零，缺测保留
 
     rows = []
     for sid, g in df.groupby("string_id", sort=False):
@@ -86,23 +106,28 @@ def compute_string_daily(samples: pd.DataFrame, day: date, cfg: BaselineCfg, th:
         day_g = g[g["is_day"] & g["i"].notna()]
         core = g[g["is_core"] & g["i"].notna()]
         noon_valid = noon[noon["i"] >= th.zero_current_a]
+        noon_low = noon[noon["i"].notna() & (noon["i"] < th.zero_current_a)]
         day_max_i = float(np.nanmax(g["i"].to_numpy())) if g["i"].notna().any() else np.nan
-        energy = float(np.nansum((g["i_clean"] * g["v"].fillna(0)).to_numpy()) * (5 / 60) / 1000.0)
+        energy = float(np.nansum((g["i_clean"] * g["v"].fillna(0)).to_numpy()) * (cadence / 60) / 1000.0)
         core_std = float(core["i"].std()) if len(core) >= 20 else np.nan
         core_mean = float(core["i"].mean()) if len(core) >= 20 else np.nan
-        stale_run = stale_run_minutes(core.sort_values("ts")["i"].to_numpy(dtype=float), th.zero_current_a) if len(core) else 0
+        stale_run = stale_run_minutes(core.sort_values("ts")["i"].to_numpy(dtype=float), th.zero_current_a,
+                                      step_min=max(1, int(round(cadence)))) if len(core) else 0
         rows.append({
             "string_id": sid, "date": day.isoformat(),
             "n_samples": int(len(g)), "n_daytime_expected": int(expected_daytime),
             "n_missing": int(max(0, expected_daytime - len(day_g))),
             "noon_median_i": float(noon["i_clean"].median()) if len(noon) else np.nan,
             "noon_median_v": float(noon_valid["v"].median()) if len(noon_valid) else np.nan,
+            "noon_low_current_v": float(noon_low["v"].median()),
+            "noon_low_current_v_n": int(noon_low["v"].count()),
+            "noon_current_valid_n": int(noon["i"].count()),
             "noon_n": int(len(noon)),
-            "noon_zero_frac": float((noon["i_clean"] <= 0).mean()) if len(noon) else np.nan,
+            "noon_zero_frac": float((noon["i"].dropna() < th.zero_current_a).mean()) if noon["i"].notna().any() else np.nan,
             "day_max_i": day_max_i,
             "day_energy_kwh": round(energy, 4),
             "daytime_i_std": core_std,
-            "zero_all_day": int(np.isnan(day_max_i) or day_max_i < th.zero_current_a),
+            "zero_all_day": int(not day_g.empty and day_max_i < th.zero_current_a),
             "stuck": int((not np.isnan(core_std)) and core_std < th.stuck_std_a and core_mean > th.zero_current_a),
             "stale_run_min": int(stale_run),
             "i_profile_json": json.dumps(profile_vector(g["ts"], g["i_clean"], cfg.slot_minutes)),
@@ -162,7 +187,7 @@ def compute_inverter_daily(inv_samples: pd.DataFrame, day: date, cfg: BaselineCf
     df["is_noon"] = (mins >= n0) & (mins < n1)
     df["is_day"] = (mins >= d0) & (mins < d1)
     df["p"] = pd.to_numeric(df["pac_kw"], errors="coerce")
-    expected_daytime = (d1 - d0) // 5
+    expected_daytime = max(1, int(round((d1 - d0) / _cadence_minutes(df["ts"]))))
     rows = []
     for inv, g in df.groupby("inverter_id", sort=False):
         noon = g[g["is_noon"]]["p"].dropna()

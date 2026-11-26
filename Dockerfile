@@ -2,7 +2,7 @@
 # 一条命令体验：docker compose up  → http://127.0.0.1:8080（自带合成电站 + 30 天回放）
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PVDIAG_CONFIG=/app/config.yaml
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PVDIAG_CONFIG=/app/config.yaml TZ=Asia/Shanghai
 WORKDIR /app
 
 COPY pyproject.toml README.md requirements.txt ./

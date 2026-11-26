@@ -37,7 +37,7 @@ def _init_worker(settings: Settings) -> None:
     global _WORKER_STORE, _WORKER_SETTINGS
     from .storage import Store
     _WORKER_SETTINGS = settings
-    _WORKER_STORE = Store(settings.db_path, settings.samples_dir)
+    _WORKER_STORE = Store(settings.db_path, settings.samples_dir, readonly=True)
 
 
 def _call(fn: Callable, station_id: str, d: date, extra: tuple) -> Any:
@@ -56,9 +56,11 @@ def map_stations(settings: Settings, ctx_serial, fn: Callable, station_ids: Sequ
     try:
         # 不用 fork：父进程里 sqlite/pandas 可能已有线程，fork 有死锁风险；forkserver/spawn 干净地重新 import
         ctx_mp = mp.get_context("forkserver") if "forkserver" in mp.get_all_start_methods() else mp.get_context("spawn")
-        with ctx_mp.Pool(processes=n, initializer=_init_worker, initargs=(settings,)) as pool:
+        timeout = float(os.environ.get("PVDIAG_PARALLEL_TIMEOUT", "1800"))
+        with ctx_mp.Pool(processes=n, initializer=_init_worker, initargs=(settings,), maxtasksperchild=50) as pool:
             jobs = [pool.apply_async(_call, (fn, sid, d, tuple(extra))) for sid in station_ids]
-            out = [j.get() for j in jobs]
+            # 卡死一个站不能拖住整条流水线：超时 → 抛给外层退回串行（fn 约定只读，重算无副作用）
+            out = [j.get(timeout=timeout) for j in jobs]
         log.info("按站并行：%d 站 / %d 进程", len(station_ids), n)
         return out
     except Exception as e:        # 进程池不可用（受限容器/序列化失败）→ 串行兜底，结果一致只是慢

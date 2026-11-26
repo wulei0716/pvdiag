@@ -8,3 +8,17 @@ config.yaml
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# 本地环境与凭证（勿提交）
+.venv/
+.venv*/
+*.log
+.DS_Store
+import/
+bench/
+soak/
+outbox/
+hw_*.json
+gl_*.json
+*_token*.json
+*_secret*.json

@@ -46,6 +46,9 @@ class BaselineAgent(Agent):
                 n_inv += len(ibl)
         res.metrics = {"strings": n_rows, "cold_start": n_cold, "inverters": n_inv}
         res.summary = f"{n_rows} 串基线（冷启动 {n_cold}），{n_inv} 台逆变器机间互比"
+        if not n_rows and not n_inv:
+            res.status = "skipped"
+            res.summary = "巡检日期没有可建立互比基线的采样"
         if n_rows and n_cold / n_rows > 0.5:
             res.alerts.append(f"超过一半组串处于冷启动（晴好天样本不足 {ctx.settings.baseline.min_clear_days}），仅做同日互比")
         return res
@@ -285,10 +288,29 @@ class BaselineAgent(Agent):
         与站内其它逆变器同日互比。整机 MPPT 异常/限发会表现为整机参照偏低，而互比看不出。"""
         if f.empty:
             return pd.DataFrame()
-        imp = strings.set_index("string_id")["module_imp"] if "module_imp" in strings.columns else None
+        # 整机互比是"整机额定电流"之间比：必须按 n_modules×Imp 归一。
+        # 旧实现把缺失的 Imp 当 1.0，等于假设所有串等长——混装串长的站会造出几十个点的假偏差
+        # （真实库上曾因此产生 8 条假"MPPT异常"，占未修复损失 6 成），所以这里宁可不出结果。
+        sidx = strings.set_index("string_id") if "string_id" in strings.columns else strings
+        imp = sidx["module_imp"] if "module_imp" in sidx.columns else pd.Series(dtype=float)
+        mods = sidx["n_modules"] if "n_modules" in sidx.columns else pd.Series(dtype=float)
+        imp_med = float(imp.dropna().median()) if imp.notna().any() else np.nan
+        rated = pd.Series(dtype=float)
+        if imp.notna().any() and mods.notna().any():
+            rated = mods * imp.fillna(imp_med)                 # 组件数 × 单件工作电流
+        elif imp.notna().any():
+            rated = imp
+        elif mods.notna().any():
+            rated = mods                                        # 只有组件数：串长正比于额定电流（组件间差异远小于串长差异）
+        coverage = float(rated.notna().mean()) if len(rated) else 0.0
         x = f[f["valid"]].copy()
-        x["imp"] = x["string_id"].map(imp).fillna(1.0) if imp is not None else 1.0
-        x["norm_i"] = x["noon_median_i"] / x["imp"]
+        x["rated"] = x["string_id"].map(rated)
+        x = x[x["rated"].notna() & (x["rated"] > 0)]
+        if coverage < 0.5 or x.empty:
+            ctx.store.alert(ctx.run_date, "warn", "baseline",
+                            f"{station_id} 档案缺串长/组件参数（可用覆盖 {coverage:.0%}）：跳过整机互比，避免假 MPPT 报警")
+            return pd.DataFrame()
+        x["norm_i"] = x["noon_median_i"] / x["rated"]
         x = x.groupby(["date", "inverter_id"]).agg(norm=("norm_i", "median"), n=("norm_i", "size"),
                                                    weather_tag=("weather_tag", "first")).reset_index()
         x = x[x["n"] >= 3]

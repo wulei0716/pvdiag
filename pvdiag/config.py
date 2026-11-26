@@ -8,11 +8,42 @@
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
+
+from .interval_daily import IntervalDailyCfg
+from .interval_quality import IntervalQualityCfg
+from .interval_events import IntervalEventRules
+from .interval_dispatch import IntervalDispatchCfg
 
 import yaml
 from pydantic import BaseModel, Field
+
+
+def unknown_keys(model_cls: type[BaseModel], raw: Any, prefix: str = "") -> List[str]:
+    """找出 YAML 里写错/写多余的键（pydantic 默认忽略未知键 → 阈值写错不报错最危险）。"""
+    if not isinstance(raw, dict):
+        return []
+    found: List[str] = []
+    fields = getattr(model_cls, "model_fields", {})
+    for key, value in raw.items():
+        if key not in fields:
+            found.append(f"{prefix}{key}")
+            continue
+        nested = _nested_model(fields[key].annotation)
+        if nested is not None:
+            found += unknown_keys(nested, value, prefix=f"{prefix}{key}.")
+    return found
+
+
+def _nested_model(annotation: Any) -> Optional[type[BaseModel]]:
+    try:
+        if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            return annotation
+    except TypeError:                     # 某些 typing 构造不是 class
+        return None
+    return None
 
 
 class Thresholds(BaseModel):
@@ -82,6 +113,8 @@ class DispatchCfg(BaseModel):
     mode: str = "gated"                  # draft: 永远草稿待人工确认; auto: 门控通过即自动发送; gated: 门控连续达标自动放开、恶化自动收回（默认）
     channel: str = "dryrun"              # dryrun | wecom
     wecom_webhook: Optional[str] = None  # 企业微信群机器人 webhook
+    direct_known_events: bool = False
+    station_wecom_webhook_env: Dict[str, str] = Field(default_factory=dict)  # 站点 ID → 企业微信机器人 URL 环境变量名
     auto_gate_fa_rate_max: float = 0.10  # 误报率连续1个月<10% 才允许 auto
     auto_gate_window_days: int = 30
     auto_gate_min_reviews: int = 30      # 窗口内复核样本至少 30 条
@@ -186,13 +219,13 @@ class IrradianceCfg(BaseModel):
 
 class LLMCfg(BaseModel):
     """LLM 解释与复核助手（可选）：没有 key 就用模板文案，功能不缺；私有化部署可 enabled=false 彻底关闭出站。"""
-    enabled: bool = True
+    enabled: bool = False            # 默认关闭出站：案卷含站名/坐标/现场备注，私有化部署不该默认外发
     provider: str = "anthropic"
     model: str = "claude-sonnet-4-5"
     api_key_env: str = "ANTHROPIC_API_KEY"
     base_url: str = "https://api.anthropic.com"
     max_tokens: int = 700
-    timeout_seconds: int = 40
+    timeout_seconds: int = 15        # 复核页同步出站，超时太长会把控制台线程池拖住
 
 
 class RuntimeCfg(BaseModel):
@@ -204,6 +237,11 @@ class RuntimeCfg(BaseModel):
 class Settings(BaseModel):
     data_dir: Path = Path("./data")
     timezone: str = "Asia/Shanghai"
+    interval_monitoring: bool = False
+    interval_quality: IntervalQualityCfg = Field(default_factory=IntervalQualityCfg)
+    interval_daily: IntervalDailyCfg = Field(default_factory=IntervalDailyCfg)
+    interval_rules: IntervalEventRules = Field(default_factory=IntervalEventRules)
+    interval_dispatch: IntervalDispatchCfg = Field(default_factory=IntervalDispatchCfg)
     runtime: RuntimeCfg = RuntimeCfg()
     thresholds: Thresholds = Thresholds()
     baseline: BaselineCfg = BaselineCfg()
@@ -251,13 +289,31 @@ class Settings(BaseModel):
         if p.exists():
             with open(p, "r", encoding="utf-8") as f:
                 raw = yaml.safe_load(f) or {}
+            stray = unknown_keys(cls, raw)
+            if stray and os.environ.get("PVDIAG_ALLOW_UNKNOWN_KEYS") != "1":
+                # 静默忽略未知键 = 判定口径悄悄变回默认值，比直接报错危险得多。
+                raise ValueError(
+                    f"{p.resolve()} 里有 {len(stray)} 个未知配置键：{'、'.join(stray[:12])}"
+                    + ("…" if len(stray) > 12 else "")
+                    + "\n  这些键不会生效（很可能拼错了，例如 thresholds.fault_flor）。"
+                      "确认要忽略请设置环境变量 PVDIAG_ALLOW_UNKNOWN_KEYS=1。")
+            if stray:
+                warnings.warn(f"{p} 忽略未知配置键：{'、'.join(stray[:12])}", UserWarning, stacklevel=2)
             return cls.model_validate(raw)
+        explicit = path is not None or os.environ.get("PVDIAG_CONFIG")
+        if explicit:
+            # 显式指定的配置不存在时绝不能悄悄用默认值——那会对着错误的库跑出一份"正常"的报告
+            raise FileNotFoundError(f"配置文件不存在：{p.resolve()}（PVDIAG_CONFIG 指向了错误路径？）")
         return cls()
 
     def dump(self, path: os.PathLike | str) -> None:
         data = self.model_dump(mode="json")
         with open(path, "w", encoding="utf-8") as f:
             yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
+        try:                                  # 配置里可能有 webhook 等敏感信息，只给自己读写
+            os.chmod(path, 0o600)
+        except OSError:                        # Windows / 只读盘：不影响功能
+            pass
 
 
 def hhmm_to_minutes(s: str) -> int:

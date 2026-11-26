@@ -32,6 +32,7 @@ def test_dossier_and_template_fallback(sim_env, monkeypatch):
 
 def test_llm_called_once_and_cached(sim_env, monkeypatch):
     settings, store, sid = _case(sim_env)
+    settings.llm.enabled = True          # 默认关闭出站（llm.enabled=False），要用大模型得显式打开
     monkeypatch.setenv(settings.llm.api_key_env, "test-key")
     calls = []
 

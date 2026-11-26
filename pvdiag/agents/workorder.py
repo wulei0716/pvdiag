@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -16,6 +17,7 @@ from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from ..connections import latest_unused_inputs
 from ..models import Action, Cause, EventType, SuspectStatus, WorkOrderStatus
 from .base import Agent, AgentContext, AgentResult
 from .loss import LossAgent
@@ -86,19 +88,72 @@ class WorkOrderAgent(Agent):
         effective, gate = self.effective_mode(ctx)
         for t in gate.get("transitions", []):
             res.alerts.append(t)
+        legacy = [wo_id for wo_id in created if not wo_id.startswith("WO-K-")]
         if effective == "auto":
-            for wo_id in created:
-                self.send(ctx, wo_id)
-                sent += 1
-        elif ctx.settings.dispatch.mode in ("auto", "gated") and created:
-            res.alerts.append(f"派单门控未放开（{gate.get('reason')}），{len(created)} 张新工单保持草稿待人工确认")
+            failed = []
+            for wo_id in legacy:
+                try:
+                    self.send(ctx, wo_id)
+                    sent += 1
+                except Exception as exc:          # noqa: BLE001 - 单张工单投递失败不该拖垮整批
+                    failed.append(wo_id)
+                    ctx.store.execute("UPDATE workorders SET dispatch_result=? WHERE wo_id=?",
+                                      (f"delivery_failed: {exc}"[:300], wo_id))
+                    ctx.store.alert(ctx.run_date, "warn", self.name,
+                                    f"工单 {wo_id} 发送失败（保持草稿，下次重试）：{exc}")
+            if failed:
+                res.alerts.append(f"{len(failed)} 张工单发送失败，已保持草稿待重试")
+        elif ctx.settings.dispatch.mode in ("auto", "gated") and legacy:
+            res.alerts.append(f"派单门控未放开（{gate.get('reason')}），{len(legacy)} 张新工单保持草稿待人工确认")
+        known_sent, route_pending = self._send_known(ctx, res)
+        sent += known_sent
         rechecked = self.recheck(ctx)
-        res.metrics = {"created": len(created), "sent": sent, "rechecked": rechecked, "effective_mode": effective,
+        res.metrics = {"created": len(created), "sent": sent, "rechecked": rechecked, "effective_mode": effective, "known_route_pending": route_pending,
                        "drafts_pending": int(ctx.store.scalar("SELECT COUNT(*) FROM workorders WHERE status='draft'") or 0)}
         res.artifacts = {"created": created, "gate": gate}
         ctx.shared["dispatch_gate"] = gate
-        res.summary = f"新建工单 {len(created)}（已发送 {sent}，模式 {effective}），待确认草稿 {res.metrics['drafts_pending']}，复查 {rechecked}"
+        res.summary = f"新建工单 {len(created)}（已发送 {sent}，模式 {effective}），草稿 {res.metrics['drafts_pending']}（等待负责人群 {route_pending}），复查 {rechecked}"
         return res
+
+    def _send_known(self, ctx: AgentContext, res: AgentResult) -> Tuple[int, int]:
+        cfg = ctx.settings.dispatch
+        if ctx.settings.interval_monitoring or not cfg.direct_known_events:
+            return 0, 0
+        if not date.today() - timedelta(days=1) <= ctx.run_date <= date.today():
+            return 0, 0
+        candidates = ctx.store.query(
+            "SELECT w.wo_id, w.station_id FROM workorders w WHERE w.status='draft' "
+            "AND w.dispatch_result='known:pending' AND NOT EXISTS ("
+            "SELECT 1 FROM json_each(w.suspect_ids_json) j LEFT JOIN suspects s ON s.suspect_id=j.value "
+            "LEFT JOIN verdicts v ON v.suspect_id=s.suspect_id WHERE s.date IS NOT ? "
+            "OR v.action IS NOT ? OR s.status IS NOT 'dispatched')",
+            (ctx.run_date.isoformat(), Action.AUTO_WORKORDER.value),
+        )
+        sent = pending = 0
+        for wo in candidates.itertuples(index=False):
+            if ctx.station_ids and wo.station_id not in ctx.station_ids:
+                continue
+            env_name = cfg.station_wecom_webhook_env.get(wo.station_id)
+            webhook = os.environ.get(env_name) if env_name else None
+            if not webhook:
+                pending += 1
+                continue
+            claimed = ctx.store.execute(
+                "UPDATE workorders SET dispatch_result='known:sending' "
+                "WHERE wo_id=? AND status='draft' AND dispatch_result='known:pending'", (wo.wo_id,)
+            )
+            if not claimed.rowcount:
+                continue
+            try:
+                self.send(ctx, wo.wo_id, channel=WeComChannel(webhook))
+                sent += 1
+            except Exception:
+                # A request timeout may mean WeCom accepted the message. Do not send it again automatically.
+                ctx.store.execute("UPDATE workorders SET dispatch_result='known:delivery_unknown' WHERE wo_id=?", (wo.wo_id,))
+                res.alerts.append(f"{wo.station_id} 工单 {wo.wo_id} 的企业微信送达状态未知")
+        if pending:
+            res.alerts.append(f"{pending} 张已自动建单的工单等待配置对应电站的企业微信负责人群")
+        return sent, pending
 
     # ------------------------------------------------------------------ 门控自动开合（带滞回）
     def effective_mode(self, ctx: AgentContext) -> Tuple[str, Dict]:
@@ -166,8 +221,17 @@ class WorkOrderAgent(Agent):
         cand = ctx.store.query(
             "SELECT s.*, v.cause ai_cause, v.confidence, v.action, v.explanation FROM suspects s "
             "LEFT JOIN verdicts v ON v.suspect_id=s.suspect_id "
-            "WHERE s.grade != '已备案' AND (s.status=? OR (s.status='open' AND v.action=?))",
-            (SuspectStatus.CONFIRMED.value, Action.DISPATCH.value))
+            "WHERE s.grade != '已备案' AND (s.status=? OR (s.status='open' AND v.action=? AND s.date=?) OR (s.status IN ('open','reviewing') AND v.action=? AND s.date=?))",
+            (SuspectStatus.CONFIRMED.value, Action.DISPATCH.value, today, Action.AUTO_WORKORDER.value, today))
+        if cand.empty:
+            return []
+        if ctx.settings.interval_monitoring:
+            # The interval engine owns automatic event creation. Keep explicit field requests.
+            cand = cand[cand["status"].eq(SuspectStatus.CONFIRMED.value)]
+        if ctx.station_ids:
+            cand = cand[cand["station_id"].isin(ctx.station_ids)]
+        unused = latest_unused_inputs(ctx.store, ctx.run_date, ctx.settings.thresholds.zero_current_a)
+        cand = cand[~cand["string_id"].isin(unused)]
         if cand.empty:
             return []
         # 已在工单中的嫌疑不重复
@@ -178,19 +242,38 @@ class WorkOrderAgent(Agent):
         if cand.empty:
             return []
         # 档案问题不派现场（朝向/档案差异）→ 只在复核界面处理
-        cand = cand[~cand["rule_cause"].isin([Cause.ORIENTATION.value, Cause.PROFILE_ERROR.value, Cause.CURTAILMENT.value])]
+        cand = cand[~cand["rule_cause"].isin([Cause.ORIENTATION.value, Cause.PROFILE_ERROR.value, Cause.CURTAILMENT.value, Cause.DATA_ISSUE.value])]
         if cand.empty:
             return []
         prof = ctx.store.strings().set_index("string_id")
         cand["roof_area"] = cand["string_id"].map(prof["roof_area"]).fillna("")
         cand.loc[cand["scope"] == "inverter", "roof_area"] = "逆变器:" + cand.loc[cand["scope"] == "inverter", "inverter_id"]
-        groups = cand.groupby(["station_id", "roof_area"]) if ctx.settings.dispatch.merge_same_roof else cand.groupby(["station_id", "suspect_id"])
+        cand["auto_known"] = ctx.settings.dispatch.direct_known_events & cand["action"].eq(Action.AUTO_WORKORDER.value)
+        if not ctx.settings.dispatch.direct_known_events:
+            cand = cand[cand["action"].ne(Action.AUTO_WORKORDER.value) | cand["status"].eq(SuspectStatus.CONFIRMED.value)]
+        group_field = "roof_area" if ctx.settings.dispatch.merge_same_roof else "suspect_id"
+        groups = cand.groupby(["station_id", group_field, "auto_known"])
         created = []
-        for (station_id, roof), g in groups:
+        for (station_id, roof, auto_known), g in groups:
             wo = self._build(ctx, station_id, roof, g, prof)
-            ctx.store.upsert_df("workorders", pd.DataFrame([wo]))
-            ctx.store.executemany("UPDATE suspects SET status=? WHERE suspect_id=?",
-                                  [(SuspectStatus.DISPATCHED.value, sid) for sid in g["suspect_id"]])
+            if auto_known:
+                identity = json.dumps(sorted(g["suspect_id"]))
+                suffix = uuid.uuid5(uuid.NAMESPACE_OID, identity).hex[:20].upper()
+                wo.update(wo_id=f"WO-K-{suffix}", channel="wecom", dispatch_result="known:pending")
+                columns = [name for name in wo if not name.startswith("_")]
+                with ctx.store.tx() as conn:
+                    inserted = conn.execute(
+                        f"INSERT OR IGNORE INTO workorders ({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})",
+                        tuple(wo[name] for name in columns),
+                    )
+                    if not inserted.rowcount:
+                        continue
+                    conn.executemany("UPDATE suspects SET status='dispatched' WHERE suspect_id=?",
+                                     [(sid,) for sid in g["suspect_id"]])
+            else:
+                ctx.store.upsert_df("workorders", pd.DataFrame([wo]))
+                ctx.store.executemany("UPDATE suspects SET status=? WHERE suspect_id=?",
+                                      [(SuspectStatus.DISPATCHED.value, sid) for sid in g["suspect_id"]])
             created.append(wo["wo_id"])
         return created
 
@@ -263,15 +346,20 @@ class WorkOrderAgent(Agent):
             return WeComChannel(d.wecom_webhook)
         return OutboxChannel(ctx.settings.outbox_dir)
 
-    def send(self, ctx: AgentContext, wo_id: str) -> str:
+    def send(self, ctx: AgentContext, wo_id: str, *, channel: Optional[DispatchChannel] = None) -> str:
         wo = ctx.store.query("SELECT * FROM workorders WHERE wo_id=?", (wo_id,))
         if wo.empty:
             raise KeyError(wo_id)
         wo = wo.iloc[0].to_dict()
+        if wo["status"] not in (WorkOrderStatus.DRAFT.value, WorkOrderStatus.REOPENED.value):
+            raise ValueError("工单当前状态不能发送")
+        if channel is None and (wo.get("dispatch_result") or "").startswith("known:"):
+            raise ValueError("自动工单按电站负责人群发送")
         text = self.render(ctx.store, wo)
-        result = self._channel(ctx).send(wo, text)
+        channel = channel or self._channel(ctx)
+        result = channel.send(wo, text)
         ctx.store.execute("UPDATE workorders SET status=?, sent_at=?, dispatch_result=?, channel=? WHERE wo_id=?",
-                          (WorkOrderStatus.SENT.value, datetime.now().isoformat(), result, self._channel(ctx).name, wo_id))
+                          (WorkOrderStatus.SENT.value, datetime.now().isoformat(), result, channel.name, wo_id))
         return result
 
     # ------------------------------------------------------------------ 门控：误报率连续 1 个月 <10% 才放开自动派单
@@ -347,6 +435,21 @@ class WorkOrderAgent(Agent):
         for wo in wos.to_dict("records"):
             closed = (wo["closed_at"] or today)[:10]
             strings = json.loads(wo["string_ids_json"])
+            suspect_ids = json.loads(wo["suspect_ids_json"] or "[]")
+            inv_ids = []
+            if not strings and suspect_ids:
+                # 整机（MPPT/逆变器级）工单没有组串列表：从嫌疑反查逆变器，用机间互比复查
+                marks = ",".join("?" * len(suspect_ids))
+                inv_ids = [r[0] for r in ctx.store.query(
+                    f"SELECT DISTINCT inverter_id FROM suspects WHERE scope='inverter' "
+                    f"AND inverter_id IS NOT NULL AND suspect_id IN ({marks})", suspect_ids).itertuples(index=False)]
+            if not strings and not inv_ids:
+                # 没有任何可复查的证据对象：绝不能当"已归零"把嫌疑全部关掉
+                ctx.store.execute("UPDATE workorders SET recheck_due=NULL, recheck_result=? WHERE wo_id=?",
+                                  (f"{today} 复查缺少证据对象，转人工", wo["wo_id"]))
+                ctx.store.alert(ctx.run_date, "warn", self.name,
+                                f"工单 {wo['wo_id']} 既无组串也无逆变器证据，复查转人工")
+                continue
             ok_all, pending = True, False
             for s in strings:
                 b = ctx.store.query("SELECT dev_today, weather_tag, zero_all_day FROM baselines bl JOIN daily_features f "
@@ -357,6 +460,16 @@ class WorkOrderAgent(Agent):
                     break
                 recent = clear.tail(dcfg.recheck_clear_days)
                 if (recent["dev_today"] <= th.normal_floor).any() or (recent["zero_all_day"] == 1).any():
+                    ok_all = False
+            for iid in inv_ids:
+                ib = ctx.store.query(
+                    "SELECT date, inv_dev, weather_tag FROM inverter_baselines WHERE inverter_id=? AND date>? ORDER BY date",
+                    (iid, closed))
+                clear = ib[ib["weather_tag"] == "clear"]
+                if len(clear) < dcfg.recheck_clear_days:
+                    pending = True
+                    break
+                if (clear.tail(dcfg.recheck_clear_days)["inv_dev"] <= th.normal_floor).any():
                     ok_all = False
             if pending:
                 continue

@@ -12,17 +12,22 @@
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import html
 import json
+import os
 import re
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
+from urllib.parse import urlparse
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, Form, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from jinja2 import DictLoader, Environment, select_autoescape
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ..agents.base import AgentContext
 from ..agents.loss import LossAgent
@@ -32,6 +37,7 @@ from ..config import Settings
 from ..features import slot_label
 from ..models import CAUSE_CHOICES, REJECT_REASONS
 from ..storage import Store
+from ..connections import input_evidence
 from .svgchart import bar_chart, hbar_chart, heatmap, line_chart
 from .templates import TEMPLATES
 
@@ -39,19 +45,160 @@ WEATHER_CN = {"clear": "晴好", "cloudy": "多云", "overcast": "阴雨", "noda
 STATUS_CN = {"open": "待处理", "reviewing": "复核中", "confirmed": "已确认", "rejected": "已驳回（误报）",
              "dispatched": "已派单", "closed": "已关闭", "draft": "草稿", "sent": "已派发", "done": "待复查",
              "verified": "复查归零", "reopened": "已重开"}
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "::1", "testserver"]
+_WILD_BIND = {"0.0.0.0", "::", ""}
 
 
-def create_app(settings: Optional[Settings] = None) -> FastAPI:
+def safe_next(value: Optional[str], default: str = "/review") -> str:
+    r"""站内跳转白名单：只允许以单个 / 开头的相对路径，挡开放重定向（``//evil.com`` 与反斜杠变体）。"""
+    if not isinstance(value, str) or not value.startswith("/"):
+        return default
+    if value.startswith("//") or "\\" in value or ":" in value.split("/")[0]:
+        return default
+    return value
+_NO_AUTH = ("/login", "/healthz", "/favicon.ico")
+
+LOGIN_HTML = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>登录 · 组串诊断控制台</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;color:#17202b;
+font:14px/1.6 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){body{background:#0f141a;color:#e6ebf2}.card{background:#161c25!important;border-color:#2a3441!important}}
+.card{background:#fff;border:1px solid #d9dfe8;border-radius:12px;padding:28px 30px;width:320px;box-shadow:0 2px 12px rgba(23,32,43,.08)}
+h1{font-size:16px;margin:0 0 4px}p{color:#5f6b7a;margin:0 0 18px;font-size:12.5px}
+input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d9dfe8;border-radius:8px;
+background:transparent;color:inherit;font:inherit;margin-bottom:12px}
+button{width:100%;padding:9px 11px;border:0;border-radius:8px;background:#b85c1f;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.err{color:#c0392b;font-size:12.5px;margin:0 0 10px}</style></head><body>
+<form class="card" method="post" action="/login"><h1>组串诊断控制台</h1>
+<p>此控制台已启用访问口令（服务器 PVDIAG_WEB_TOKEN）</p>
+{{err}}<input type="password" name="token" placeholder="访问口令" required autofocus>
+<button type="submit">进入控制台</button></form></body></html>"""
+
+
+def _same_origin(request: Request) -> bool:
+    """跨站写操作拦截：Origin/Referer 的 host 必须与本次请求的 Host 一致。
+
+    控制台没有登录态时，恶意网页可以借用户的浏览器向 127.0.0.1:8080 提交表单
+    （确认复核、发送工单、触发 LLM 追问）。浏览器对 POST 一定会带 Origin，
+    因此比对 Origin 就能挡住 CSRF；非浏览器客户端（curl/脚本）不带 Origin 时放行。
+    """
+    host = (request.headers.get("host") or "").lower()
+    for header in ("origin", "referer"):
+        value = request.headers.get(header)
+        if not value:
+            continue
+        netloc = urlparse(value).netloc.lower()
+        if header == "origin" and value == "null":
+            return False
+        if netloc and netloc != host:
+            return False
+    return True
+
+
+class _Auth:
+    """可选的口令登录：设置后所有页面/接口都要 cookie；口令只存服务器端。"""
+
+    def __init__(self, token: Optional[str]):
+        self.token = token or None
+        self.cookie = hashlib.sha256(f"pvdiag-web-auth:{self.token}".encode()).hexdigest() if self.token else None
+
+    def authed(self, request: Request) -> bool:
+        if not self.token:
+            return True
+        got = request.cookies.get("pv_auth") or ""
+        return hmac.compare_digest(got, self.cookie or "")
+
+
+def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
+               allowed_hosts: Optional[List[str]] = None) -> FastAPI:
     settings = settings or Settings.load()
     settings.ensure_dirs()
     store = Store(settings.db_path, settings.samples_dir)
-    env = Environment(loader=DictLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
+    auth = _Auth(token if token is not None else os.environ.get("PVDIAG_WEB_TOKEN"))
+    from .intervals import INTERVAL_TEMPLATES, interval_router
+    from .interval_quality import QUALITY_TEMPLATES, quality_router
+    env = Environment(loader=DictLoader({**TEMPLATES, **INTERVAL_TEMPLATES, **QUALITY_TEMPLATES}), autoescape=select_autoescape(["html"]))
     env.filters["pct"] = lambda x: ("—" if _isnan(x) else f"{float(x):+.1%}")
     env.filters["num"] = lambda x, d=1: ("—" if _isnan(x) else f"{float(x):,.{d}f}")
     env.filters["cn"] = lambda x: STATUS_CN.get(x, x) if x else "—"
     env.filters["wcn"] = lambda x: WEATHER_CN.get(x, x or "—")
     env.filters["md"] = lambda s: md_to_html(s or "")
     app = FastAPI(title="pvdiag · 组串异常诊断控制台")
+    # DNS rebinding 兜底：只接受已知 Host（请求的 Host 头必须是我们认识的名字），
+    # Origin/Referer 校验在 rebinding 场景下会失效（攻击者域名同时出现在 Origin 与 Host 里）。
+    hosts = allowed_hosts if allowed_hosts is not None else list(_LOOPBACK_HOSTS)
+    if "*" not in hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(dict.fromkeys(hosts)))
+
+    # ------------------------------------------------------------------ 网关
+    @app.middleware("http")
+    async def gateway(request: Request, call_next):
+        path = request.url.path
+        # 1) 跨站写操作拦截（未启用口令时的 CSRF 兜底）
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
+            return PlainTextResponse("403 已拒绝：跨站写操作（Origin 与本站不一致）", status_code=403)
+        # 2) 可选口令：未登录一律先登录（API 直接 401，避免把 HTML 登录页喂给下游）
+        if not auth.authed(request) and path not in _NO_AUTH:
+            if path.startswith("/api"):
+                return JSONResponse({"error": "unauthorized", "hint": "先登录控制台获取 pv_auth cookie"}, status_code=401)
+            return RedirectResponse(f"/login?next={path}", status_code=303)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        return response
+
+    # 业务异常翻译成 4xx：不把 KeyError/ValueError 变成 500 堆栈页（也不会泄漏本地路径）
+    @app.exception_handler(KeyError)
+    async def _not_found(request: Request, exc: KeyError):
+        msg = str(exc).strip("'\"")
+        if request.url.path.startswith("/api"):
+            return JSONResponse({"error": msg}, status_code=404)
+        return HTMLResponse(f"<h1>404 · 对象不存在</h1><p>{html.escape(msg)}</p>"
+                            f'<p><a href="/">返回看板</a></p>', status_code=404)
+
+    @app.exception_handler(ValueError)
+    async def _conflict(request: Request, exc: ValueError):
+        msg = str(exc) or "请求无法处理"
+        if request.url.path.startswith("/api"):
+            return JSONResponse({"error": msg}, status_code=409)
+        return HTMLResponse(f"<h1>409 · 请求无法处理</h1><p>{html.escape(msg)}</p>"
+                            f'<p><a href="/">返回看板</a></p>', status_code=409)
+
+    @app.get("/healthz")
+    def healthz(deep: int = 0):
+        """探活：给 supervisor/monit 用。默认只做 SELECT 1（快、不占锁）；
+        deep=1 才跑全库 quick_check（会持锁扫全库，别让外部随便打）。"""
+        try:
+            store.scalar("SELECT 1")
+        except Exception as exc:                       # noqa: BLE001 - 探活就要吞掉异常并报 503
+            return JSONResponse({"ok": False, "error": str(exc)[:120]}, status_code=503)
+        body = {"ok": True, "latest": latest_date()}
+        if deep:
+            body["integrity"] = store.quick_check()
+            body["ok"] = body["integrity"] == "ok"
+        return JSONResponse(body, status_code=200 if body["ok"] else 503)
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(next: Optional[str] = None):
+        if not auth.token:
+            return RedirectResponse("/", status_code=303)
+        return HTMLResponse(LOGIN_HTML.replace("{{err}}", ""))
+
+    @app.post("/login")
+    def login_submit(token: str = Form("")):
+        if not auth.token or not hmac.compare_digest(token, auth.token):
+            return HTMLResponse(LOGIN_HTML.replace("{{err}}", '<p class="err">口令不正确</p>'), status_code=401)
+        resp = RedirectResponse("/", status_code=303)
+        resp.set_cookie("pv_auth", auth.cookie or "", httponly=True, samesite="lax", max_age=30 * 86400)
+        return resp
+
+    @app.get("/logout")
+    def logout():
+        resp = RedirectResponse("/login", status_code=303)
+        resp.delete_cookie("pv_auth")
+        return resp
 
     # ------------------------------------------------------------------ 公共
     def render(name: str, **kw) -> HTMLResponse:
@@ -64,10 +211,22 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return HTMLResponse(env.get_template(name).render(**kw))
 
     def latest_date() -> Optional[str]:
-        return store.scalar("SELECT MAX(date) FROM baselines")
+        return store.scalar("SELECT MAX(date) FROM daily_features")
+
+    def station_latest(station_id: str) -> Optional[str]:
+        return store.scalar("SELECT MAX(f.date) FROM daily_features f JOIN strings s USING(string_id) "
+                            "WHERE s.station_id=?", (station_id,))
+
+    def review_queue(station=None, grades=None):
+        return ReviewAgent.queue(store, station, grades, zero_current_a=settings.thresholds.zero_current_a)
 
     def report_json(d: str) -> Dict:
-        p = settings.reports_dir / d / "report.json"
+        if not d or not _DATE_RE.match(d):        # 只认 YYYY-MM-DD，防目录穿越与任意文件读
+            return {}
+        folder = (settings.reports_dir / d).resolve()
+        if settings.reports_dir.resolve() not in folder.parents:
+            return {}
+        p = folder / "report.json"
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
     # ------------------------------------------------------------------ 看板
@@ -76,14 +235,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         d = latest_date()
         rep = report_json(d) if d else {}
         sids = [station] if station else store.stations()["station_id"].tolist()
-        heat = [station_heatmap(store, s, d) for s in sids] if d else []
-        q = ReviewAgent.queue(store, station or None)
+        heat = [station_heatmap(store, s, station_latest(s), settings.thresholds.zero_current_a) for s in sids] if d else []
+        q = review_queue(station or None)
         by_grade = q["grade"].value_counts().to_dict() if not q.empty else {}
         todo = q.head(8).pipe(recs)
         wos = store.query("SELECT wo_id, station_id, roof_area, cause, priority, loss_kwh_per_day, status FROM workorders "
                           "WHERE status IN ('draft','reopened','sent') ORDER BY priority DESC LIMIT 6")
         alerts = store.query("SELECT run_date, level, source, message FROM alerts WHERE resolved=0 ORDER BY alert_id DESC LIMIT 8")
-        loss = LossAgent.ledger_summary(store)
+        loss = LossAgent.ledger_summary(store, zero_current_a=settings.thresholds.zero_current_a)
         loss_rows = [{"label": k, "value": v["lost_yuan"], "color": "var(--c-low)"} for k, v in (loss.get("by_station") or {}).items()]
         case_rows = [{"label": (c["string_id"] or "").replace("inv:", "整机 "), "value": c["lost_yuan"],
                       "color": "var(--c-fault)" if c["grade"] == "A" else "var(--c-low)"} for c in (loss.get("by_case") or [])[:8]]
@@ -97,12 +256,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     # ------------------------------------------------------------------ 热力图 / 组串
     @app.get("/strings", response_class=HTMLResponse)
     def strings(station: Optional[str] = None, d: Optional[str] = None):
-        d = d or latest_date()
+        explicit_date = d
+        d = d or (station_latest(station) if station else latest_date())
         if not d:
             return render("strings.html", heat=[], date=None, station=station or "", dates=[])
         sids = [station] if station else store.stations()["station_id"].tolist()
-        heat = [station_heatmap(store, s, d) for s in sids]
-        dates = store.query("SELECT DISTINCT date FROM baselines ORDER BY date DESC LIMIT 14")["date"].tolist()
+        heat = [station_heatmap(store, s, explicit_date or station_latest(s), settings.thresholds.zero_current_a) for s in sids]
+        dates = store.query("SELECT DISTINCT date FROM daily_features ORDER BY date DESC LIMIT 14")["date"].tolist()
         return render("strings.html", heat=heat, date=d, station=station or "", dates=dates)
 
     @app.get("/string/{string_id}", response_class=HTMLResponse)
@@ -111,7 +271,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         if p.empty:
             raise HTTPException(404, "组串不存在")
         prof = p.iloc[0].to_dict()
-        d = d or store.scalar("SELECT MAX(date) FROM baselines WHERE string_id=?", (string_id,)) or latest_date()
+        d = d or store.scalar("SELECT MAX(date) FROM daily_features WHERE string_id=?", (string_id,)) or latest_date()
         b = store.query("SELECT * FROM baselines WHERE string_id=? AND date=?", (string_id, d))
         bl = b.iloc[0].to_dict() if not b.empty else {}
         case = store.query("SELECT s.*, v.cause ai_cause, v.confidence, v.action FROM suspects s LEFT JOIN verdicts v ON v.suspect_id=s.suspect_id "
@@ -127,11 +287,20 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                       events=events.pipe(recs))
 
     # ------------------------------------------------------------------ 复核
+    @app.get("/api/interval-points/{string_id}")
+    def interval_points(string_id: str, day: date):
+        sid = store.scalar("SELECT station_id FROM strings WHERE string_id=?", (string_id,))
+        if not sid:
+            raise HTTPException(404, "无此通道")
+        frame = store.interval_evidence(sid, day, string_id)
+        return {"station_id": sid, "day": str(day), "points": recs(frame)}
+
     @app.get("/review", response_class=HTMLResponse)
     def review_list(station: Optional[str] = None, grade: Optional[str] = None):
-        q = ReviewAgent.queue(store, station or None, [grade] if grade else None)
-        counts = ReviewAgent.queue(store, station or None)["grade"].value_counts().to_dict() if station else \
-            ReviewAgent.queue(store)["grade"].value_counts().to_dict()
+        # 一次查询同时服务筛选与计数：queue() 内部要扫一遍全站"空输入"证据，调三次等于三倍代价
+        everything = review_queue(station or None)
+        counts = everything["grade"].value_counts().to_dict() if not everything.empty else {}
+        q = everything[everything["grade"] == grade] if grade and not everything.empty else everything
         return render("review.html", rows=q.pipe(recs), station=station or "", grade=grade or "",
                       counts=counts, causes=CAUSE_CHOICES, reasons=REJECT_REASONS, stats=ReviewAgent.stats(store))
 
@@ -139,13 +308,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def review_confirm(suspect_id: str, true_cause: str = Form(""), note: str = Form(""), reviewer: str = Form("web"),
                        back: str = Form("/review")):
         ReviewAgent.confirm(store, suspect_id, true_cause or None, reviewer, note)
-        return RedirectResponse(back, status_code=303)
+        return RedirectResponse(safe_next(back), status_code=303)
 
     @app.post("/review/{suspect_id}/reject")
     def review_reject(suspect_id: str, reason: str = Form("其他"), note: str = Form(""), reviewer: str = Form("web"),
                       back: str = Form("/review")):
         ReviewAgent.reject(store, suspect_id, reason, reviewer, note)
-        return RedirectResponse(back, status_code=303)
+        return RedirectResponse(safe_next(back), status_code=303)
 
     @app.get("/suspect/{suspect_id}", response_class=HTMLResponse)
     def suspect_detail(suspect_id: str):
@@ -168,7 +337,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         loss = LossAgent.case_loss(store, suspect_id)
         wo = store.query("SELECT wo_id, status FROM workorders WHERE suspect_ids_json LIKE ?", (f"%{suspect_id}%",))
         # 上一条/下一条（按队列顺序）用于连续复核
-        q = ReviewAgent.queue(store)["suspect_id"].tolist() if True else []
+        q = review_queue()["suspect_id"].tolist() if True else []
         nxt = q[q.index(suspect_id) + 1] if suspect_id in q and q.index(suspect_id) + 1 < len(q) else (q[0] if q and q[0] != suspect_id else None)
         from ..llm import narrative
         try:
@@ -214,18 +383,38 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/workorder/{wo_id}/send")
     def workorder_send(wo_id: str):
         ctx = AgentContext(settings=settings, store=store, run_date=date.today())
-        WorkOrderAgent().send(ctx, wo_id)
+        try:
+            WorkOrderAgent().send(ctx, wo_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
         return RedirectResponse(f"/workorder/{wo_id}", status_code=303)
 
     @app.post("/workorder/{wo_id}/close")
     def workorder_close(wo_id: str, field_cause: str = Form(...), field_action: str = Form("维修"), note: str = Form(""),
                         done_date: str = Form("")):
+        chosen = None
+        if done_date:
+            chosen = date.fromisoformat(done_date)
+            today = date.today()
+            if chosen > today:            # 未来日期会把基线分段切到未来，后续偏差全错
+                raise HTTPException(422, "完成日期不能晚于今天")
+            chosen = min(chosen, today)
         WorkOrderAgent.close(store, wo_id, field_cause, field_action, note,
-                             done_date=date.fromisoformat(done_date) if done_date else None,
-                             recheck_clear_days=settings.dispatch.recheck_clear_days)
+                             done_date=chosen, recheck_clear_days=settings.dispatch.recheck_clear_days)
         return RedirectResponse(f"/workorder/{wo_id}", status_code=303)
 
     # ------------------------------------------------------------------ 报告
+    @app.get("/interval-reports", response_class=HTMLResponse)
+    def interval_reports(period: str = "day", end: Optional[date] = None):
+        if period not in ("day", "week", "month"):
+            raise HTTPException(422, "请选择日、周或月")
+        history = store.query("SELECT end_day FROM interval_bulletins WHERE period=? ORDER BY end_day DESC LIMIT 400", (period,))
+        stamp = str(end) if end else (history.end_day.iloc[0] if not history.empty else None)
+        row = store.query("SELECT * FROM interval_bulletins WHERE period=? AND end_day=?", (period,stamp))
+        record = recs(row)[0] if len(row) else {}
+        return render("interval_reports.html", kind=period, dates=history.end_day.tolist(), report=record,
+                      rows=json.loads(record["payload_json"]) if record else [])
+
     @app.get("/reports", response_class=HTMLResponse)
     def reports():
         dates = sorted([p.name for p in settings.reports_dir.iterdir() if (p / "report.json").exists()], reverse=True) if settings.reports_dir.exists() else []
@@ -271,7 +460,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     # ------------------------------------------------------------------ JSON API
     @app.get("/api/queue")
     def api_queue(station: Optional[str] = None):
-        return JSONResponse(json.loads(ReviewAgent.queue(store, station).to_json(orient="records", force_ascii=False)))
+        return JSONResponse(json.loads(review_queue(station).to_json(orient="records", force_ascii=False)))
 
     @app.get("/api/report/{d}")
     def api_report(d: str):
@@ -282,7 +471,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/heatmap/{station_id}")
     def api_heatmap(station_id: str, d: Optional[str] = None):
-        return JSONResponse(station_heatmap(store, station_id, d or latest_date()) | {"svg": None})
+        return JSONResponse(station_heatmap(store, station_id, d or station_latest(station_id), settings.thresholds.zero_current_a) | {"svg": None})
 
     @app.get("/api/string/{string_id}/chart")
     def api_chart(string_id: str, d: Optional[str] = None):
@@ -291,6 +480,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             raise HTTPException(404)
         return JSONResponse(curve_chart(store, string_id, d or latest_date(), p["inverter_id"].iloc[0]))
 
+    app.include_router(interval_router(store, settings, render))
+    app.include_router(quality_router(store, settings, render))
     return app
 
 
@@ -306,8 +497,10 @@ def recs(df: pd.DataFrame) -> List[Dict]:
     return df.astype(object).where(pd.notna(df), None).to_dict("records")
 
 
-def station_heatmap(store: Store, station_id: str, d: Optional[str]) -> Dict:
+def station_heatmap(store: Store, station_id: str, d: Optional[str], zero_current_a: float = 0.5) -> Dict:
     prof = store.strings(station_id)
+    unused = input_evidence(store, station_id, date.fromisoformat(d), zero_current_a)[0] if d else set()
+    prof = prof[~prof["string_id"].isin(unused)]
     inv = store.inverters(station_id)
     bl = store.baselines(station_id, d, d).set_index("string_id") if d else pd.DataFrame()
     ft = store.query("SELECT string_id, zero_all_day, stuck FROM daily_features WHERE date=?", (d,)).set_index("string_id") if d else pd.DataFrame()
@@ -323,7 +516,7 @@ def station_heatmap(store: Store, station_id: str, d: Optional[str]) -> Dict:
             max_pv = max(max_pv, pv)
             dev = float(bl.loc[s.string_id, "dev_today"]) if (not bl.empty and s.string_id in bl.index and pd.notna(bl.loc[s.string_id, "dev_today"])) else None
             zero = bool(ft.loc[s.string_id, "zero_all_day"]) if (not ft.empty and s.string_id in ft.index) else False
-            nodata = (bl.empty or s.string_id not in bl.index)
+            nodata = ft.empty or s.string_id not in ft.index
             grade = cause = None
             if not active.empty and s.string_id in active.index:
                 grade, cause = active.loc[s.string_id, "grade"], active.loc[s.string_id, "rule_cause"]
@@ -336,10 +529,12 @@ def station_heatmap(store: Store, station_id: str, d: Optional[str]) -> Dict:
         rows.append({"inverter_id": r.inverter_id, "name": name.replace(f"{station_id}-", ""), "cells": cells})
     weather = store.query("SELECT weather_tag, noon_power, peak_ref FROM station_daily WHERE station_id=? AND date=?", (station_id, d)) if d else pd.DataFrame()
     st = store.query("SELECT name, capacity_kwp FROM stations WHERE station_id=?", (station_id,))
-    return {"station_id": station_id, "name": (st["name"].iloc[0] if not st.empty else station_id) or station_id,
+    return {"station_id": station_id, "sample_date": d, "name": (st["name"].iloc[0] if not st.empty else station_id) or station_id,
             "capacity_kwp": float(st["capacity_kwp"].iloc[0]) if not st.empty and pd.notna(st["capacity_kwp"].iloc[0]) else None,
             "weather": weather.iloc[0].to_dict() if not weather.empty else {}, "n_strings": int(len(prof)), "n_cases": n_cases,
-            "n_dead": n_dead, "svg": heatmap(rows, max_pv), "inverters": [{"inverter_id": x["inverter_id"], "n": len(x["cells"])} for x in rows]}
+            "n_sampled": int(prof["string_id"].isin(ft.index).sum()),
+            "n_cold": int(bl.loc[bl.index.isin(prof["string_id"]), "cold_start"].sum()) if not bl.empty else 0,
+            "n_baselined": int(prof["string_id"].isin(bl.index).sum()), "n_unused": len(unused), "n_dead": n_dead, "svg": heatmap(rows, max_pv), "inverters": [{"inverter_id": x["inverter_id"], "n": len(x["cells"])} for x in rows]}
 
 
 def curve_chart(store: Store, sid: str, d: str, inverter_id: str) -> Dict:

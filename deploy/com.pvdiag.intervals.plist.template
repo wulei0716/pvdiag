@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.pvdiag.intervals</string>
+<key>ProgramArguments</key><array><string>__ROOT__/.venv/bin/python</string><string>-m</string><string>pvdiag.interval_tick</string></array>
+<key>WorkingDirectory</key><string>__ROOT__</string>
+<key>RunAtLoad</key><true/>
+<key>StartInterval</key><integer>300</integer>
+<key>EnvironmentVariables</key>
+<dict>
+  <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  <key>LANG</key><string>zh_CN.UTF-8</string>
+  <key>TZ</key><string>Asia/Shanghai</string>
+  <key>PVDIAG_CONFIG</key><string>__ROOT__/config.yaml</string>
+</dict>
+<key>StandardOutPath</key><string>__ROOT__/data/logs/intervals.log</string>
+<key>StandardErrorPath</key><string>__ROOT__/data/logs/intervals.log</string>
+</dict></plist>

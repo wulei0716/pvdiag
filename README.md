@@ -90,7 +90,7 @@ pvdiag serve --port 8080                             # 复核 Web 界面 http://
 pvdiag doctor                                        # 健康自检
 pvdiag soak --days 180 --stations 2                  # 连续运行压测（约 4 分钟）→ soak_report.md
 pvdiag explain <suspect_id> --ask "现场怎么办"          # 分析助手（设 ANTHROPIC_API_KEY 用大模型，否则模板）
-pytest -q                                            # 28 个测试：召回/误报、闭环、训练、自主运行、公开数据、压测、诊断、助手、单元
+pytest -q                                            # 召回/误报、闭环、训练、自主运行、公开数据、压测、诊断、助手、单元、电站下线、存储并发、控制台安全
 ```
 
 ### 2.2 公开数据考试（真实电站）
@@ -216,6 +216,43 @@ macOS launchd / Windows 计划任务 / cron 任选其一每天 20:00 后执行�
 - **现场回填 = 标注**（v0.3）：工单回填的实际原因自动写入复核表（一致 confirm / 不一致 modify / "正常·误报" reject），是最可靠的标注来源
 - 控制台 `/autonomy` 一屏看全。详见 [docs/自主运行与公开数据说明.md](docs/自主运行与公开数据说明.md)；长期行为见 [docs/连续运行压测报告.md](docs/连续运行压测报告.md)
 
+### 3.7 运维与安全（v0.5.1）
+
+**电站下线（无数据站点清理）**：一座站的数据散在 30 多张表和三处 Parquet 目录里，手工 DELETE 一定会漏出"幽灵电站"（看板还在、间隔任务还在重试、告警天天刷）。
+```bash
+pvdiag station list                                  # 每站：串数/最新数据日/时延/连续失败次数 → 正常·停更·未接入
+pvdiag station remove --station X --station Y --dry-run   # 先看会删多少行
+pvdiag station remove --station X --station Y             # 级联删除：档案→特征→基线→嫌疑→工单→损失→间隔→明细→平台状态
+pvdiag station restore --file data/backups/station-X-20261127-003441.json.gz   # 还原（整站 gzip 备份，默认写）
+```
+- 最近 `--stale-days`（默认 7）天内还有数据的电站**默认拒绝删除**，必须 `--force`（防止手滑删掉在跑的电厂）
+- 删除是一个事务：中途失败整站回滚，不会留下半删状态
+- 顺手做的收尾：清 `platform_state` 里的拉数/授权键、把该站的未处理告警标为已处理、删除引用它的周期简报（周/月报会按新口径重算）
+
+**改了特征口径要回溯重算**（历史行不会自己更新）
+```bash
+pvdiag features rebuild --station X [--start 2026-11-01 --end 2026-11-26]   # 从 data/samples 的 Parquet 重算日特征，不重新拉数
+pvdiag run --date 2026-11-26 --no-ingest                                    # 再重出判定与报告
+```
+
+**数据库快照**（别用 `cp`：WAL 模式下热拷贝会丢掉已提交未 checkpoint 的数据）
+```bash
+pvdiag backup --keep 7        # VACUUM INTO 一致性快照 + quick_check 校验 + 只保留最近 N 份
+```
+`pvdiag doctor` 会检查：最近备份时间、明文平台凭证、日志体积、配置自洽。
+
+**控制台访问口令**（默认只绑 127.0.0.1；一旦上内网必须加）
+```bash
+export PVDIAG_WEB_TOKEN='<口令>'      # 或 pvdiag serve --token '<口令>'
+pvdiag serve --host 0.0.0.0 --port 8080
+# 反代/多域名时还要告诉它允许哪些 Host（防 DNS rebinding）：export PVDIAG_WEB_HOSTS='pv.example.com,10.0.0.5'
+```
+- 未设口令时：跨站写操作按 `Origin`/`Referer` 拦截，Host 只认回环名（`127.0.0.1`/`localhost`）；设了口令后页面与 `/api/*` 都要登录（`/healthz` 除外）
+- `/healthz` 默认只做 `SELECT 1`（不扫全库），`?deep=1` 才跑 `quick_check`
+- 业务异常统一翻成 4xx（`KeyError→404`、`ValueError→409`），不会把堆栈回显给浏览器
+
+**配置严格模式**：`config.yaml` 里写错键名（如 `thresholds.fault_flor`）现在会**直接报错**并列出未知键，而不是静默回退默认值。确认要忽略：`PVDIAG_ALLOW_UNKNOWN_KEYS=1`。显式指定的配置文件不存在也会报错（不会对着错误的库跑出一份"正常"报告）。
+
 ## 4. 关键口径实现说明
 
 - **晴好天**：全站中午功率 ≥ 近 60 天中午功率 95 分位的 35%，且中午窗口变异系数 ≤0.15（云影抖动 → cloudy）；阴雨天不参与判定
@@ -283,3 +320,6 @@ bash deploy/install_mac.sh --demo     # .venv + 依赖 + 演示数据 + launchd�
 - v0.4 补齐：双轴跟踪、双面组件、微逆/优化器（功率输入）、并联串数、按站并行、辐照源（NASA POWER / Meteonorm / Open-Meteo）与站间互比；云平台适配器真实字段仍待凭证联调
 - 日电量模式只有量没有形状：遮挡 / 积灰 / 组件故障分不开（统一 B 待复核），朝向与串长靠"阴天是否消失 / 是否与天气无关"区分；真实站基准见 [docs/日电量模式与真实电站基准.md](docs/日电量模式与真实电站基准.md)
 - 季节性朝向模型是简化晴空模型（直射 + 各向同性散射），用于比值不用于绝对发电量；纬度取 stations.lat，缺省 30°
+- 采样节律：期望点数按"当天平台实际报数窗口 ÷ 实际采样间隔"计算（不再假设 05:00-19:30×5 分钟），冬季日长短、15 分钟导出、平台只报发电时段都不再被误判成"采样不足"
+- 整机（逆变器级）互比要求档案有串长/组件参数（`n_modules`/`module_imp`）覆盖 ≥50%，否则跳过并告警——裸电流互比在混装串长的站会产生几十个点的假偏差
+- 间隔诊断（`interval_*`）与主链路（suspects/workorders）目前是两套事件体系，开启 `interval_monitoring` 后需自行确认派单口径；详见 [docs/系统评估与优化报告.md](docs/系统评估与优化报告.md) 的待办清单

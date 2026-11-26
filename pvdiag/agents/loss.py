@@ -17,7 +17,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from ..models import SuspectStatus
+from ..connections import latest_unused_inputs
+from ..models import Cause, SuspectStatus
 from .base import Agent, AgentContext, AgentResult
 
 ACTIVE = (SuspectStatus.OPEN.value, SuspectStatus.REVIEWING.value, SuspectStatus.CONFIRMED.value,
@@ -51,7 +52,7 @@ class LossAgent(Agent):
                 d += timedelta(days=1)
         if rows:
             ctx.store.upsert_df("loss_ledger", pd.DataFrame(rows))
-        summary = self.ledger_summary(ctx.store)
+        summary = self.ledger_summary(ctx.store, through=ctx.run_date, zero_current_a=ctx.settings.thresholds.zero_current_a)
         res.metrics = {"ledger_rows": len(rows), "unquantified_days": unquantified,
                        "open_loss_kwh": summary["totals"]["lost_kwh"], "open_loss_yuan": summary["totals"]["lost_yuan"]}
         res.artifacts = summary
@@ -104,25 +105,32 @@ class LossAgent(Agent):
             return None
         f = f.iloc[0]
         base = {"string_id": sid, "date": today, "suspect_id": s["suspect_id"], "lost_kwh": 0.0, "lost_yuan": 0.0, "quantified": 1}
-        if f["stuck"]:
+        if f["stuck"] or s["rule_cause"] in (Cause.DATA_ISSUE.value, Cause.PROFILE_ERROR.value):
             return {**base, "quantified": 0}             # 数据问题：实际发电未知 → 待量化
         # 群组曲线
         grp_key, level = (b["group_key"].iloc[0], b["group_level"].iloc[0]) if not b.empty else (None, "none")
         if level == "none" or grp_key is None:
             return {**base, "quantified": 0}
         peers = ctx.store.query(
-            "SELECT f.i_profile_json, f.v_profile_json FROM daily_features f JOIN strings p ON p.string_id=f.string_id "
+            "SELECT f.i_profile_json, f.v_profile_json, p.n_parallel FROM daily_features f JOIN strings p ON p.string_id=f.string_id "
             "WHERE f.date=? AND f.string_id!=? AND f.zero_all_day=0 AND f.stuck=0 AND f.noon_median_i>=0.5 AND "
             + ("p.group_key=?" if level == "group" else "p.inverter_id=?"),
             (today, sid, grp_key if level == "group" else s["inverter_id"]))
         if len(peers) < 3:
             return {**base, "quantified": 0}
-        I = np.vstack([np.array([np.nan if v is None else v for v in json.loads(x)], dtype=float) for x in peers["i_profile_json"]])
+        # 并联串（n_parallel=2）的电流天然是单串的两倍：不折算就会把正常单串按 100% 损失记账。
+        pair = lambda v: max(1.0, float(v)) if pd.notna(v) else 1.0
+        I = np.vstack([np.array([np.nan if v is None else v for v in json.loads(x)], dtype=float) / pair(n)
+                       for x, n in zip(peers["i_profile_json"], peers["n_parallel"])])
         V = np.vstack([np.array([np.nan if v is None else v for v in json.loads(x)], dtype=float) for x in peers["v_profile_json"]])
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)      # 夜间槽全 NaN 属正常
             g_i, g_v = np.nanmedian(I, axis=0), np.nanmedian(V, axis=0)
-        actual = np.array([np.nan if v is None else v for v in json.loads(f["i_profile_json"])], dtype=float)
+        n_self = pair(f["n_parallel"]) if "n_parallel" in f else 1.0
+        actual = np.array([np.nan if v is None else v for v in json.loads(f["i_profile_json"])], dtype=float) / n_self
+        if "v_profile_json" in f and f["v_profile_json"]:
+            own_v = np.array([np.nan if v is None else v for v in json.loads(f["v_profile_json"])], dtype=float)
+            g_v = np.where(np.isnan(own_v), g_v, own_v)        # 串长/旁路时用本串自身电压，peer 电压不可靠
         ratio = float(b["baseline_ratio"].iloc[0]) if (not b.empty and pd.notna(b["baseline_ratio"].iloc[0]) and not b["cold_start"].iloc[0]) else 1.0
         ratio = min(max(ratio, 0.9), 1.1)
         limited = set()
@@ -132,15 +140,19 @@ class LossAgent(Agent):
         prices, tou = self._prices(ctx, s["station_id"])
         default_price = ctx.settings.loss.default_price_yuan_per_kwh
         kwh = yuan = 0.0
+        valid_slots = 0
         for k in range(len(g_i)):
             if k in limited or np.isnan(g_i[k]) or g_i[k] < 0.3 or np.isnan(g_v[k]):
                 continue
-            a = 0.0 if np.isnan(actual[k]) else actual[k]
+            if np.isnan(actual[k]):
+                continue
+            valid_slots += 1
+            a = actual[k]
             gap = max(0.0, g_i[k] * ratio - a)
-            e = gap * g_v[k] * (cfg.slot_minutes / 60.0) / 1000.0
+            e = gap * g_v[k] * (cfg.slot_minutes / 60.0) / 1000.0 * n_self   # 折算回该输入的实际电量
             kwh += e
             yuan += e * self._price_for_slot(k, cfg.slot_minutes, prices, tou, default_price)
-        return {**base, "lost_kwh": round(kwh, 3), "lost_yuan": round(yuan, 2)}
+        return {**base, "lost_kwh": round(kwh, 3), "lost_yuan": round(yuan, 2), "quantified": int(valid_slots > 0)}
 
     def _inverter_day_loss(self, ctx: AgentContext, s: Dict, d: date) -> Optional[Dict]:
         today = d.isoformat()
@@ -158,13 +170,15 @@ class LossAgent(Agent):
 
     # ------------------------------------------------------------------ 台账
     @staticmethod
-    def ledger_summary(store) -> Dict:
+    def ledger_summary(store, *, through=None, zero_current_a: float = 0.5) -> Dict:
+        through = through or date.today()
+        unused_inputs = latest_unused_inputs(store, through, zero_current_a)
         df = store.query(
             "SELECT l.suspect_id, l.string_id, s.station_id, s.grade, s.rule_cause, s.status, "
             "SUM(l.lost_kwh) lost_kwh, SUM(l.lost_yuan) lost_yuan, MIN(l.date) since, MAX(l.date) until, "
             "COUNT(*) days, SUM(1-l.quantified) unquantified_days "
-            "FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id GROUP BY l.suspect_id ORDER BY lost_yuan DESC")
-        open_df = df[df["status"].isin(ACTIVE)] if not df.empty else df
+            "FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id WHERE l.date<=? GROUP BY l.suspect_id ORDER BY lost_yuan DESC", (through.isoformat(),))
+        open_df = df[df["status"].isin(ACTIVE) & ~df["string_id"].isin(unused_inputs)] if not df.empty else df
         by_station = open_df.groupby("station_id")[["lost_kwh", "lost_yuan"]].sum().round(1).to_dict("index") if not open_df.empty else {}
         monthly = store.query("SELECT substr(date,1,7) month, SUM(lost_kwh) lost_kwh, SUM(lost_yuan) lost_yuan FROM loss_ledger GROUP BY month ORDER BY month")
         return {

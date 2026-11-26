@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from typing import Dict, List, Optional, Sequence
-from xml.sax.saxutils import escape
+from urllib.parse import quote
+from xml.sax.saxutils import escape, quoteattr
 
 SERIES = ["var(--c-fault)", "var(--c-ink)", "var(--c-sky)", "var(--c-ok)", "var(--c-low)", "var(--c-orient)",
           "#c2528a", "#1d8f9c", "#6a9a1f", "#8a4fd6", "#d8722a", "var(--c-muted)"]
@@ -35,7 +36,7 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
     n = max(len(labels), 2)
     sx = lambda i: ml + i * W / (n - 1)
     sy = lambda v: mt + H - (v - lo) / (hi - lo) * H
-    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="{escape(title)}">']
+    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label={quoteattr(str(title))}>']
     if title:
         p.append(f'<text x="{ml}" y="15" class="t">{escape(title)}</text>')
     for t in ticks:
@@ -88,7 +89,7 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
     bw = max(2.0, W / n * 0.68)
     sx = lambda i: ml + (i + 0.5) * W / n
     wcolor = {"clear": "var(--c-clear)", "cloudy": "var(--c-cloudy)"}
-    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="{escape(title)}">']
+    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label={quoteattr(str(title))}>']
     if title:
         p.append(f'<text x="{ml}" y="15" class="t">{escape(title)}</text>')
     for t in _nice_ticks(lo, hi, 6):
@@ -141,10 +142,12 @@ def hbar_chart(rows: List[Dict], value_key: str = "value", label_key: str = "lab
 
 def dev_color(dev: Optional[float], zero: bool = False, nodata: bool = False) -> str:
     """热力图配色：偏差 → 语义色"""
-    if nodata or dev is None:
+    if nodata:
         return "var(--c-cell-na)"
-    if zero or dev <= -0.5:
+    if zero or (dev is not None and dev <= -0.5):
         return "var(--c-cell-dead)"
+    if dev is None:
+        return "var(--c-cell-sampled)"
     if dev <= -0.15:
         return "var(--c-cell-bad)"
     if dev <= -0.05:
@@ -181,10 +184,11 @@ def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, la
             elif g in ("C", "D", "E"):
                 stroke = ' stroke="var(--c-ink)" stroke-width="1.5" stroke-dasharray="3 2"'
             dev = info.get("dev")
-            tip = f'{info["string_id"]}  偏差 {dev:+.1%}' if dev is not None else f'{info["string_id"]}  无数据'
+            tip = f'{info["string_id"]}  偏差 {dev:+.1%}' if dev is not None else f'{info["string_id"]}  {"无数据" if info.get("nodata") else "已采样，待建立基线"}'
             if g:
                 tip += f'  [{g}] {info.get("cause") or ""}'
-            href = f'/string/{escape(info["string_id"])}'
-            p.append(f'<a href="{href}"><rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" fill="{fill}"{stroke}><title>{escape(tip)}</title></rect></a>')
+            # 属性值必须用 quoteattr（escape 不转义引号）：string_id 来自导入的 CSV，可含引号
+            href = quoteattr("/string/" + quote(str(info["string_id"]), safe=""))
+            p.append(f'<a href={href}><rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" fill="{fill}"{stroke}><title>{escape(tip)}</title></rect></a>')
     p.append("</svg>")
     return "".join(p)
