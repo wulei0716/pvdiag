@@ -388,6 +388,29 @@ class WorkOrderAgent(Agent):
 
     # ------------------------------------------------------------------ 现场回填 / 复查
     @staticmethod
+    @staticmethod
+    def sync_interval_cases(store, strings: List[str], done_date: date, note: str, now: Optional[datetime] = None) -> int:
+        """反向桥：主链路工单回填完成后，把同一批通道的间隔 case 推进到 retest。
+
+        两套体系以前各走各的：主链路修完、间隔侧还停在"待处理"，三天后又被 interval 通知一遍。
+        这里只推进"已经在办"的 case（open/received），不新建事件。
+        """
+        now = now or datetime.now()
+        stamp = now.isoformat(timespec="seconds")
+        n = 0
+        for sid in strings:
+            rows = store.query(
+                "SELECT e.event_id FROM interval_events e JOIN interval_cases c USING(event_id) "
+                "WHERE e.target_id=? AND e.withdrawn=0 AND c.workflow IN ('open','received')", (sid,))
+            for event_id in rows["event_id"].tolist():
+                store.execute(
+                    "UPDATE interval_cases SET workflow='retest', live=0, repaired_at=? WHERE event_id=? AND workflow IN ('open','received')",
+                    (done_date.isoformat(), event_id))
+                store.execute("INSERT INTO interval_actions(event_id,action,actor,note,at) VALUES (?,?,?,?,?)",
+                              (event_id, "repair", "主链路工单", note, stamp))
+                n += 1
+        return n
+
     def close(store, wo_id: str, field_cause: str, field_action: str, note: str = "", photos: Optional[List[str]] = None,
               done_date: Optional[date] = None, recheck_clear_days: int = 3) -> None:
         wo = store.query("SELECT * FROM workorders WHERE wo_id=?", (wo_id,))
@@ -398,8 +421,14 @@ class WorkOrderAgent(Agent):
         done_date = done_date or _today()
         ev = {"维修": EventType.REPAIR, "清洗": EventType.CLEANING, "更换": EventType.MODULE_REPLACE,
               "重接线": EventType.REWIRE, "换逆变器": EventType.INVERTER_REPLACE}.get(field_action, EventType.MAINTENANCE)
-        for s in json.loads(wo["string_ids_json"]):
+        strings = json.loads(wo["string_ids_json"])
+        for s in strings:
             ProfileAgent.add_event(store, "string", s, ev.value, done_date, f"{wo_id} {field_cause}")
+        # 反向桥：间隔侧同通道的在办 case 推进到复测，避免三天后又被 interval 通知一遍
+        try:
+            WorkOrderAgent.sync_interval_cases(store, strings, done_date, f"{wo_id} 现场完成：{field_cause}/{field_action} {note}".strip())
+        except Exception:                      # 间隔表不存在/未启用时不影响主链路闭环
+            pass
         for sid in json.loads(wo["suspect_ids_json"]):
             r = store.query("SELECT scope, inverter_id FROM suspects WHERE suspect_id=?", (sid,))
             if not r.empty and r["scope"].iloc[0] == "inverter":
