@@ -88,3 +88,27 @@ def test_mobile_viewport_and_responsive_rules(tmp_path):
     assert "@media (max-width:760px)" in html
     assert "overflow-x:auto" in html
     assert 'name="theme-color"' in html
+
+
+def test_suspect_page_shows_rule_vs_model_disagreement(tmp_path):
+    """复核员必须一眼看出"规则说 A、模型说 B"，以及冷启动意味着什么。"""
+    from pvdiag.config import Settings as _S
+    from pvdiag.storage import Store as _Store
+    settings = _S(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    store = _Store(settings.db_path, settings.samples_dir)
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="S1", name="站", platform="csv")]))
+    ProfileAgent.import_inverters(store, pd.DataFrame([dict(station_id="S1", inverter_id="I")]))
+    ProfileAgent.import_strings(store, pd.DataFrame([dict(string_id="s1", station_id="S1", inverter_id="I", pv_index=1)]))
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,low_confidence,status) VALUES ('sp','s1','I','S1','2026-11-26',"
+                  "'2026-11-20','string','B','遮挡',-0.08,3,1,'reviewing')")
+    store.execute("INSERT INTO verdicts (suspect_id,cause,confidence,action,explanation,proba_json,created_at) "
+                  "VALUES ('sp','组件衰减/积灰',0.72,'review','解释','{\"遮挡\": 0.28, \"组件衰减/积灰\": 0.72}','2026-11-26T10:00:00')")
+    store.execute("INSERT INTO baselines (string_id,date,cold_start,baseline_n,dev_today,weather_tag) "
+                  "VALUES ('s1','2026-11-26',1,3,-0.08,'clear')")
+    store.close()
+    client = TestClient(create_app(settings))
+    html = client.get("/suspect/sp").text
+    assert "判定链路" in html and "与规则不一致" in html and "冷启动" in html
+    assert "组件衰减/积灰" in html and "72%" in html

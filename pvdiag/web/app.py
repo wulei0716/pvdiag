@@ -342,6 +342,9 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         if s["scope"] == "string":
             p = store.query("SELECT * FROM strings WHERE string_id=?", (s["string_id"],))
             prof = p.iloc[0].to_dict() if not p.empty else {}
+        bl = store.query("SELECT * FROM baselines WHERE string_id=? AND date=?",
+                         (s["string_id"], s["date"])) if s.get("string_id") else None
+        bl = bl.iloc[0].to_dict() if bl is not None and not bl.empty else None
         reviews = store.query("SELECT * FROM reviews WHERE suspect_id=? ORDER BY reviewed_at DESC", (suspect_id,))
         loss = LossAgent.case_loss(store, suspect_id)
         wo = store.query("SELECT wo_id, status FROM workorders WHERE suspect_ids_json LIKE ?", (f"%{suspect_id}%",))
@@ -361,7 +364,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       prof=prof, reviews=reviews[reviews["decision"] != "note"].pipe(recs) if not reviews.empty else [], loss=loss,
                       causes=CAUSE_CHOICES, reasons=REJECT_REASONS,
                       proba=json.loads(s.get("proba_json") or "{}"), wo=wo.pipe(recs), next_id=nxt, analysis=analysis,
-                      qa=qa.pipe(recs), advice=advice)
+                      qa=qa.pipe(recs), advice=advice, bl=bl)
 
     @app.post("/suspect/{suspect_id}/ask")
     def suspect_ask(suspect_id: str, question: str = Form(...)):

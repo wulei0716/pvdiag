@@ -269,7 +269,22 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
  <div class="right"><span class="chip {% if s.status in ['confirmed','dispatched'] %}info{% elif s.status=='rejected' %}bad{% elif s.status=='closed' %}ok{% else %}warn{% endif %}">{{ s.status|cn }}</span>
  {% if s.string_id %}<a class="btn sm" href="/string/{{s.string_id}}">单串详情</a>{% endif %}<a class="btn sm" href="/review">← 队列</a>{% if next_id %}<a class="btn sm" href="/suspect/{{next_id}}">下一条 →</a>{% endif %}</div></div>
 
+<div class="panel" style="margin-bottom:12px"><h2>判定链路<span class="hint">规则说的 → 模型说的 → 最后怎么处理（分歧显式标出来）</span></h2>
+ <div class="small">
+  ① <b>规则</b>：<span class="grade g{{s.grade}}">{{s.grade}}</span> {{ s.rule_cause }}
+    {% if s.dev_today is not none %}（偏差 {{ '%.1f%%' % (s.dev_today * 100) }}，持续 {{ s.persist_days }} 天）{% endif %}
+    {% if s.get('low_confidence') %}<span class="chip warn">低置信</span>{% endif %}
+    {% if bl and bl.get('cold_start') %}<span class="chip warn">冷启动：晴好天样本 {{ bl.get('baseline_n') or 0 }} 天，分级上限 D</span>{% endif %}
+  &nbsp;→&nbsp; ② <b>模型</b>：{{ s.get('ai_cause') or '—' }}{% if s.get('confidence') is not none %}（置信 {{ '%.0f%%' % (s.get('confidence') * 100) }}）{% endif %}
+    {% if s.get('ai_cause') and s.get('ai_cause') != s.rule_cause %}<span class="chip warn">与规则不一致</span>{% endif %}
+  &nbsp;→&nbsp; ③ <b>动作</b>：{{ s.get('action') or '—' }}
+ </div>
+ {% if proba %}<div class="small muted" style="margin-top:6px">模型概率：
+   {% for k, v in proba.items() %}{{ k }} {{ '%.0f%%' % (v * 100) }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+
 <div class="grid cols-2">
+
  <section class="panel"><h2>当日电流曲线 <span class="hint">{% if s.scope=='inverter' %}该逆变器各串{% else %}实线 = 该串，虚线 = 同群组中位{% endif %}</span></h2>{{ chart_svg|safe }}</section>
  <section class="panel"><h2>互比偏差趋势 <span class="hint">近 45 天，仅晴好天参与判定</span></h2>{{ trend_svg|safe }}</section>
 </div>
@@ -302,7 +317,7 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
   <dt>建议动作</dt><dd>{{ s.action or '—' }}</dd>
   <dt>偏差 / 持续</dt><dd>{{ s.dev_today|pct }} · {{ s.persist_days }} 天 · 首报 {{ s.first_date }} · 最近 {{ s.date }}</dd>
   {% if proba %}<dt>概率</dt><dd class="small">{% for k,v in proba.items() %}{{k}} {{ (v*100)|num(0) }}%　{% endfor %}</dd>{% endif %}
-  <dt>签名</dt><dd class="small">{% for n in sig.get('notes',[]) %}{{n}}<br>{% endfor %}{% if sig.dip_depth %}凹陷 {{ sig.dip_start }}–{{ sig.dip_end }}，深度 {{ (sig.dip_depth*100)|num(0) }}%，其余时段比值 {{ sig.outside_dip_ratio|num(2) }}<br>{% endif %}{% if sig.overcast_dev is not none %}阴天偏差 {{ sig.overcast_dev|pct }}{% endif %}</dd>
+  <dt>签名</dt><dd class="small">{% for n in sig.get('notes',[]) %}{{n}}<br>{% endfor %}{% if sig.dip_depth %}凹陷 {{ sig.dip_start }}–{{ sig.dip_end }}，深度 {{ (sig.dip_depth*100)|num(0) }}%，其余时段比值 {{ sig.outside_dip_ratio|num(2) }}<br>{% endif %}{% if sig.get('overcast_dev') is not none %}阴天偏差 {{ sig.get('overcast_dev')|pct }}{% endif %}</dd>
   <dt>损失</dt><dd>累计 {{ loss.lost_kwh|num(0) }} kWh ≈ <b>{{ loss.lost_yuan|num(0) }} 元</b>（{{ loss.days }} 个晴好天，约 {{ loss.per_day_kwh|num(1) }} kWh/天）</dd>
   {% if wo %}<dt>工单</dt><dd>{% for w in wo %}<a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a> <span class="chip">{{ w.status|cn }}</span> {% endfor %}</dd>{% endif %}
  </dl>
