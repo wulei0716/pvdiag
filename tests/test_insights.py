@@ -1,0 +1,70 @@
+"""预测性维护与经验建议：趋势拟合、可信度门槛、同类处置聚合。"""
+from datetime import date, timedelta
+
+import pandas as pd
+
+from pvdiag.config import Settings
+from pvdiag.insights import case_advice, degradation_trend, risk_board, similar_actions, similar_causes
+from pvdiag.storage import Store
+
+DAY = date(2026, 11, 26)
+
+
+def _env(tmp_path, devs):
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO stations (station_id,name,platform) VALUES ('S1','站','csv')")
+    store.execute("INSERT INTO inverters (inverter_id,station_id) VALUES ('I','S1')")
+    store.execute("INSERT INTO strings (string_id,station_id,inverter_id,pv_index) VALUES ('s1','S1','I',1)")
+    for k, dev in enumerate(devs):
+        d = (DAY - timedelta(days=len(devs) - 1 - k)).isoformat()
+        store.execute("INSERT INTO baselines (string_id,date,weather_tag,dev_today) VALUES ('s1',?,'clear',?)", (d, dev))
+    return s, store
+
+
+def test_trend_predicts_eta_with_confidence_gate(tmp_path):
+    # 连续 12 天线性恶化：-1.0% → -4.3%，每天 -0.3%（尚未越限，所以能给出 ETA）
+    devs = [-(0.010 + 0.003 * k) for k in range(12)]
+    s, store = _env(tmp_path, devs)
+    t = degradation_trend(store, "s1", through=DAY, fault_floor=-0.05)
+    assert t["confidence"] in ("高", "中") and t["r2"] >= 0.9
+    assert t["slope_pct_per_day"] < 0 and t["eta_days"] is not None and 0 <= t["eta_days"] <= 15
+    assert t["risk"] in ("高", "中")
+
+
+def test_no_prediction_when_trend_is_noise(tmp_path):
+    # 三天数据来回跳：样本不足 + 拟合无意义 → 只给斜率不许给"几天后失效"
+    s, store = _env(tmp_path, [-0.020, -0.031, -0.018, -0.027])
+    t = degradation_trend(store, "s1", through=DAY, fault_floor=-0.05)
+    assert t["confidence"] == "低" and t["eta_days"] is None and t["risk"] == "—"
+    assert "不稳" in t["note"]
+
+
+def test_risk_board_orders_by_urgency(tmp_path):
+    devs = [-(0.040 + 0.002 * k) for k in range(10)]     # 已越限
+    s, store = _env(tmp_path, devs)
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,persist_days,status) VALUES ('x','s1','I','S1','2026-11-26','2026-11-20','string',"
+                  "'B','未知',5,'reviewing')")
+    board = risk_board(store, s, through=DAY)
+    assert board and board[0]["string_id"] == "s1"
+    # 越限的排在能预测的之后（它已经在处置队列里，不需要"预测"）
+    assert all(r["risk"] != "已越限" for r in board[:-1])
+
+
+def test_similar_actions_and_causes_from_history(tmp_path):
+    s, store = _env(tmp_path, [-0.06] * 8)
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,persist_days,status) VALUES ('p1','s1','I','S1','2026-11-20','2026-11-20','string',"
+                  "'B','断线/未接',3,'done')")
+    for k, action in enumerate(["更换MC4接头", "更换MC4接头", "紧固接线"]):
+        store.execute("INSERT INTO workorders (wo_id,station_id,suspect_ids_json,string_ids_json,cause,status,"
+                      "field_action) VALUES (?,?,?,?,?,?,?)",
+                      (f"W{k}", "S1", '["p1"]', '["s1"]', "断线/未接", "verified", action))
+    store.execute("INSERT INTO reviews (suspect_id,reviewer,decision,true_cause,reviewed_at) "
+                  "VALUES ('p1','tech','modify','遮挡','2026-11-21T10:00:00')")
+    assert similar_actions(store, "断线/未接")[0] == {"action": "更换MC4接头", "n": 2}
+    assert similar_causes(store, "断线/未接")[0] == {"cause": "遮挡", "n": 1}
+    advice = case_advice(store, s, "p1")
+    assert advice["trend"]["string_id"] == "s1" and advice["actions"]

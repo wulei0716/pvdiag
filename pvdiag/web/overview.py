@@ -48,6 +48,16 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
     {{ chart_cause | safe }}</div>
 </section>
 
+{% if risks %}<section class="panel" style="margin-top:16px"><h2>最先会出事的通道<span class="hint">近 30 个晴好天线性回归外推，只看趋势稳的</span></h2>
+  <table><thead><tr><th>通道</th><th>风险</th><th>预计跌破</th><th>当前偏差</th><th>恶化速度</th><th>可信度</th></tr></thead><tbody>
+  {% for r in risks %}<tr><td class="id">{{ r.string_id }}</td>
+    <td><span class="chip {% if r.risk in ('已越限','高') %}warn{% else %}dim{% endif %}">{{ r.risk }}</span></td>
+    <td>{% if r.eta_days is not none %}{{ r.eta_days }} 天{% else %}—{% endif %}</td>
+    <td class="num">{{ '%.1f%%' % ((r.current_dev or 0) * 100) }}</td>
+    <td class="num">{{ '%.2f%%/天' % (r.slope_pct_per_day or 0) }}</td>
+    <td>{{ r.confidence }}</td></tr>{% endfor %}
+  </tbody></table></section>{% endif %}
+
 <section class="grid cols-2" style="margin-top:16px">
   <div class="panel"><h2>数据与管道健康<span class="hint">技术视图：每站最后数据、连续失败、智能体状态</span></h2>
     <table><thead><tr><th>电站</th><th>最后数据</th><th>时延</th><th>状态</th><th>拉数失败</th></tr></thead><tbody>
@@ -160,6 +170,11 @@ def overview_router(store, settings, render):
                "open_cases": (board.get("kpi") or {}).get("open_cases") or len(loss.get("by_case") or []),
                "confirm_rate_pct": (f"{stats['confirm_rate']:.0%}" if stats.get("confirm_rate") is not None else "—"),
                "fresh_text": (f"{worst['lag_days']} 天前" if worst and worst.get("lag_days") is not None else "—")}
+        from ..insights import risk_board
+        try:
+            risks = risk_board(store, settings, limit=10)
+        except Exception:                       # 预测是加分项，坏了不影响主页面
+            risks = []
         model_info = board.get("model") or {}
         gate = board.get("auto_dispatch_gate") or {}
         tech = {"model": model_info.get("active") or "规则代理",
@@ -169,7 +184,7 @@ def overview_router(store, settings, render):
         return render("overview.html", kpi=kpi, tech=tech, chart_cases=chart_cases, chart_station_loss=chart_station_loss,
                       chart_confirm=chart_confirm, chart_top=chart_top, chart_cause=chart_cause,
                       stations_health=health_records,
-                      agents=agents, board=board, pipeline=pipeline, overview=True)
+                      agents=agents, board=board, pipeline=pipeline, risks=risks, overview=True)
 
     return router
 

@@ -348,6 +348,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         # 上一条/下一条（按队列顺序）用于连续复核
         q = review_queue()["suspect_id"].tolist() if True else []
         nxt = q[q.index(suspect_id) + 1] if suspect_id in q and q.index(suspect_id) + 1 < len(q) else (q[0] if q and q[0] != suspect_id else None)
+        from ..insights import case_advice
+        advice = case_advice(store, settings, suspect_id)
         from ..llm import narrative
         try:
             analysis = narrative(settings, store, suspect_id)
@@ -358,7 +360,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       trend_svg=bar_chart(trend["labels"], trend["dev"], trend["weather"], "互比偏差 %（虚线 -3% / -5%）"),
                       prof=prof, reviews=reviews[reviews["decision"] != "note"].pipe(recs) if not reviews.empty else [], loss=loss,
                       causes=CAUSE_CHOICES, reasons=REJECT_REASONS,
-                      proba=json.loads(s.get("proba_json") or "{}"), wo=wo.pipe(recs), next_id=nxt, analysis=analysis, qa=qa.pipe(recs))
+                      proba=json.loads(s.get("proba_json") or "{}"), wo=wo.pipe(recs), next_id=nxt, analysis=analysis,
+                      qa=qa.pipe(recs), advice=advice)
 
     @app.post("/suspect/{suspect_id}/ask")
     def suspect_ask(suspect_id: str, question: str = Form(...)):

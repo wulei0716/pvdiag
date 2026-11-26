@@ -4,6 +4,7 @@
   pvdiag station list|remove|restore                  电站运维：看清每站有没有数据 / 级联下线（删前整站备份）/ 用备份还原
   pvdiag backup [--keep 7]                            数据库一致性快照（VACUUM INTO，含 WAL 已提交数据）并清理旧份
   pvdiag features rebuild --station X                 用已落地的 Parquet 重算日特征（改了特征口径后回溯，不用重新拉数）
+  pvdiag insights [--top 10]                          预测性维护：在办案例里"最先会出事"的通道（趋势外推 + 可信度）
   pvdiag init --data-dir ./data                         生成 config.yaml 与数据库
   pvdiag simulate --out ./demo --days 60 --load          合成电站数据（含注入故障）并直接入库
   pvdiag import-profiles ./import                        导入 stations/inverters/strings/events.csv
@@ -203,6 +204,33 @@ def cmd_platform(args):
         print(h[h["state"] != "connected"][["string_id", "mppt", "cap_w", "state", "note"]].to_string(index=False))
         if args.out:
             h.to_csv(args.out, index=False, encoding="utf-8-sig"); print("档案建议：", args.out, "（核对后可并入 strings.csv 导入）")
+
+
+def cmd_insights(args):
+    """预测性维护：把"当前偏差"变成"还能撑几天"，并给出同类案例的现场处置经验。"""
+    from .insights import risk_board, similar_actions
+    s = _settings(args)
+    store = Store(s.db_path, s.samples_dir)
+    try:
+        rows = risk_board(store, s, limit=args.top)
+        if not rows:
+            print("没有可预测的在办案例（晴好天样本不足或趋势不稳）")
+            return
+        print(f"{'通道':<26}{'风险':<8}{'预计跌破':<10}{'当前偏差':<10}{'速度':<12}{'可信度'}")
+        for r in rows:
+            eta = f"{r['eta_days']} 天" if r["eta_days"] is not None else "—"
+            speed = f"{(r['slope_pct_per_day'] or 0):>7.2f}%/天" if r["confidence"] != "低" else "     —    "
+            print(f"{r['string_id']:<26}{r['risk']:<8}{eta:<10}"
+                  f"{(r['current_dev'] or 0) * 100:>7.1f}%  {speed}  {r['confidence']}")
+        causes = store.query("SELECT rule_cause, COUNT(*) n FROM suspects WHERE status IN ('open','reviewing') "
+                             "GROUP BY rule_cause ORDER BY n DESC LIMIT 3")
+        for row in causes.itertuples():
+            actions = similar_actions(store, row.rule_cause, limit=3)
+            if actions:
+                print(f"\n同类处置经验（{row.rule_cause}，{row.n} 个案例）："
+                      + "；".join(f"{a['action']}×{a['n']}" for a in actions))
+    finally:
+        store.close()
 
 
 def cmd_features(args):
@@ -711,6 +739,7 @@ def main(argv=None):
     p.add_argument("--mount"); p.add_argument("--code"); p.add_argument("--start"); p.add_argument("--end")
     p.add_argument("--module-wp", type=float); p.add_argument("--typical-modules", type=int); p.add_argument("--inputs-per-mppt", type=int, default=2)
     p.add_argument("--out"); p.set_defaults(fn=cmd_platform)
+    p = add("insights"); p.add_argument("--top", type=int, default=10); p.set_defaults(fn=cmd_insights)
     p = add("features"); p.add_argument("action", choices=["rebuild"])
     p.add_argument("--station"); p.add_argument("--start"); p.add_argument("--end"); p.set_defaults(fn=cmd_features)
     p = add("backup"); p.add_argument("--keep", type=int, default=7, help="保留最近 N 份（默认 7）")

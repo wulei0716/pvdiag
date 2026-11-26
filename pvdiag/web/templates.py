@@ -255,6 +255,19 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
  <p class="why" style="margin:0 0 12px">{{ s.explanation or '尚无 AI 判定（等待下一次巡检）' }}</p>
  <details {% if analysis and analysis.source != 'template' %}open{% endif %} style="margin:0 0 12px"><summary class="small muted" style="cursor:pointer">分析助手 <span class="chip {% if analysis.source.startswith('llm') %}ok{% else %}{% endif %}">{{ '大模型 ' ~ analysis.source[4:] if analysis.source.startswith('llm') else '模板（未配置大模型）' }}</span></summary>
   <div class="small" style="white-space:pre-wrap;line-height:1.7;margin-top:8px">{{ analysis.text }}</div>
+ <div class="panel" style="margin:12px 0;background:var(--panel2)"><h2>预测与经验<span class="hint">数据说话，不是猜</span></h2>
+  {% if advice and advice.trend %}
+  <p class="small" style="margin:0 0 8px"><b>趋势</b>：
+   {% if advice.trend.eta_days is not none %}按近 {{ advice.trend.n }} 个晴好天回归，偏差正以 <b>{{ '%.2f' % (advice.trend.slope_pct_per_day or 0) }}%/天</b> 变化，
+     预计 <b>{{ advice.trend.eta_days }} 天</b>后跌破阈值（R²={{ advice.trend.r2 }}，可信度 {{ advice.trend.confidence }}，风险 <b>{{ advice.trend.risk }}</b>）
+   {% else %}{{ advice.trend.note or '数据不足，暂不预测' }}（样本 {{ advice.trend.n }} 天）{% endif %}</p>
+  {% endif %}
+  {% if advice and advice.actions %}<p class="small" style="margin:0 0 8px"><b>同类案例的现场处置</b>：
+   {% for a in advice.actions %}<span class="chip">{{ a.action }} ×{{ a.n }}</span> {% endfor %}</p>{% endif %}
+  {% if advice and advice.causes %}<p class="small" style="margin:0"><b>被人工纠正后的真实原因</b>：
+   {% for c in advice.causes %}<span class="chip warn">{{ c.cause }} ×{{ c.n }}</span> {% endfor %}</p>{% endif %}
+  {% if not (advice and advice.trend) and not (advice and advice.actions) %}<p class="small muted">还没有足够的历史样本</p>{% endif %}
+ </div>
   <form class="inline" method="post" action="/suspect/{{s.suspect_id}}/ask" style="margin-top:8px"><input type="text" name="question" placeholder="追问：损失多少 / 为什么这样判 / 同类历史 / 现场怎么办" style="min-width:320px" required><button class="sm">问</button></form>
   {% for q in qa %}<div class="alert small" style="white-space:pre-wrap">{{ q.note }}</div>{% endfor %}
  </details>
