@@ -59,6 +59,9 @@ td.id,.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-
 .neg{color:var(--c-fault);font-weight:600}.num{font-variant-numeric:tabular-nums;text-align:right}
 .muted{color:var(--muted)}.small{font-size:12px}.dim{color:var(--dim)}
 .empty{color:var(--muted);padding:18px 0;text-align:center}
+.flow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
+.flow:last-child{border-bottom:0}
+.flow b{flex:0 0 22px;height:22px;border-radius:6px;background:var(--panel2);color:var(--acc);display:grid;place-items:center;font-size:12px}
 /* 分级 / 状态 */
 .grade{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:6px;font-weight:700;font-size:12.5px;color:#fff;letter-spacing:.3px;white-space:nowrap}
 .gA{background:var(--c-fault)}.gB{background:var(--c-low)}.gC{background:var(--c-orient)}.gD{background:var(--c-sky)}.gE{background:var(--c-muted)}.g已备案{background:var(--c-dim);color:var(--ink)}
@@ -103,7 +106,8 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}d
 <div class="layout">
 <nav class="side">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
-  <a class="item {% if active=='index' %}on{% endif %}" href="/">看板</a>
+  <a class="item {% if active=='overview' %}on{% endif %}" href="/overview">运行总览</a>
+  <a class="item {% if active=='index' %}on{% endif %}" href="/">今日看板</a>
   <a class="item {% if active=='strings' %}on{% endif %}" href="/strings">组串热力图</a>
   <a class="item {% if active=='intervals' %}on{% endif %}" href="/intervals">15 分钟事件</a>
   <a class="item {% if active=='interval_quality' %}on{% endif %}" href="/interval-quality">采集质量与验收</a>

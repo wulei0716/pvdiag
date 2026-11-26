@@ -1,0 +1,45 @@
+"""运行总览页：管理者看趋势与钱，技术员看管道健康。
+
+这页是唯一把"损失趋势 / 原因分布 / 数据新鲜度 / 智能体状态"放在一起的地方，
+坏掉时很容易没人发现（它不是入口页），所以单独钉一个冒烟测试。
+"""
+import pandas as pd
+from fastapi.testclient import TestClient
+
+from pvdiag.agents.profile import ProfileAgent
+from pvdiag.config import Settings
+from pvdiag.storage import Store
+from pvdiag.web.app import create_app
+
+
+def _seed(settings: Settings):
+    store = Store(settings.db_path, settings.samples_dir)
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="S1", name="测试站", platform="csv")]))
+    ProfileAgent.import_inverters(store, pd.DataFrame([dict(station_id="S1", inverter_id="S1-INV01")]))
+    ProfileAgent.import_strings(store, pd.DataFrame([dict(string_id="S1-INV01-pv1", station_id="S1",
+                                                          inverter_id="S1-INV01", pv_index=1, n_modules=20)]))
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,status) VALUES ('a','S1-INV01-pv1','S1-INV01','S1','2026-11-26',"
+                  "'2026-11-24','string','B','遮挡',-0.08,3,'open')")
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,status) VALUES ('b','S1-INV01-pv1','S1-INV01','S1','2026-11-25',"
+                  "'2026-11-25','string','A','断线/未接',-1.0,2,'open')")
+    for d, yuan in (("2026-11-25", 12.5), ("2026-11-26", 20.0)):
+        store.execute("INSERT INTO loss_ledger (string_id,date,suspect_id,lost_kwh,lost_yuan,quantified) "
+                      "VALUES ('S1-INV01-pv1',?,?,10,?,1)", (d, "a", yuan))
+    store.execute("INSERT INTO daily_features (string_id,date,n_samples) VALUES ('S1-INV01-pv1','2026-11-26',288)")
+    store.close()
+
+
+def test_overview_renders_kpis_and_charts(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    client = TestClient(create_app(settings))
+    r = client.get("/overview")
+    assert r.status_code == 200
+    for text in ("运行总览", "待修复损失", "已挽回损失", "在办案例", "原因分布",
+                 "这套系统怎么工作", "数据与管道健康"):
+        assert text in r.text, text
+    assert r.text.count("<svg") >= 3          # 趋势/损失/原因至少三张图
+    assert "{{" not in r.text                  # 模板变量没渲染残留
