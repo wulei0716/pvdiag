@@ -43,3 +43,20 @@ def test_overview_renders_kpis_and_charts(tmp_path):
         assert text in r.text, text
     assert r.text.count("<svg") >= 3          # 趋势/损失/原因至少三张图
     assert "{{" not in r.text                  # 模板变量没渲染残留
+
+
+def test_calendar_and_funnel_pages_render(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    client = TestClient(create_app(settings))
+
+    cal = client.get("/calendar")
+    assert cal.status_code == 200 and "月度日历" in cal.text
+    assert cal.text.count("<svg") == 2                    # 损失 + 案例 两张日历
+    assert "本月合计" in cal.text
+
+    fun = client.get("/funnel")
+    assert fun.status_code == 200 and "闭环漏斗" in fun.text
+    assert fun.text.count("<svg") >= 1 and "发现" in fun.text and "复查归零" in fun.text
+    assert "卡住的在办" in fun.text

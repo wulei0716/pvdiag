@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse
 from ..agents.loss import LossAgent
 from ..agents.review import ReviewAgent
 from ..station_admin import station_summary
-from .svgchart import hbar_chart, line_chart
+from .svgchart import calendar_heatmap, funnel_steps, hbar_chart, line_chart
 
 OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% block title %}运行总览{% endblock %}{% block body %}
 <div class="top"><h1>运行总览</h1><span class="sub">{{ latest or '—' }} · 3 秒读懂这套系统在干什么、值多少钱</span></div>
@@ -186,7 +186,143 @@ def overview_router(store, settings, render):
                       stations_health=health_records,
                       agents=agents, board=board, pipeline=pipeline, risks=risks, overview=True)
 
+    @router.get("/calendar", response_class=HTMLResponse)
+    def calendar_page(station: str = "", month: str = ""):
+        stations = store.stations()
+        if stations.empty:
+            return render("calendar.html", station="", months=[], cal_loss="", cal_cases="",
+                          month_total_yuan=0, month_cases=0, peak_day="—", peak_yuan=0)
+        sid = station or stations["station_id"].iloc[0]
+        months = _month_options(store) or [date.today().isoformat()[:7]]
+        mon = month or months[0]
+        loss, cases = _calendar_series(store, sid, mon)
+        y, m = int(mon[:4]), int(mon[5:7])
+        peak_day, peak_yuan = ("—", 0.0)
+        if loss:
+            peak_day = max(loss, key=loss.get)
+            peak_yuan = loss[peak_day]
+        return render("calendar.html", station=sid, months=months,
+                      cal_loss=calendar_heatmap(loss, y, m, title=f"{mon} 损失", unit=" 元"),
+                      cal_cases=calendar_heatmap(cases, y, m, title=f"{mon} 新增案例", unit=" 件"),
+                      month_total_yuan=sum(loss.values()), month_cases=int(sum(cases.values())),
+                      peak_day=peak_day, peak_yuan=peak_yuan)
+
+    @router.get("/funnel", response_class=HTMLResponse)
+    def funnel_page(days: int = 60):
+        steps, dwells = _funnel_data(store, days=max(7, min(days, 365)))
+        return render("funnel.html", days=days, funnel=funnel_steps(steps), dwells=dwells,
+                      stale=_stale_cases(store))
+
     return router
 
 
 OVERVIEW_TEMPLATES = {"overview.html": OVERVIEW_TEMPLATE}
+
+
+CALENDAR_TEMPLATE = r"""{% extends "base.html" %}{% set active='calendar' %}{% block title %}月度日历{% endblock %}{% block body %}
+<div class="top"><h1>月度日历</h1><span class="sub">哪天在漏钱、哪天出的问题多，一眼看全</span>
+  <div class="right"><form method="get"><select name="station" onchange="this.form.submit()">
+    {% for s in stations %}<option value="{{ s.station_id }}" {% if s.station_id==station %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select><select name="month" onchange="this.form.submit()">
+    {% for m in months %}<option value="{{ m }}" {% if m==month %}selected{% endif %}>{{ m }}</option>{% endfor %}
+  </select></form></div></div>
+<section class="grid cols-2">
+  <div class="panel"><h2>每日损失（元）<span class="hint">颜色越深 = 那天漏的钱越多</span></h2>{{ cal_loss | safe }}
+    <p class="small muted">本月合计 {{ month_total_yuan | num(0) }} 元 · 峰值 {{ peak_day }}（{{ peak_yuan | num(0) }} 元）</p></div>
+  <div class="panel"><h2>每日新增案例（件）<span class="hint">看问题是什么时候冒出来的</span></h2>{{ cal_cases | safe }}
+    <p class="small muted">本月合计 {{ month_cases }} 件</p></div>
+</section>
+{% endblock %}"""
+
+FUNNEL_TEMPLATE = r"""{% extends "base.html" %}{% set active='funnel' %}{% block title %}闭环漏斗{% endblock %}{% block body %}
+<div class="top"><h1>闭环漏斗</h1><span class="sub">近 {{ days }} 天：从发现到复查归零，卡在哪一层一眼看得见</span></div>
+<section class="panel">{{ funnel | safe }}
+  <p class="small muted" style="margin-top:10px">转化率低于 60% 的一层通常就是瓶颈：复核层低=通知/人手问题，派单层低=门控或路由问题，
+    完工层低=现场排期问题，复查层低=修了没修好。</p></section>
+<section class="grid cols-2" style="margin-top:16px">
+  <div class="panel"><h2>各层中位停留<span class="hint">从上一层到这层用了多久</span></h2>
+    <table><thead><tr><th>环节</th><th>中位天数</th><th>样本</th></tr></thead><tbody>
+    {% for d in dwells %}<tr><td>{{ d.label }}</td><td class="num">{{ '%.1f' % d.days if d.days is not none else '—' }}</td><td class="num">{{ d.n }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  <div class="panel"><h2>卡住的在办<span class="hint">超过 7 天没动</span></h2>
+    <table><thead><tr><th>对象</th><th>分级</th><th>状态</th><th>已挂起</th></tr></thead><tbody>
+    {% for s in stale %}<tr><td class="id">{{ s.string_id or s.inverter_id }}</td><td><span class="grade g{{ s.grade }}">{{ s.grade }}</span></td>
+      <td>{{ s.status }}</td><td class="num">{{ s.age }} 天</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}"""
+
+
+def _month_options(store, months: int = 12):
+    rows = store.query("SELECT DISTINCT substr(date,1,7) m FROM suspects ORDER BY m DESC LIMIT ?", (months,))
+    return rows["m"].tolist() if not rows.empty else []
+
+
+def _calendar_series(store, station_id: str, month: str):
+    loss = store.query(
+        "SELECT l.date d, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+        "WHERE s.station_id=? AND l.date LIKE ? GROUP BY l.date", (station_id, month + "%"))
+    cases = store.query("SELECT date d, COUNT(*) v FROM suspects WHERE station_id=? AND date LIKE ? GROUP BY date",
+                        (station_id, month + "%"))
+    return ({r.d: float(r.v or 0) for r in loss.itertuples()},
+            {r.d: float(r.v or 0) for r in cases.itertuples()})
+
+
+def _funnel_data(store, days: int = 60):
+    since = (date.today() - timedelta(days=days)).isoformat()
+    found = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date>=?", (since,)) or 0)
+    reviewed = int(store.scalar("SELECT COUNT(DISTINCT suspect_id) FROM reviews "
+                                "WHERE decision IN ('confirm','modify','reject') AND reviewed_at>=?", (since,)) or 0)
+    dispatched = int(store.scalar("SELECT COUNT(DISTINCT wo_id) FROM workorders WHERE COALESCE(sent_at, created_at)>=?",
+                                  (since,)) or 0)
+    done = int(store.scalar("SELECT COUNT(DISTINCT wo_id) FROM workorders WHERE status IN ('done','verified','reopened') "
+                            "AND COALESCE(sent_at, created_at)>=?", (since,)) or 0)
+    verified = int(store.scalar("SELECT COUNT(DISTINCT wo_id) FROM workorders WHERE status='verified' "
+                                "AND COALESCE(sent_at, created_at)>=?", (since,)) or 0)
+    steps = [{"label": "发现", "n": found, "color": "var(--c-sky)"},
+             {"label": "人工复核", "n": reviewed, "color": "var(--c-orient)"},
+             {"label": "派单", "n": dispatched, "color": "var(--c-low)"},
+             {"label": "完工", "n": done, "color": "var(--c-clear)"},
+             {"label": "复查归零", "n": verified, "color": "var(--c-ok)"}]
+    dwells = []
+    try:
+        pairs = [
+            ("发现 → 复核", "SELECT (julianday(r.reviewed_at) - julianday(s.date)) d FROM reviews r "
+                            "JOIN suspects s ON s.suspect_id=r.suspect_id WHERE r.reviewed_at>=? "
+                            "AND r.decision IN ('confirm','modify','reject')", (since,)),
+            ("复核 → 派单", "SELECT (julianday(w.sent_at) - julianday(r.reviewed_at)) d FROM workorders w, "
+                            "json_each(w.suspect_ids_json) j JOIN reviews r ON r.suspect_id=j.value "
+                            "WHERE w.sent_at IS NOT NULL AND w.sent_at>=? AND r.decision IN ('confirm','modify')", (since,)),
+            ("派单 → 完工", "SELECT (julianday(w.closed_at) - julianday(w.sent_at)) d FROM workorders w "
+                            "WHERE w.closed_at IS NOT NULL AND w.sent_at IS NOT NULL AND w.sent_at>=?", (since,)),
+        ]
+        for label, sql, args in pairs:
+            rows = store.query(sql, args)
+            vals = [float(v) for v in rows["d"].dropna().tolist()] if not rows.empty else []
+            vals = [v for v in vals if v >= 0]
+            median = sorted(vals)[len(vals) // 2] if vals else None
+            dwells.append({"label": label, "days": median, "n": len(vals)})
+    except Exception:
+        dwells = []
+    return steps, dwells
+
+
+def _stale_cases(store, days: int = 7, limit: int = 8):
+    cutoff = (date.today() - timedelta(days=days)).isoformat()
+    rows = store.query(
+        "SELECT suspect_id, string_id, inverter_id, grade, status, date FROM suspects "
+        "WHERE status IN ('open','reviewing','confirmed','dispatched') AND date<=? ORDER BY date LIMIT ?",
+        (cutoff, limit))
+    out = []
+    today = date.today()
+    for r in rows.itertuples():
+        try:
+            age = (today - date.fromisoformat(str(r.date))).days
+        except ValueError:
+            age = "—"
+        out.append({"string_id": r.string_id, "inverter_id": r.inverter_id, "grade": r.grade,
+                    "status": r.status, "age": age})
+    return out
+
+
+OVERVIEW_TEMPLATES.update({"calendar.html": CALENDAR_TEMPLATE, "funnel.html": FUNNEL_TEMPLATE})

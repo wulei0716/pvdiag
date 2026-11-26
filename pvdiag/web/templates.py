@@ -109,6 +109,8 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}d
   <a class="item {% if active=='overview' %}on{% endif %}" href="/overview">运行总览</a>
   <a class="item {% if active=='index' %}on{% endif %}" href="/">今日看板</a>
   <a class="item {% if active=='strings' %}on{% endif %}" href="/strings">组串热力图</a>
+  <a class="item {% if active=='calendar' %}on{% endif %}" href="/calendar">月度日历</a>
+  <a class="item {% if active=='funnel' %}on{% endif %}" href="/funnel">闭环漏斗</a>
   <a class="item {% if active=='intervals' %}on{% endif %}" href="/intervals">15 分钟事件</a>
   <a class="item {% if active=='interval_quality' %}on{% endif %}" href="/interval-quality">采集质量与验收</a>
   <a class="item {% if active=='review' %}on{% endif %}" href="/review">复核队列 <span class="cnt {% if pending_n %}hot{% endif %}">{{ pending_n }}</span></a>
