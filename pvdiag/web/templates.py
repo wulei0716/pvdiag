@@ -109,7 +109,8 @@ html.dense .top{margin-bottom:var(--sp-5)}
 @media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6)}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
+.kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 .kpi .v small{font-size:var(--fs-sm);font-weight:500;color:var(--muted);margin-left:2px}
 .kpi .l{color:var(--muted);font-size:var(--fs-xs);margin-top:var(--sp-1)}
@@ -210,10 +211,10 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
  <div class="right"><div class="seg"><a href="/" class="{% if not station %}on{% endif %}">全部电站</a>{% for s in stations %}<a href="/?station={{s.station_id}}" class="{% if station==s.station_id %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div></div></div>
 
 <div class="kpis">
- <div class="kpi {% if by_grade.get('A') %}fault{% endif %}"><div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">日巡检候选{% if delta %}<span class="{% if delta.cases > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(delta.cases) }}</span>{% endif %}</div></div>
+ <div class="kpi {% if by_grade.get('A') %}fault{% endif %}">{% if spark_cases %}{{ spark_cases|safe }}{% endif %}<div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">日巡检候选{% if delta %}<span class="{% if delta.cases > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(delta.cases) }}</span>{% endif %}</div></div>
  <div class="kpi {% if by_grade.get('B') %}low{% endif %}"><div class="v">{{ by_grade.get('B',0) }}<small>B 持续低发</small></div><div class="l">≤-5% 连续 ≥2 晴好天</div></div>
  <div class="kpi"><div class="v">{{ (by_grade.get('C',0)+by_grade.get('D',0)+by_grade.get('E',0)) }}<small>C/D/E</small></div><div class="l">档案核对 / 观察</div></div>
- <div class="kpi low"><div class="v">{{ loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复损失 ≈ {{ loss.totals.lost_kwh|num(0) }} kWh{% if delta %} · 今日新增 {{ delta.loss|num(1) }} 元{% endif %}</div></div>
+ <div class="kpi low">{% if spark_loss %}{{ spark_loss|safe }}{% endif %}<div class="v">{{ loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复损失 ≈ {{ loss.totals.lost_kwh|num(0) }} kWh{% if delta %} · 今日新增 {{ delta.loss|num(1) }} 元{% endif %}</div></div>
  <div class="kpi {% if stats.false_alarm_rate is not none and stats.false_alarm_rate <= 0.1 %}ok{% endif %}"><div class="v">{% if stats.false_alarm_rate is not none %}{{ (stats.false_alarm_rate*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">近 30 天误报率（复核 {{ stats.n_reviewed }} 条）</div></div>
  <div class="kpi"><div class="v">{{ board.get('kpi',{}).get('detection_latency_days') if board.get('kpi',{}).get('detection_latency_days') is not none else '—' }}<small>天</small></div><div class="l">平均发现时延</div></div>
 </div>

@@ -124,3 +124,29 @@ def test_dashboard_survives_duplicate_active_cases(tmp_path):
     store.close()
     r = TestClient(create_app(settings)).get("/")
     assert r.status_code == 200 and "<svg" in r.text
+
+
+def test_dashboard_kpi_sparklines(tmp_path):
+    """KPI 卡右上角给近 7 天迷你趋势，管理者不用点进图表就知道方向。"""
+    import pandas as pd
+    from pvdiag.agents.profile import ProfileAgent
+    from pvdiag.storage import Store
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    store = Store(settings.db_path, settings.samples_dir)
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="S1", name="站", platform="csv")]))
+    ProfileAgent.import_inverters(store, pd.DataFrame([dict(station_id="S1", inverter_id="I")]))
+    ProfileAgent.import_strings(store, pd.DataFrame([dict(string_id="s1", station_id="S1", inverter_id="I",
+                                                          pv_index=1, n_modules=20)]))
+    for k in range(7):
+        day = f"2026-11-{20 + k}"
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,dev_today,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"p{k}", "s1", "I", "S1", day, day, "string", "B", "遮挡", -0.06, 3, "reviewing"))
+        store.execute("INSERT INTO loss_ledger (string_id,date,suspect_id,lost_kwh,lost_yuan,quantified) "
+                      "VALUES ('s1',?,?,5,?,1)", (day, f"p{k}", 10 + k))
+    store.execute("INSERT INTO daily_features (string_id,date,n_samples) VALUES ('s1','2026-11-26',288)")
+    store.close()
+    html = TestClient(create_app(settings)).get("/").text
+    assert html.count('class="spark"') >= 2
+    assert "polyline" in html

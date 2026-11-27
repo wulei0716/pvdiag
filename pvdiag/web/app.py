@@ -283,7 +283,19 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             prev_loss = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE date=?", (prev,)) or 0)
             delta["loss"] = round(today_loss, 1)
             delta["loss_change"] = round(today_loss - prev_loss, 1)
-        return render("index.html", date=d, report=rep, heat=heat, delta=delta, by_grade=by_grade, todo=todo, wos=wos.pipe(recs),
+        spark_cases = spark_loss = ""
+        if d:
+            days = [(date.fromisoformat(d) - timedelta(days=k)).isoformat() for k in range(6, -1, -1)]
+            case_counts = {r.run_date: int(r.n) for r in store.query(
+                "SELECT date AS run_date, COUNT(*) n FROM suspects WHERE date>=? GROUP BY date",
+                (days[0],)).itertuples()}
+            loss_by_day = {r.run_date: float(r.v or 0) for r in store.query(
+                "SELECT date AS run_date, SUM(lost_yuan) v FROM loss_ledger WHERE date>=? GROUP BY date",
+                (days[0],)).itertuples()}
+            from .svgchart import sparkline
+            spark_cases = sparkline([case_counts.get(x, 0) for x in days], color="var(--c-low)")
+            spark_loss = sparkline([loss_by_day.get(x, 0) for x in days], color="var(--c-fault)")
+        return render("index.html", date=d, report=rep, heat=heat, delta=delta, spark_cases=spark_cases, spark_loss=spark_loss, by_grade=by_grade, todo=todo, wos=wos.pipe(recs),
                       alerts=alerts.pipe(recs), loss=loss, loss_svg=hbar_chart(loss_rows, unit=" 元"),
                       case_svg=hbar_chart(case_rows, unit=" 元"), weather=weather.pipe(recs),
                       board=rep.get("board", {}), stats=stats, station=station or "")

@@ -312,3 +312,26 @@ def event_timeline(rows: List[Dict], day: str, *, width: int = 780, lane: int = 
                  f'fill="{r.get("color", "var(--c-low)")}" opacity="0.9"><title>{escape(tip)}</title></rect>')
     p.append("</svg>")
     return "".join(p)
+
+
+def sparkline(values: Sequence[Optional[float]], *, width: int = 132, height: int = 30,
+              color: str = "var(--c-sky)", fill: bool = True) -> str:
+    """迷你趋势线（KPI 卡片里的 7/14 天走势）：无坐标轴，只表达方向。"""
+    vals = [float(v) for v in values if v is not None]
+    if len(vals) < 2:
+        return '<svg class="spark" width="%d" height="%d" role="img" aria-label="数据不足"></svg>' % (width, height)
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1.0
+    n = len(vals)
+    step = width / (n - 1)
+    pts = [(i * step, height - 2 - (v - lo) / span * (height - 4)) for i, v in enumerate(vals)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    out = [f'<svg class="spark" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+           f'role="img" aria-label="趋势">']
+    if fill:
+        area = f"0,{height} " + line + f" {width},{height}"
+        out.append(f'<polygon points="{area}" fill="{color}" opacity="0.12"/>')
+    out.append(f'<polyline points="{line}" fill="none" stroke="{color}" stroke-width="1.6" stroke-linejoin="round"/>')
+    out.append(f'<circle cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="2" fill="{color}"/>')
+    out.append("</svg>")
+    return "".join(out)

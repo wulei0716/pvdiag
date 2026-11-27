@@ -130,8 +130,10 @@ class MLModel:
         """样本少（冷启动早期）用随机森林更稳；样本多用直方图梯度提升。两者都支持缺失值、都可输出特征重要性。"""
         if n_samples < 200:
             from sklearn.ensemble import RandomForestClassifier
+            # 不要 n_jobs=-1：joblib/loky 会起常驻进程池，在 macOS/CI 上退出时经常卡几分钟
+            # （表现为"测试 17 秒跑完、进程 7 分钟后才退"）。标注量级本来就小，单核足够且确定。
             return RandomForestClassifier(n_estimators=300, min_samples_leaf=2, class_weight="balanced_subsample",
-                                          random_state=42, n_jobs=-1), "rf"
+                                          random_state=42, n_jobs=1), "rf"
         from sklearn.ensemble import HistGradientBoostingClassifier
         return HistGradientBoostingClassifier(max_depth=4, learning_rate=0.08, max_iter=200, l2_regularization=0.5,
                                               class_weight="balanced", random_state=42), "hgb"
