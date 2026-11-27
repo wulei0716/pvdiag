@@ -5,6 +5,7 @@ BASE = r"""<!doctype html>
 <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0f141a" media="(prefers-color-scheme:dark)">
 <meta name="format-detection" content="telephone=no">
+<script>try{if(localStorage.getItem("pv-density")==="dense")document.documentElement.classList.add("dense")}catch(e){}</script>
 <title>{% block title %}pvdiag{% endblock %} · 组串诊断控制台</title>
 <style>
 :root{
@@ -52,6 +53,7 @@ nav.side .cnt{font-size:var(--fs-xs);background:var(--line);border-radius:999px;
 nav.side .cnt.hot{background:var(--c-fault);color:#fff}
 nav.side .navcap{font-size:var(--fs-2xs);color:var(--dim);letter-spacing:.08em;padding:var(--sp-5) var(--sp-4) var(--sp-1);text-transform:none}
 nav.side .navcap:first-of-type{padding-top:var(--sp-2)}
+.linklike{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:var(--fs-xs);text-decoration:underline;cursor:pointer}
 nav.side .foot{margin-top:auto;color:var(--dim);font-size:var(--fs-xs);padding:var(--sp-3) var(--sp-4);line-height:1.5}
 main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .top{display:flex;align-items:baseline;gap:var(--sp-6);flex-wrap:wrap;margin-bottom:var(--sp-8)}
@@ -64,6 +66,14 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .grid{display:grid;gap:var(--sp-7)}
 .cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
 @media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+/* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
+html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
+html.dense .panel{padding:var(--sp-5) var(--sp-6)}
+html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
+html.dense .kpi .v{font-size:var(--fs-xl)}
+html.dense .grid{gap:var(--sp-5)}
+html.dense .top{margin-bottom:var(--sp-5)}
+
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
   nav.side,.no-print,.top .right{display:none!important}
@@ -187,7 +197,9 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <div class="navcap">系统</div>
   <a class="item {% if active=='autonomy' %}on{% endif %}"{% if active=='autonomy' %} aria-current="page"{% endif %} href="/autonomy">自主运行</a>
   <a class="item {% if active=='health' %}on{% endif %}"{% if active=='health' %} aria-current="page"{% endif %} href="/health">系统自检</a>
-  <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}</div>
+  <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}
+    <div style="margin-top:var(--sp-3)"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
+  </div>
 </nav>
 <main id="main" tabindex="-1">{% block body %}{% endblock %}</main>
 </div>
@@ -198,10 +210,10 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
  <div class="right"><div class="seg"><a href="/" class="{% if not station %}on{% endif %}">全部电站</a>{% for s in stations %}<a href="/?station={{s.station_id}}" class="{% if station==s.station_id %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div></div></div>
 
 <div class="kpis">
- <div class="kpi {% if by_grade.get('A') %}fault{% endif %}"><div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">日巡检候选</div></div>
+ <div class="kpi {% if by_grade.get('A') %}fault{% endif %}"><div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">日巡检候选{% if delta %}<span class="{% if delta.cases > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(delta.cases) }}</span>{% endif %}</div></div>
  <div class="kpi {% if by_grade.get('B') %}low{% endif %}"><div class="v">{{ by_grade.get('B',0) }}<small>B 持续低发</small></div><div class="l">≤-5% 连续 ≥2 晴好天</div></div>
  <div class="kpi"><div class="v">{{ (by_grade.get('C',0)+by_grade.get('D',0)+by_grade.get('E',0)) }}<small>C/D/E</small></div><div class="l">档案核对 / 观察</div></div>
- <div class="kpi low"><div class="v">{{ loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复损失 ≈ {{ loss.totals.lost_kwh|num(0) }} kWh</div></div>
+ <div class="kpi low"><div class="v">{{ loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复损失 ≈ {{ loss.totals.lost_kwh|num(0) }} kWh{% if delta %} · 今日新增 {{ delta.loss|num(1) }} 元{% endif %}</div></div>
  <div class="kpi {% if stats.false_alarm_rate is not none and stats.false_alarm_rate <= 0.1 %}ok{% endif %}"><div class="v">{% if stats.false_alarm_rate is not none %}{{ (stats.false_alarm_rate*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">近 30 天误报率（复核 {{ stats.n_reviewed }} 条）</div></div>
  <div class="kpi"><div class="v">{{ board.get('kpi',{}).get('detection_latency_days') if board.get('kpi',{}).get('detection_latency_days') is not none else '—' }}<small>天</small></div><div class="l">平均发现时延</div></div>
 </div>

@@ -273,7 +273,17 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       "color": "var(--c-fault)" if c["grade"] == "A" else "var(--c-low)"} for c in (loss.get("by_case") or [])[:8]]
         weather = store.query("SELECT station_id, weather_tag, noon_power, peak_ref FROM station_daily WHERE date=?", (d,)) if d else pd.DataFrame()
         stats = ReviewAgent.stats(store)
-        return render("index.html", date=d, report=rep, heat=heat, by_grade=by_grade, todo=todo, wos=wos.pipe(recs),
+        # 环比：管理者先看"比昨天好还是差"，再看绝对值
+        delta = {}
+        if d:
+            prev = (date.fromisoformat(d) - timedelta(days=1)).isoformat()
+            delta["cases"] = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date=?", (d,)) or 0) - \
+                int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date=?", (prev,)) or 0)
+            today_loss = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE date=?", (d,)) or 0)
+            prev_loss = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE date=?", (prev,)) or 0)
+            delta["loss"] = round(today_loss, 1)
+            delta["loss_change"] = round(today_loss - prev_loss, 1)
+        return render("index.html", date=d, report=rep, heat=heat, delta=delta, by_grade=by_grade, todo=todo, wos=wos.pipe(recs),
                       alerts=alerts.pipe(recs), loss=loss, loss_svg=hbar_chart(loss_rows, unit=" 元"),
                       case_svg=hbar_chart(case_rows, unit=" 元"), weather=weather.pipe(recs),
                       board=rep.get("board", {}), stats=stats, station=station or "")
@@ -669,7 +679,12 @@ def station_heatmap(store: Store, station_id: str, d: Optional[str], zero_curren
             nodata = ft.empty or s.string_id not in ft.index
             grade = cause = None
             if not active.empty and s.string_id in active.index:
-                grade, cause = active.loc[s.string_id, "grade"], active.loc[s.string_id, "rule_cause"]
+                # 同一串可能有多条在办案例（历史数据/并发遗留）：.loc 会返回 DataFrame，
+                # 直接解包给 svgchart 会 ValueError（Series 真值歧义）把整个看板打挂。
+                hit = active.loc[[s.string_id]]
+                if len(hit) > 1:
+                    hit = hit.assign(_sev=hit["grade"].map({"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}).fillna(9))                              .sort_values("_sev").head(1)
+                grade, cause = hit["grade"].iloc[0], hit["rule_cause"].iloc[0]
                 n_cases += 1
             n_dead += int(zero)
             cells[pv] = {"string_id": s.string_id, "dev": dev, "zero": zero, "nodata": nodata, "grade": grade, "cause": cause}

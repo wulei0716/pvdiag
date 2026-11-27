@@ -75,3 +75,52 @@ def test_navigation_is_grouped(tmp_path):
     assert caps == ["概览", "事件与质量", "处置闭环", "报告", "系统"], caps
     assert html.count('class="item ') == 14
     assert "nav.side .navcap{display:none}" in html
+
+
+def test_density_toggle_and_dashboard_deltas(tmp_path):
+    """数据密集页要能切紧凑；看板要给"比昨天好还是差"的环比。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    store = __import__("pvdiag.storage", fromlist=["Store"]).Store(settings.db_path, settings.samples_dir)
+    from pvdiag.agents.profile import ProfileAgent
+    import pandas as pd
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="S1", name="站", platform="csv")]))
+    ProfileAgent.import_inverters(store, pd.DataFrame([dict(station_id="S1", inverter_id="I")]))
+    ProfileAgent.import_strings(store, pd.DataFrame([dict(string_id="s1", station_id="S1", inverter_id="I",
+                                                          pv_index=1, n_modules=20)]))
+    for day in ("2026-11-25", "2026-11-26"):
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,dev_today,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"p{day}", "s1", "I", "S1", day, day, "string", "B", "遮挡", -0.06, 3, "reviewing"))
+    store.execute("INSERT INTO loss_ledger (string_id,date,suspect_id,lost_kwh,lost_yuan,quantified) "
+                  "VALUES ('s1','2026-11-26','p2026-11-26',10,60,1)")
+    store.execute("INSERT INTO daily_features (string_id,date,n_samples) VALUES ('s1','2026-11-26',288)")
+    store.close()
+
+    client = TestClient(create_app(settings))
+    html = client.get("/").text
+    assert "较昨日" in html and "今日新增" in html
+    assert "html.dense table td" in html and "紧凑显示" in html
+    assert "pv-density" in html          # localStorage 记住选择
+
+
+def test_dashboard_survives_duplicate_active_cases(tmp_path):
+    """同一串存在多条在办案例（历史数据/并发遗留）时，热力图不能整页崩（曾 ValueError→409）。"""
+    import pandas as pd
+    from pvdiag.agents.profile import ProfileAgent
+    from pvdiag.storage import Store
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    store = Store(settings.db_path, settings.samples_dir)
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="S1", name="站", platform="csv")]))
+    ProfileAgent.import_inverters(store, pd.DataFrame([dict(station_id="S1", inverter_id="I")]))
+    ProfileAgent.import_strings(store, pd.DataFrame([dict(string_id="s1", station_id="S1", inverter_id="I",
+                                                          pv_index=1, n_modules=20)]))
+    for day, grade in (("2026-11-25", "C"), ("2026-11-26", "B")):
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,dev_today,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"p{day}", "s1", "I", "S1", day, day, "string", grade, "遮挡", -0.06, 3, "reviewing"))
+    store.execute("INSERT INTO daily_features (string_id,date,n_samples) VALUES ('s1','2026-11-26',288)")
+    store.close()
+    r = TestClient(create_app(settings)).get("/")
+    assert r.status_code == 200 and "<svg" in r.text
