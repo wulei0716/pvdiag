@@ -5,7 +5,7 @@ BASE = r"""<!doctype html>
 <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0f141a" media="(prefers-color-scheme:dark)">
 <meta name="format-detection" content="telephone=no">
-<script>try{if(localStorage.getItem("pv-density")==="dense")document.documentElement.classList.add("dense")}catch(e){}</script>
+<script>try{if(localStorage.getItem("pv-density")==="dense")document.documentElement.classList.add("dense");if(localStorage.getItem("pv-onb")==="1")document.documentElement.classList.add("onb-off")}catch(e){}</script>
 <title>{% block title %}pvdiag{% endblock %} · 组串诊断控制台</title>
 <style>
 :root{
@@ -52,6 +52,12 @@ body[data-role="viewer"] form[method="post"]{display:none}
 .vtl-bar{position:absolute;top:0;bottom:0;border-radius:var(--r-pill);min-width:3px}
 .vtl-dur{text-align:right}
 @media (max-width:720px){.vtl{display:block}.vtl-panel{margin-bottom:var(--sp-5)}.wide-timeline{display:none}}
+.onb{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);
+  border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);margin-bottom:var(--sp-7)}
+.onb-title{font-weight:600;margin-bottom:var(--sp-2)}
+.onb-steps{margin:0 0 var(--sp-3);padding-left:1.3em;color:var(--muted);font-size:var(--fs-sm);line-height:1.9}
+.onb-steps b{color:var(--ink)}
+html.onb-off .onb{display:none}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}

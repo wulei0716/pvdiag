@@ -150,3 +150,13 @@ def test_dashboard_kpi_sparklines(tmp_path):
     html = TestClient(create_app(settings)).get("/").text
     assert html.count('class="spark"') >= 2
     assert "polyline" in html
+
+
+def test_overview_onboarding_guide_is_dismissible(tmp_path):
+    """第一次打开的人要知道先点哪：三步引导 + 关闭后记住（localStorage）。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    html = TestClient(create_app(settings)).get("/overview").text
+    assert 'id="onb"' in html and html.count("<li>") >= 3
+    assert "/review" in html and "/funnel" in html
+    assert "pv-onb" in html and "html.onb-off .onb{display:none}" in html

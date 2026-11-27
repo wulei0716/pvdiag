@@ -24,6 +24,16 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
 <div class="top"><h1>运行总览</h1><span class="sub">{{ latest or '—' }} · 3 秒读懂这套系统在干什么、值多少钱</span>
   <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
+<div class="onb" id="onb">
+  <div class="onb-title">第一次用？三个地方就够：</div>
+  <ol class="onb-steps">
+    <li><a href="/">今日看板</a>：每站组串热力图 + 待办，红/橙＝要处理的串</li>
+    <li><a href="/review">复核队列</a>：系统判的异常等人确认，可批量处理</li>
+    <li><a href="/funnel">闭环漏斗</a>：发现→复核→派单→完工→复查，看卡在哪一层</li>
+  </ol>
+  <button type="button" class="linklike" onclick="(function(){try{localStorage.setItem('pv-onb','1')}catch(e){};document.documentElement.classList.add('onb-off')})()">知道了，不再显示</button>
+</div>
+
 <div class="kpis">
   <div class="kpi fault"><div class="v">{{ (kpi.lost_yuan or 0) | num(0) }}<small>元</small></div><div class="l">待修复损失（累计）</div></div>
   <div class="kpi ok"><div class="v">{{ (kpi.recovered_yuan or 0) | num(0) }}<small>元</small></div><div class="l">已挽回损失</div></div>
@@ -454,7 +464,17 @@ OVERVIEW_TEMPLATES.update({"timeline.html": TIMELINE_TEMPLATE})
 
 HEALTH_TEMPLATE = r"""{% extends "base.html" %}{% set active='health' %}{% block title %}系统自检{% endblock %}{% block body %}
 <div class="top"><h1>系统自检</h1><span class="sub">每天 {{ checks_total }} 项检查 · 最近一次 {{ latest_day or '—' }}</span></div>
-{% if summary %}<div class="kpis">
+{% if summary %}<div class="onb" id="onb">
+  <div class="onb-title">第一次用？三个地方就够：</div>
+  <ol class="onb-steps">
+    <li><a href="/">今日看板</a>：每站组串热力图 + 待办，红/橙＝要处理的串</li>
+    <li><a href="/review">复核队列</a>：系统判的异常等人确认，可批量处理</li>
+    <li><a href="/funnel">闭环漏斗</a>：发现→复核→派单→完工→复查，看卡在哪一层</li>
+  </ol>
+  <button type="button" class="linklike" onclick="(function(){try{localStorage.setItem('pv-onb','1')}catch(e){};document.documentElement.classList.add('onb-off')})()">知道了，不再显示</button>
+</div>
+
+<div class="kpis">
   <div class="kpi ok"><div class="v">{{ summary.ok }}</div><div class="l">正常</div></div>
   <div class="kpi low"><div class="v">{{ summary.warn }}</div><div class="l">提醒</div></div>
   <div class="kpi fault"><div class="v">{{ summary.fail }}</div><div class="l">失败</div></div>
