@@ -402,7 +402,8 @@ class Store:
         columns = ("string_id", "ts", "current_a", "voltage_v", "power_w", "poa_w_m2", "cell_temp_c",
                    "quality", "observed", "source_count", "source_type", "source_fallback",
                    "multi_source_conflict", "clock_skew", "interpolated", "device_frozen", "had_invalid",
-                   "peer_ok", "soft_ok", "hard_ok", "theory_ok", "estimated", "clipped", "maintenance")
+                   "peer_ok", "soft_ok", "hard_ok", "theory_ok", "estimated", "clipped", "maintenance",
+                   "min_i", "max_i")
         path = self._part_path("interval", station_id, day)
         self._replace_parquet(path, points[[c for c in columns if c in points]])
 

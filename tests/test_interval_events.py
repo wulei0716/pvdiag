@@ -169,3 +169,18 @@ def test_known_shading_is_not_reported_as_zero_output():
     shadowed = f.copy()
     shadowed.loc[shadowed.string_id == "s0", "known_shading"] = True
     assert not _of(_run(shadowed), "zero_output")
+
+
+def test_partial_zero_inside_slot_is_detected():
+    """15 分钟均值会掩盖槽内掉零：0,0,8A → 均值 2.67A，zero_output 永远不触发。"""
+    f = _frame([[2.67, 10., 10., 10.]] * 6)
+    f["min_i"] = 0.0
+    f["max_i"] = 8.0
+    events = [r for r in _run(f) if r["kind"] == "partial_zero"]
+    assert events and events[0]["state"] in ("observe", "warning")
+
+    # 槽内没有掉零（min≈均值）就不该报
+    g = _frame([[2.67, 10., 10., 10.]] * 6)
+    g["min_i"] = 2.6
+    g["max_i"] = 2.8
+    assert not [r for r in _run(g) if r["kind"] == "partial_zero"]

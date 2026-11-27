@@ -27,6 +27,8 @@ class IntervalEventRules(BaseModel):
     daily_warning_slots: int = Field(8, ge=1)
     clear_slots: int = Field(8, ge=1)
     zero_slots: int = Field(2, ge=1)
+    # 15 分钟均值会掩盖槽内掉零（5 分钟采样 0,0,8A → 均值 2.67A）。min_i/均值 低于此比例视为"槽内掉零"
+    partial_zero_ratio: float = Field(0.15, ge=0, lt=1)
     disconnect_slots: int = Field(5, ge=1)
 
     @model_validator(mode="after")
@@ -84,6 +86,16 @@ def _signals(f, station_id, cfg):
     hard_signal = _signal(f, f.string_id, hard, zero, f.current_a, peer_amp, f.current_a, cfg.zero_current_a)
     hard_signal["poa_w_m2"] = f.poa_w_m2
     yield Rule("zero_output", "有实测辐照的已接入通道零电流", "string", "A", 1, cfg.zero_slots), hard_signal
+
+    # 槽内掉零：均值看起来正常，但槽里出现过零电流采样（间歇掉串/拉弧/采集丢点）。
+    # 单独一条规则，不改动 zero_output 的语义——避免把"整槽为零"和"槽内闪断"混为一谈。
+    if "min_i" in f:
+        partial = (f.usable & f.hard_ok & f.raw_good & (f.poa_w_m2 > cfg.hard_irradiance_w_m2)
+                   & f.current_a.notna() & (f.current_a >= cfg.zero_current_a))
+        ratio = f.min_i / f.current_a.where(f.current_a > 0)
+        partial &= ratio.lt(cfg.partial_zero_ratio).fillna(False)
+        yield Rule("partial_zero", "槽内出现零电流采样（间歇掉串/拉弧）", "string", "ratio", 2), _signal(
+            f, f.string_id, partial, partial, ratio, 1., ratio, cfg.partial_zero_ratio)
 
     # Only compare like channel topology and normalized current on the same unit.
     # A group cannot mix STC current from some channels with raw current from others.
