@@ -44,6 +44,8 @@ nav.side a.item:hover{background:var(--panel2);text-decoration:none;color:var(--
 nav.side a.item.on{background:var(--panel2);color:var(--ink);box-shadow:inset 3px 0 0 var(--acc)}
 nav.side .cnt{font-size:var(--fs-xs);background:var(--line);border-radius:999px;padding:0 7px;font-variant-numeric:tabular-nums}
 nav.side .cnt.hot{background:var(--c-fault);color:#fff}
+nav.side .navcap{font-size:var(--fs-2xs);color:var(--dim);letter-spacing:.08em;padding:var(--sp-5) var(--sp-4) var(--sp-1);text-transform:none}
+nav.side .navcap:first-of-type{padding-top:var(--sp-2)}
 nav.side .foot{margin-top:auto;color:var(--dim);font-size:var(--fs-xs);padding:var(--sp-3) var(--sp-4);line-height:1.5}
 main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .top{display:flex;align-items:baseline;gap:var(--sp-6);flex-wrap:wrap;margin-bottom:var(--sp-8)}
@@ -88,7 +90,7 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6)}
@@ -153,18 +155,23 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}d
 <div class="layout">
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
+  <div class="navcap">概览</div>
   <a class="item {% if active=='overview' %}on{% endif %}"{% if active=='overview' %} aria-current="page"{% endif %} href="/overview">运行总览</a>
   <a class="item {% if active=='index' %}on{% endif %}"{% if active=='index' %} aria-current="page"{% endif %} href="/">今日看板</a>
   <a class="item {% if active=='strings' %}on{% endif %}"{% if active=='strings' %} aria-current="page"{% endif %} href="/strings">组串热力图</a>
   <a class="item {% if active=='calendar' %}on{% endif %}"{% if active=='calendar' %} aria-current="page"{% endif %} href="/calendar">月度日历</a>
   <a class="item {% if active=='timeline' %}on{% endif %}"{% if active=='timeline' %} aria-current="page"{% endif %} href="/timeline">事件时间轴</a>
-  <a class="item {% if active=='funnel' %}on{% endif %}"{% if active=='funnel' %} aria-current="page"{% endif %} href="/funnel">闭环漏斗</a>
+  <div class="navcap">事件与质量</div>
   <a class="item {% if active=='intervals' %}on{% endif %}"{% if active=='intervals' %} aria-current="page"{% endif %} href="/intervals">15 分钟事件</a>
   <a class="item {% if active=='interval_quality' %}on{% endif %}"{% if active=='interval_quality' %} aria-current="page"{% endif %} href="/interval-quality">采集质量与验收</a>
+  <div class="navcap">处置闭环</div>
   <a class="item {% if active=='review' %}on{% endif %}"{% if active=='review' %} aria-current="page"{% endif %} href="/review">复核队列 <span class="cnt {% if pending_n %}hot{% endif %}">{{ pending_n }}</span></a>
   <a class="item {% if active=='wo' %}on{% endif %}"{% if active=='wo' %} aria-current="page"{% endif %} href="/workorders">工单 <span class="cnt">{{ draft_n }}</span></a>
+  <a class="item {% if active=='funnel' %}on{% endif %}"{% if active=='funnel' %} aria-current="page"{% endif %} href="/funnel">闭环漏斗</a>
+  <div class="navcap">报告</div>
   <a class="item {% if active=='report' %}on{% endif %}"{% if active=='report' %} aria-current="page"{% endif %} href="/reports">每日报告</a>
   <a class="item {% if active=='interval_reports' %}on{% endif %}"{% if active=='interval_reports' %} aria-current="page"{% endif %} href="/interval-reports">周期简报</a>
+  <div class="navcap">系统</div>
   <a class="item {% if active=='autonomy' %}on{% endif %}"{% if active=='autonomy' %} aria-current="page"{% endif %} href="/autonomy">自主运行</a>
   <a class="item {% if active=='health' %}on{% endif %}"{% if active=='health' %} aria-current="page"{% endif %} href="/health">系统自检</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}</div>

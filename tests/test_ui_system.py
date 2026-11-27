@@ -64,3 +64,14 @@ def test_accessibility_landmarks_and_skip_link(tmp_path):
     assert 'href="#main"' in html and 'id="main"' in html
     assert 'aria-label="主导航"' in html
     assert html.count('aria-current="page"') == 1          # 只有当前页被标记
+
+
+def test_navigation_is_grouped(tmp_path):
+    """14 个入口平铺太长：按 概览/事件与质量/处置闭环/报告/系统 分组，手机上隐藏分组标题。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    html = TestClient(create_app(settings)).get("/overview").text
+    caps = re.findall(r'class="navcap">([^<]+)', html)
+    assert caps == ["概览", "事件与质量", "处置闭环", "报告", "系统"], caps
+    assert html.count('class="item ') == 14
+    assert "nav.side .navcap{display:none}" in html
