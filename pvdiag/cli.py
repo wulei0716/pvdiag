@@ -4,6 +4,7 @@
   pvdiag station list|remove|restore                  电站运维：看清每站有没有数据 / 级联下线（删前整站备份）/ 用备份还原
   pvdiag backup [--keep 7]                            数据库一致性快照（VACUUM INTO，含 WAL 已提交数据）并清理旧份
   pvdiag features rebuild --station X                 用已落地的 Parquet 重算日特征（改了特征口径后回溯，不用重新拉数）
+  pvdiag maintain [--keep 7] [--log-mb 20]             每日收尾：数据库快照 + 日志轮转（接在 daily 任务末尾）
   pvdiag insights [--top 10]                          预测性维护：在办案例里"最先会出事"的通道（趋势外推 + 可信度）
   pvdiag preventive [--create]                        给"预测会坏"的通道生成草稿工单（默认只看不建，--create 才落库）
   pvdiag init --data-dir ./data                         生成 config.yaml 与数据库
@@ -228,6 +229,31 @@ def cmd_preventive(args):
             print("（未落库；确认无误后加 --create 生成草稿工单）")
     finally:
         store.close()
+
+
+def cmd_maintain(args):
+    """每日收尾：数据库一致性快照 + 日志按大小轮转（launchd 的 >> 重定向自己不会轮转）。"""
+    from .backup import snapshot
+    s = _settings(args)
+    res = snapshot(s, keep=args.keep)
+    print(f"数据库快照 {res['path']}（{res['size_mb']} MB，保留 {res['kept']} 份）")
+    if res["pruned"]:
+        print("已清理旧份：" + "、".join(res["pruned"]))
+    logs = s.data_dir / "logs"
+    limit = max(1, int(args.log_mb)) * 1024 * 1024
+    rotated = []
+    if logs.exists():
+        for f in sorted(logs.glob("*.log")):
+            try:
+                if f.stat().st_size <= limit:
+                    continue
+                dest = f.with_suffix(f".{__import__('datetime').datetime.now():%Y%m%d}.log")
+                f.replace(dest)                       # 原子的 rename；launchd 下次追加会新建同名文件
+                dest.unlink() if dest.stat().st_size == 0 else None
+                rotated.append(f.name)
+            except OSError:
+                continue
+    print(f"日志轮转：{len(rotated)} 个" + (f"（{'、'.join(rotated)}）" if rotated else ""))
 
 
 def cmd_insights(args):
@@ -763,6 +789,8 @@ def main(argv=None):
     p.add_argument("--mount"); p.add_argument("--code"); p.add_argument("--start"); p.add_argument("--end")
     p.add_argument("--module-wp", type=float); p.add_argument("--typical-modules", type=int); p.add_argument("--inputs-per-mppt", type=int, default=2)
     p.add_argument("--out"); p.set_defaults(fn=cmd_platform)
+    p = add("maintain"); p.add_argument("--keep", type=int, default=7); p.add_argument("--log-mb", type=int, default=20)
+    p.set_defaults(fn=cmd_maintain)
     p = add("insights"); p.add_argument("--top", type=int, default=10); p.set_defaults(fn=cmd_insights)
     p = add("preventive"); p.add_argument("--limit", type=int, default=10); p.add_argument("--days", type=int, default=30)
     p.add_argument("--create", action="store_true"); p.set_defaults(fn=cmd_preventive)
