@@ -372,13 +372,20 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         return {"station_id": sid, "day": str(day), "points": recs(frame)}
 
     @app.get("/review", response_class=HTMLResponse)
-    def review_list(station: Optional[str] = None, grade: Optional[str] = None):
+    def review_list(station: Optional[str] = None, grade: Optional[str] = None, page: int = 1, per_page: int = 50):
         # 一次查询同时服务筛选与计数：queue() 内部要扫一遍全站"空输入"证据，调三次等于三倍代价
         everything = review_queue(station or None)
         counts = everything["grade"].value_counts().to_dict() if not everything.empty else {}
         q = everything[everything["grade"] == grade] if grade and not everything.empty else everything
+        per_page = max(10, min(int(per_page or 50), 200))
+        total = int(len(q))
+        pages = max(1, (total + per_page - 1) // per_page)
+        page = max(1, min(int(page or 1), pages))
+        q = q.iloc[(page - 1) * per_page: page * per_page]
+        base = f"/review?station={station or ''}&grade={grade or ''}"
         return render("review.html", rows=q.pipe(recs), station=station or "", grade=grade or "",
-                      counts=counts, causes=CAUSE_CHOICES, reasons=REJECT_REASONS, stats=ReviewAgent.stats(store))
+                      counts=counts, causes=CAUSE_CHOICES, reasons=REJECT_REASONS, stats=ReviewAgent.stats(store),
+                      page=page, pages=pages, total=total, base=base)
 
     def _reviewer(request: Request, reviewer: str) -> str:
         """复核人留痕：默认填 "web" 时记来源（反代用户头或 IP），别再让所有记录都是同一个 "web"。"""
@@ -448,7 +455,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
     # ------------------------------------------------------------------ 工单
     @app.get("/workorders", response_class=HTMLResponse)
-    def workorders(status: Optional[str] = None):
+    def workorders(status: Optional[str] = None, page: int = 1, per_page: int = 50):
         sql, params = "SELECT * FROM workorders", []
         if status:
             sql += " WHERE status=?"
@@ -456,8 +463,14 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         sql += " ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'reopened' THEN 1 WHEN 'sent' THEN 2 WHEN 'done' THEN 3 ELSE 4 END, priority DESC"
         df = store.query(sql, params)
         counts = store.query("SELECT status, COUNT(*) n FROM workorders GROUP BY status")
+        per_page = max(10, min(int(per_page or 50), 200))
+        total = int(len(df))
+        pages = max(1, (total + per_page - 1) // per_page)
+        page = max(1, min(int(page or 1), pages))
+        df = df.iloc[(page - 1) * per_page: page * per_page]
         return render("workorders.html", rows=df.pipe(recs), status=status or "",
-                      counts=counts.set_index("status")["n"].to_dict() if not counts.empty else {})
+                      counts=counts.set_index("status")["n"].to_dict() if not counts.empty else {},
+                      page=page, pages=pages, total=total, base=f"/workorders?status={status or ''}")
 
     @app.get("/workorder/{wo_id}", response_class=HTMLResponse)
     def workorder_detail(wo_id: str):

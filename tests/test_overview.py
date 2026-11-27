@@ -158,3 +158,31 @@ def test_station_page_renders_kpis_and_inverters(tmp_path):
     assert r.text.count("<svg") >= 2          # 损失趋势 + 原因分布
     assert client.get("/station/NOPE").status_code == 404
     assert 'href="/station/S1"' in client.get("/overview").text
+
+
+def test_review_and_workorders_are_paginated(tmp_path):
+    """51 条待复核一屏刷完找不着北：分页 + 页码信息。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    store = Store(settings.db_path, settings.samples_dir)
+    for i in range(58):
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,dev_today,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"p{i}", "S1-INV01-pv1", "S1-INV01", "S1", "2026-11-26", "2026-11-20", "string", "B", "遮挡",
+                       -0.06, 3, "reviewing"))
+    for i in range(23):
+        store.execute("INSERT INTO workorders (wo_id,station_id,roof_area,cause,status,priority,created_at) "
+                      "VALUES (?,?,?,?,?,?,?)",
+                      (f"W{i}", "S1", "A区", "遮挡", "draft", 1.0, "2026-11-26T10:00:00"))
+    store.close()
+    client = TestClient(create_app(settings))
+
+    first = client.get("/review")
+    assert first.status_code == 200 and "第 1 / 2 页" in first.text and "共 60 条" in first.text
+    second = client.get("/review?page=2")
+    assert "第 2 / 2 页" in second.text
+    assert client.get("/review?page=99").status_code == 200          # 越界自动夹到最后页
+
+    wow = client.get("/workorders?per_page=10")
+    assert "第 1 / 3 页" in wow.text and "下一页" in wow.text

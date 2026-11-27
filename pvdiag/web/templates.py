@@ -106,6 +106,7 @@ tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--panel2)}
 td.id,.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-xs)}
 .neg{color:var(--c-fault);font-weight:600}.num{font-variant-numeric:tabular-nums;text-align:right}
 .muted{color:var(--muted)}.small{font-size:var(--fs-xs)}.dim{color:var(--dim)}
+.pager{display:flex;align-items:center;gap:var(--sp-3);justify-content:flex-end;margin-top:var(--sp-5);padding-top:var(--sp-4);border-top:1px solid var(--line)}
 .empty{color:var(--muted);padding:var(--sp-8) 0;text-align:center}
 .flow{display:flex;gap:var(--sp-4);align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
 .flow:last-child{border-bottom:0}
@@ -276,6 +277,7 @@ STRING = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %
 {% endblock %}"""
 
 REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}复核队列{% endblock %}{% block body %}
+{% from "macros.html" import pager %}
 <div class="top"><h1>复核队列</h1><span class="sub">{{ rows|length }} 条 · 一屏看全，清单式批量复核</span>
  <div class="right">
   <div class="seg"><a href="/review?station={{station}}" class="{% if not grade %}on{% endif %}">全部 {{ counts.values()|sum }}</a>{% for g in ['A','B','C','D','E'] %}<a href="/review?station={{station}}&grade={{g}}" class="{% if g==grade %}on{% endif %}">{{g}} {{ counts.get(g,0) }}</a>{% endfor %}</div>
@@ -294,6 +296,7 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 <form class="inline" method="post" action="/review/{{r.suspect_id}}/reject" style="margin-top:var(--sp-1)"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
 <select name="reason" aria-label="驳回原因">{% for x in reasons %}<option>{{x}}</option>{% endfor %}</select><button class="danger sm">驳回</button></form></td>
 </tr>{% else %}<tr><td colspan="8" class="empty">队列为空。下一次巡检后新的嫌疑会出现在这里。</td></tr>{% endfor %}</tbody></table>
+{{ pager(page, pages, total, base) }}
 </section>
 <p class="small muted" style="margin-top:var(--sp-4)">确认 = 真实异常（可改原因）；驳回 = 误报（选原因）。两者都写入标注库，是 AI 模型的训练数据。近 30 天已复核 {{ stats.n_reviewed }} 条{% if stats.confirm_rate is not none %}，确认率 {{ (stats.confirm_rate*100)|num(0) }}%{% endif %}。</p>
 {% endblock %}"""
@@ -409,15 +412,17 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
 {% endblock %}"""
 
 WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}工单{% endblock %}{% block body %}
+{% from "macros.html" import pager %}
 <div class="top"><h1>工单</h1><span class="sub">草稿 → 已派发 → 待复查 → 复查归零 / 重开</span>
  <div class="right"><div class="seg"><a href="/workorders" class="{% if not status %}on{% endif %}">全部</a>{% for x in ['draft','sent','done','verified','reopened'] %}<a href="/workorders?status={{x}}" class="{% if x==status %}on{% endif %}">{{ x|cn }} {{ counts.get(x,0) }}</a>{% endfor %}</div></div></div>
 <section class="panel" style="padding:0;overflow:auto">
 <table><thead><tr><th>工单</th><th>电站 / 区域</th><th>原因</th><th class="num">优先级</th><th class="num">损失/天</th><th class="num">累计损失</th><th>状态</th><th>操作</th></tr></thead><tbody>
-{% for w in rows %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{ w.created_at[:10] }}</div></td><td>{{w.station_id}}<div class="small muted">{{w.roof_area}}</div></td><td>{{w.cause}}</td>
+{% for w in rows %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{ (w.created_at or "")[:10] }}</div></td><td>{{w.station_id}}<div class="small muted">{{w.roof_area}}</div></td><td>{{w.cause}}</td>
 <td class="num">{{w.priority|num(1)}}</td><td class="num">{{w.loss_kwh_per_day|num(1)}} kWh</td><td class="num">{{w.loss_yuan_total|num(0)}} 元</td>
 <td><span class="chip {% if w.status=='draft' %}warn{% elif w.status=='verified' %}ok{% elif w.status=='reopened' %}bad{% elif w.status=='sent' %}info{% endif %}">{{ w.status|cn }}</span></td>
 <td>{% if w.status in ['draft','reopened'] and not (w.dispatch_result or '').startswith('known:') %}<form class="inline" method="post" action="/workorder/{{w.wo_id}}/send"><button class="primary sm">确认发送</button></form>{% else %}<a class="btn sm" href="/workorder/{{w.wo_id}}">查看</a>{% endif %}</td></tr>
 {% else %}<tr><td colspan="8" class="empty">还没有工单。复核确认的异常和高置信 A/B 级会自动生成草稿。</td></tr>{% endfor %}</tbody></table>
+{{ pager(page, pages, total, base) }}
 </section>
 <p class="small muted" style="margin-top:var(--sp-4)">优先级 = 日损失电量 × 电价 × 预计持续天数 ÷ 修复成本；同屋面多串合并为一张区域工单。</p>
 {% endblock %}"""
@@ -535,7 +540,15 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
 
 HEATMAP_LEGEND = """<div class="legend"><span><i style="background:var(--c-cell-ok)"></i>偏差 &gt; -3%</span><span><i style="background:var(--c-cell-watch)"></i>−5% &lt; 偏差 ≤ −3%</span><span><i style="background:var(--c-cell-low)"></i>−15% &lt; 偏差 ≤ −5%</span><span><i style="background:var(--c-cell-bad)"></i>−50% &lt; 偏差 ≤ −15%</span><span><i style="background:var(--c-cell-dead)"></i>0 电流 / 偏差 ≤ −50%</span><span><i style="background:var(--c-cell-sampled)"></i>已采样 · 待基线</span><span><i style="background:var(--c-cell-na)"></i>无数据</span><span><i class="ring"></i>A 级在办</span><span><i class="ringb"></i>B 级在办</span><span>点格子看单串详情</span></div>"""
 
-TEMPLATES = {"station.html": STATION, "heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
+PAGER = r"""{% macro pager(page, pages, total, base) %}
+{% if pages > 1 %}<div class="pager no-print">
+  {% if page > 1 %}<a class="btn sm" href="{{ base }}&page={{ page - 1 }}">← 上一页</a>{% endif %}
+  <span class="muted small">第 {{ page }} / {{ pages }} 页 · 共 {{ total }} 条</span>
+  {% if page < pages %}<a class="btn sm" href="{{ base }}&page={{ page + 1 }}">下一页 →</a>{% endif %}
+</div>{% endif %}
+{% endmacro %}"""
+
+TEMPLATES = {"station.html": STATION, "macros.html": PAGER, "heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
              "suspect.html": SUSPECT, "workorders.html": WORKORDERS, "workorder.html": WORKORDER, "report.html": REPORT}
 
 TEMPLATES["interval_reports.html"] = r"""{% extends "base.html" %}{% set active="interval_reports" %}{% block title %}周期简报{% endblock %}{% block body %}
