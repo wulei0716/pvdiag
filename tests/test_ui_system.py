@@ -53,3 +53,14 @@ def test_print_styles_and_buttons(tmp_path):
     css = html.split("<style>")[1].split("</style>")[0]
     assert "nav.side,.no-print,.top .right{display:none" in css
     assert "break-inside:avoid" in css
+
+
+def test_accessibility_landmarks_and_skip_link(tmp_path):
+    """键盘/读屏用户：跳转链接、导航地标、当前页 aria-current。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    client = TestClient(create_app(settings))
+    html = client.get("/calendar").text
+    assert 'href="#main"' in html and 'id="main"' in html
+    assert 'aria-label="主导航"' in html
+    assert html.count('aria-current="page"') == 1          # 只有当前页被标记

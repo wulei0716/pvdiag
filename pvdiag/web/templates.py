@@ -32,6 +32,8 @@ BASE = r"""<!doctype html>
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-size:var(--fs-md);line-height:1.55;font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
 a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+.skip{position:absolute;left:-9999px;top:0}
+.skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
 .layout{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
 nav.side{background:var(--panel);border-right:1px solid var(--line);padding:var(--sp-8) var(--sp-6);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:var(--sp-2)}
@@ -147,26 +149,27 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}d
 .alert{padding:8px 10px;border-radius:7px;background:var(--panel2);margin-bottom:6px;font-size:var(--fs-sm)}.alert b{color:var(--c-low)}
 @media (prefers-reduced-motion:no-preference){.btn,button{transition:background .12s}}
 </style></head><body>
+<a class="skip" href="#main">跳到主要内容</a>
 <div class="layout">
-<nav class="side">
+<nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
-  <a class="item {% if active=='overview' %}on{% endif %}" href="/overview">运行总览</a>
-  <a class="item {% if active=='index' %}on{% endif %}" href="/">今日看板</a>
-  <a class="item {% if active=='strings' %}on{% endif %}" href="/strings">组串热力图</a>
-  <a class="item {% if active=='calendar' %}on{% endif %}" href="/calendar">月度日历</a>
-  <a class="item {% if active=='timeline' %}on{% endif %}" href="/timeline">事件时间轴</a>
-  <a class="item {% if active=='funnel' %}on{% endif %}" href="/funnel">闭环漏斗</a>
-  <a class="item {% if active=='intervals' %}on{% endif %}" href="/intervals">15 分钟事件</a>
-  <a class="item {% if active=='interval_quality' %}on{% endif %}" href="/interval-quality">采集质量与验收</a>
-  <a class="item {% if active=='review' %}on{% endif %}" href="/review">复核队列 <span class="cnt {% if pending_n %}hot{% endif %}">{{ pending_n }}</span></a>
-  <a class="item {% if active=='wo' %}on{% endif %}" href="/workorders">工单 <span class="cnt">{{ draft_n }}</span></a>
-  <a class="item {% if active=='report' %}on{% endif %}" href="/reports">每日报告</a>
-  <a class="item {% if active=='interval_reports' %}on{% endif %}" href="/interval-reports">周期简报</a>
-  <a class="item {% if active=='autonomy' %}on{% endif %}" href="/autonomy">自主运行</a>
-  <a class="item {% if active=='health' %}on{% endif %}" href="/health">系统自检</a>
+  <a class="item {% if active=='overview' %}on{% endif %}"{% if active=='overview' %} aria-current="page"{% endif %} href="/overview">运行总览</a>
+  <a class="item {% if active=='index' %}on{% endif %}"{% if active=='index' %} aria-current="page"{% endif %} href="/">今日看板</a>
+  <a class="item {% if active=='strings' %}on{% endif %}"{% if active=='strings' %} aria-current="page"{% endif %} href="/strings">组串热力图</a>
+  <a class="item {% if active=='calendar' %}on{% endif %}"{% if active=='calendar' %} aria-current="page"{% endif %} href="/calendar">月度日历</a>
+  <a class="item {% if active=='timeline' %}on{% endif %}"{% if active=='timeline' %} aria-current="page"{% endif %} href="/timeline">事件时间轴</a>
+  <a class="item {% if active=='funnel' %}on{% endif %}"{% if active=='funnel' %} aria-current="page"{% endif %} href="/funnel">闭环漏斗</a>
+  <a class="item {% if active=='intervals' %}on{% endif %}"{% if active=='intervals' %} aria-current="page"{% endif %} href="/intervals">15 分钟事件</a>
+  <a class="item {% if active=='interval_quality' %}on{% endif %}"{% if active=='interval_quality' %} aria-current="page"{% endif %} href="/interval-quality">采集质量与验收</a>
+  <a class="item {% if active=='review' %}on{% endif %}"{% if active=='review' %} aria-current="page"{% endif %} href="/review">复核队列 <span class="cnt {% if pending_n %}hot{% endif %}">{{ pending_n }}</span></a>
+  <a class="item {% if active=='wo' %}on{% endif %}"{% if active=='wo' %} aria-current="page"{% endif %} href="/workorders">工单 <span class="cnt">{{ draft_n }}</span></a>
+  <a class="item {% if active=='report' %}on{% endif %}"{% if active=='report' %} aria-current="page"{% endif %} href="/reports">每日报告</a>
+  <a class="item {% if active=='interval_reports' %}on{% endif %}"{% if active=='interval_reports' %} aria-current="page"{% endif %} href="/interval-reports">周期简报</a>
+  <a class="item {% if active=='autonomy' %}on{% endif %}"{% if active=='autonomy' %} aria-current="page"{% endif %} href="/autonomy">自主运行</a>
+  <a class="item {% if active=='health' %}on{% endif %}"{% if active=='health' %} aria-current="page"{% endif %} href="/health">系统自检</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}</div>
 </nav>
-<main>{% block body %}{% endblock %}</main>
+<main id="main" tabindex="-1">{% block body %}{% endblock %}</main>
 </div>
 </body></html>"""
 
