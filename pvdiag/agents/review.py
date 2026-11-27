@@ -83,6 +83,8 @@ class ReviewAgent(Agent):
 
     @staticmethod
     def reject(store, suspect_id: str, reason: str = "其他", reviewer: str = "reviewer", note: str = "") -> None:
+        if store.scalar("SELECT 1 FROM suspects WHERE suspect_id=?", (suspect_id,)) is None:
+            raise KeyError(f"嫌疑 {suspect_id} 不存在")
         if reason not in REJECT_REASONS:
             reason = "其他" if not reason else reason
         store.execute("INSERT INTO reviews (suspect_id, reviewer, decision, true_cause, reject_reason, note, reviewed_at) VALUES (?,?,?,?,?,?,?)",

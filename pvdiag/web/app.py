@@ -372,7 +372,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         return {"station_id": sid, "day": str(day), "points": recs(frame)}
 
     @app.get("/review", response_class=HTMLResponse)
-    def review_list(station: Optional[str] = None, grade: Optional[str] = None, page: int = 1, per_page: int = 50):
+    def review_list(station: Optional[str] = None, grade: Optional[str] = None, page: int = 1,
+                    per_page: int = 50, bulk: int = 0):
         # 一次查询同时服务筛选与计数：queue() 内部要扫一遍全站"空输入"证据，调三次等于三倍代价
         everything = review_queue(station or None)
         counts = everything["grade"].value_counts().to_dict() if not everything.empty else {}
@@ -385,7 +386,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         base = f"/review?station={station or ''}&grade={grade or ''}"
         return render("review.html", rows=q.pipe(recs), station=station or "", grade=grade or "",
                       counts=counts, causes=CAUSE_CHOICES, reasons=REJECT_REASONS, stats=ReviewAgent.stats(store),
-                      page=page, pages=pages, total=total, base=base)
+                      page=page, pages=pages, total=total, base=base, bulk=bulk)
 
     def _reviewer(request: Request, reviewer: str) -> str:
         """复核人留痕：默认填 "web" 时记来源（反代用户头或 IP），别再让所有记录都是同一个 "web"。"""
@@ -393,6 +394,27 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             return reviewer[:64]
         return (request.headers.get("x-forwarded-user") or request.headers.get("x-remote-user")
                 or (request.client.host if request.client else "") or "web")[:64]
+
+    @app.post("/review/batch")
+    def review_batch(request: Request, action: str = Form(...), ids: List[str] = Form([]),
+                     true_cause: str = Form(""), reason: str = Form("其他"), note: str = Form(""),
+                     station: str = Form(""), grade: str = Form("")):
+        """批量确认/驳回：51 条排队时一条条点太慢，但要逐条写标注（不是批量覆盖）。"""
+        done = 0
+        who = _reviewer(request, "web")
+        for suspect_id in ids:
+            if store.scalar("SELECT 1 FROM suspects WHERE suspect_id=?", (suspect_id,)) is None:
+                continue
+            try:
+                if action == "confirm":
+                    ReviewAgent.confirm(store, suspect_id, true_cause or None, who, note)
+                else:
+                    ReviewAgent.reject(store, suspect_id, reason, who, note)
+                done += 1
+            except KeyError:
+                continue
+        back = f"/review?station={station}&grade={grade}&bulk={done}"
+        return RedirectResponse(back, status_code=303)
 
     @app.post("/review/{suspect_id}/confirm")
     def review_confirm(request: Request, suspect_id: str, true_cause: str = Form(""), note: str = Form(""),

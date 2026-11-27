@@ -106,6 +106,12 @@ tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--panel2)}
 td.id,.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-xs)}
 .neg{color:var(--c-fault);font-weight:600}.num{font-variant-numeric:tabular-nums;text-align:right}
 .muted{color:var(--muted)}.small{font-size:var(--fs-xs)}.dim{color:var(--dim)}
+.bulkbar{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-4) var(--sp-5);margin-bottom:var(--sp-5)}
+.bulkbar input[type=text]{min-width:180px}
+.bulkdone{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-md);
+  padding:var(--sp-3) var(--sp-4);margin:0 0 var(--sp-4);font-size:var(--fs-sm);color:var(--c-ok)}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .pager{display:flex;align-items:center;gap:var(--sp-3);justify-content:flex-end;margin-top:var(--sp-5);padding-top:var(--sp-4);border-top:1px solid var(--line)}
 .empty{color:var(--muted);padding:var(--sp-8) 0;text-align:center}
 .flow{display:flex;gap:var(--sp-4);align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
@@ -283,9 +289,21 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
   <div class="seg"><a href="/review?station={{station}}" class="{% if not grade %}on{% endif %}">全部 {{ counts.values()|sum }}</a>{% for g in ['A','B','C','D','E'] %}<a href="/review?station={{station}}&grade={{g}}" class="{% if g==grade %}on{% endif %}">{{g}} {{ counts.get(g,0) }}</a>{% endfor %}</div>
   <div class="seg"><a href="/review?grade={{grade}}" class="{% if not station %}on{% endif %}">全部电站</a>{% for s in stations %}<a href="/review?station={{s.station_id}}&grade={{grade}}" class="{% if s.station_id==station %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div>
  </div></div>
+{% if bulk %}<p class="bulkdone">已批量处理 {{ bulk }} 条</p>{% endif %}
+<form id="bulk" method="post" action="/review/batch" class="bulkbar no-print">
+  <input type="hidden" name="station" value="{{ station }}"><input type="hidden" name="grade" value="{{ grade }}">
+  <label class="small muted"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=this.checked)" aria-label="全选"> 全选</label>
+  <select name="action" aria-label="批量动作"><option value="confirm">批量确认</option><option value="reject">批量驳回（误报）</option></select>
+  <select name="true_cause" aria-label="确认原因">{% for c in causes %}<option value="{{c}}">{{c}}</option>{% endfor %}</select>
+  <select name="reason" aria-label="驳回原因">{% for r in reasons %}<option value="{{r}}">{{r}}</option>{% endfor %}</select>
+  <input type="text" name="note" placeholder="备注（可选）" aria-label="备注">
+  <button class="primary sm">应用到勾选项</button>
+  <span class="small muted">每条都会单独写标注记录，可追溯到人</span>
+</form>
 <section class="panel" style="padding:0;overflow:auto">
-<table><thead><tr><th>分级</th><th>对象</th><th class="num">偏差</th><th class="num">持续</th><th>规则 → AI 判定</th><th>首报</th><th>动作</th><th style="min-width:330px">复核</th></tr></thead><tbody>
+<table><thead><tr><th><span class="sr">选择</span></th><th>分级</th><th>对象</th><th class="num">偏差</th><th class="num">持续</th><th>规则 → AI 判定</th><th>首报</th><th>动作</th><th style="min-width:330px">复核</th></tr></thead><tbody>
 {% for r in rows %}<tr class="sev-{{r.grade}}">
+<td><input type="checkbox" name="ids" value="{{r.suspect_id}}" form="bulk" aria-label="选择 {{r.suspect_id}}"></td>
 <td><span class="grade g{{r.grade}}">{{r.grade}}</span></td>
 <td><a class="id" href="/suspect/{{r.suspect_id}}">{{ r.string_id if r.string_id else r.inverter_id ~ '（整机）' }}</a><div class="small muted">{{r.station_id}}{% if r.low_confidence %} · <span class="chip warn">低置信</span>{% endif %}</div></td>
 <td class="num {% if r.dev_today is not none and r.dev_today <= -0.05 %}neg{% endif %}">{{ r.dev_today|pct }}</td><td class="num">{{r.persist_days}} 天</td>
