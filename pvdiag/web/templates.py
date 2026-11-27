@@ -65,7 +65,7 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
   main{padding:0}
   body{background:#fff;color:#000}
   .panel,.kpi{border:1px solid #bbb;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
-  .panel{margin-bottom:10px}
+  .panel{margin-bottom:var(--sp-4)}
   a{color:inherit;text-decoration:none}
   th{position:static;background:#f2f2f2}
   table{font-size:var(--fs-2xs)}
@@ -106,8 +106,8 @@ tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--panel2)}
 td.id,.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-xs)}
 .neg{color:var(--c-fault);font-weight:600}.num{font-variant-numeric:tabular-nums;text-align:right}
 .muted{color:var(--muted)}.small{font-size:var(--fs-xs)}.dim{color:var(--dim)}
-.empty{color:var(--muted);padding:18px 0;text-align:center}
-.flow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
+.empty{color:var(--muted);padding:var(--sp-8) 0;text-align:center}
+.flow{display:flex;gap:var(--sp-4);align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
 .flow:last-child{border-bottom:0}
 .flow b{flex:0 0 22px;height:22px;border-radius:6px;background:var(--panel2);color:var(--acc);display:grid;place-items:center;font-size:var(--fs-xs)}
 /* 分级 / 状态 */
@@ -126,11 +126,11 @@ tr.sev-C td:first-child{box-shadow:inset 3px 0 0 var(--c-orient)}tr.sev-D td:fir
 .btn.primary,button.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
 .btn.ok,button.ok{background:var(--c-ok);border-color:var(--c-ok);color:#fff;font-weight:600}
 .btn.danger,button.danger{color:var(--c-fault);border-color:color-mix(in srgb,var(--c-fault) 50%,transparent);background:var(--panel)}
-.btn.sm,button.sm{padding:4px 9px;font-size:var(--fs-xs)}
+.btn.sm,button.sm{padding:var(--sp-1) 9px;font-size:var(--fs-xs)}
 select,input[type=text],input[type=date],textarea{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);font:inherit;font-size:var(--fs-sm)}
 textarea{width:100%;resize:vertical}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-form.inline{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+form.inline{display:inline-flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
 .seg a{padding:5px 11px;color:var(--muted);font-size:var(--fs-sm);border-right:1px solid var(--line)}.seg a:last-child{border-right:0}
 .seg a.on{background:var(--panel2);color:var(--ink);font-weight:600}.seg a:hover{text-decoration:none;color:var(--ink)}
@@ -139,16 +139,16 @@ svg.chart .t{font-size:var(--fs-xs);font-weight:600;fill:var(--ink)}svg.chart .a
 svg.chart .lg{font-size:var(--fs-2xs);fill:var(--muted)}svg.chart .grid{stroke:var(--line)}svg.chart .axis{stroke:var(--dim)}
 svg.heat .ax{font-size:var(--fs-2xs);fill:var(--muted)}svg.heat .lb{font-size:var(--fs-xs);fill:var(--ink)}svg.heat .cell-void{fill:none;stroke:var(--line);stroke-dasharray:2 2}
 svg.heat a rect:hover{stroke:var(--focus);stroke-width:2.5}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-xs);color:var(--muted);align-items:center}
+.legend{display:flex;gap:var(--sp-6);flex-wrap:wrap;font-size:var(--fs-xs);color:var(--muted);align-items:center}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
 .legend i.ring{background:none;border:2px solid var(--c-fault)}.legend i.ringb{background:none;border:2px solid var(--c-low)}
 /* 解释块 */
-.why{background:color-mix(in srgb,var(--c-ok) 9%,var(--panel));border-left:3px solid var(--c-ok);padding:10px 14px;border-radius:0 8px 8px 0;line-height:1.65}
-dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;min-width:0}
-.sticky-actions{background:var(--panel2);border-top:1px solid var(--line);padding:12px 18px;margin:16px -18px -16px;border-radius:0 0 10px 10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.wo-body h3{font-size:var(--fs-md);margin:14px 0 6px}.wo-body ul,.wo-body ol{margin:4px 0 8px 20px}.wo-body p{margin:4px 0}
-.station-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 8px}.station-head h3{margin:0;font-size:var(--fs-md)}
-.alert{padding:8px 10px;border-radius:7px;background:var(--panel2);margin-bottom:6px;font-size:var(--fs-sm)}.alert b{color:var(--c-low)}
+.why{background:color-mix(in srgb,var(--c-ok) 9%,var(--panel));border-left:3px solid var(--c-ok);padding:var(--sp-4) 14px;border-radius:0 8px 8px 0;line-height:1.65}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;margin:0}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;min-width:0}
+.sticky-actions{background:var(--panel2);border-top:1px solid var(--line);padding:var(--sp-5) 18px;margin:var(--sp-7) -18px -16px;border-radius:0 0 10px 10px;display:flex;gap:var(--sp-4);flex-wrap:wrap;align-items:center}
+.wo-body h3{font-size:var(--fs-md);margin:var(--sp-6) 0 6px}.wo-body ul,.wo-body ol{margin:var(--sp-1) 0 8px 20px}.wo-body p{margin:var(--sp-1) 0}
+.station-head{display:flex;align-items:baseline;gap:var(--sp-5);flex-wrap:wrap;margin:0 0 8px}.station-head h3{margin:0;font-size:var(--fs-md)}
+.alert{padding:var(--sp-3) 10px;border-radius:7px;background:var(--panel2);margin-bottom:var(--sp-2);font-size:var(--fs-sm)}.alert b{color:var(--c-low)}
 @media (prefers-reduced-motion:no-preference){.btn,button{transition:background .12s}}
 </style></head><body>
 <a class="skip" href="#main">跳到主要内容</a>
@@ -194,10 +194,10 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
 </div>
 
 <div class="grid cols-3-1" style="align-items:start">
-<div class="grid" style="gap:16px;align-content:start">
+<div class="grid" style="gap:var(--sp-7);align-content:start">
  {% for h in heat %}
  <section class="panel">
-  <div class="station-head"><h3>{{ h.name }}</h3>
+  <div class="station-head"><h3><a href="/station/{{ h.station_id }}">{{ h.name }}</a></h3>
    <span class="chip {% if h.weather.get('weather_tag')=='clear' %}ok{% elif h.weather.get('weather_tag')=='cloudy' %}warn{% endif %}">{{ h.weather.get('weather_tag')|wcn }}{% if h.weather.get('noon_power') %} · 中午 {{ h.weather.noon_power|num(0) }} kW / 峰值参考 {{ h.weather.peak_ref|num(0) }} kW{% endif %}</span>
    <span class="muted small">{% if h.sample_date %}{{ h.sample_date }} · {% endif %}{{ h.n_sampled }}/{{ h.n_strings }} 路有采样{% if h.n_cold %} · 冷启动 {{ h.n_cold }} 路{% elif h.n_sampled and not h.n_baselined %} · 待建立基线{% endif %}{% if h.n_unused %} · 空端口 {{ h.n_unused }}{% endif %} · 在办案例 {{ h.n_cases }}{% if h.n_dead %} · 0 电流 {{ h.n_dead }}{% endif %}</span>
    <a class="small" style="margin-left:auto" href="/strings?station={{h.station_id}}">放大 →</a></div>
@@ -207,16 +207,16 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
 {% include "heatmap_legend.html" %}
 
  <section class="panel"><h2>损失台账 <span class="hint">未修复案例累计电费，驱动派单优先级</span></h2>
-  <div class="grid cols-2"><div><div class="small muted" style="margin-bottom:6px">按电站</div>{{ loss_svg|safe }}</div><div><div class="small muted" style="margin-bottom:6px">按案例（前 8）</div>{{ case_svg|safe }}</div></div>
+  <div class="grid cols-2"><div><div class="small muted" style="margin-bottom:var(--sp-2)">按电站</div>{{ loss_svg|safe }}</div><div><div class="small muted" style="margin-bottom:var(--sp-2)">按案例（前 8）</div>{{ case_svg|safe }}</div></div>
  </section>
 </div>
 
-<div class="grid" style="gap:16px;align-content:start">
+<div class="grid" style="gap:var(--sp-7);align-content:start">
  <section class="panel"><h2>待复核 <span class="hint">按严重度排序</span></h2>
   {% if todo %}<table><tbody>{% for r in todo %}<tr class="sev-{{r.grade}}"><td><span class="grade g{{r.grade}}">{{r.grade}}</span></td>
   <td><a class="id" href="/suspect/{{r.suspect_id}}">{{ r.string_id or r.inverter_id ~ '（整机）' }}</a><div class="small muted">{{ r.ai_cause or r.rule_cause }}</div></td>
   <td class="num {% if r.dev_today is not none and r.dev_today < -0.05 %}neg{% endif %}">{{ r.dev_today|pct }}</td></tr>{% endfor %}</tbody></table>
-  <p style="margin:10px 0 0"><a class="btn sm" href="/review">进入复核队列</a></p>
+  <p style="margin:var(--sp-4) 0 0"><a class="btn sm" href="/review">进入复核队列</a></p>
   {% else %}<p class="empty">队列为空</p>{% endif %}
  </section>
  <section class="panel"><h2>工单 <span class="hint">草稿需人工确认发送</span></h2>
@@ -226,7 +226,7 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
  </section>
  <section class="panel"><h2>系统状态</h2>
   {% if report.agents %}<table><tbody>{% for k,v in report.agents.items() %}<tr><td class="id">{{k}}</td><td><span class="chip {% if v.status=='ok' %}ok{% elif v.status=='fail' %}bad{% else %}warn{% endif %}">{{v.status}}</span></td><td class="small muted">{{v.summary}}</td></tr>{% endfor %}</tbody></table>{% endif %}
-  {% if board.get('model') %}<p class="small muted" style="margin:10px 0 0">判定模型 {{ board.model.active }} · 标注 {{ board.model.n_labels }}/{{ board.model.min_labels_for_ml }} 条 · 自动派单门控 {{ '已通过' if board.get('auto_dispatch_gate',{}).get('passed') else '未通过（' ~ board.get('auto_dispatch_gate',{}).get('reason','') ~ '）' }}</p>{% endif %}
+  {% if board.get('model') %}<p class="small muted" style="margin:var(--sp-4) 0 0">判定模型 {{ board.model.active }} · 标注 {{ board.model.n_labels }}/{{ board.model.min_labels_for_ml }} 条 · 自动派单门控 {{ '已通过' if board.get('auto_dispatch_gate',{}).get('passed') else '未通过（' ~ board.get('auto_dispatch_gate',{}).get('reason','') ~ '）' }}</p>{% endif %}
   {% for a in alerts %}<div class="alert"><b>{{a.source}}</b> {{a.message}}</div>{% endfor %}
  </section>
 </div>
@@ -239,8 +239,8 @@ STRINGS = r"""{% extends "base.html" %}{% set active='strings' %}{% block title 
   <div class="seg"><a href="/strings?d={{date}}" class="{% if not station %}on{% endif %}">全部</a>{% for s in stations %}<a href="/strings?station={{s.station_id}}&d={{date}}" class="{% if station==s.station_id %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div>
   <form class="inline" method="get"><input type="hidden" name="station" value="{{station}}"><select name="d" onchange="this.form.submit()">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form>
  </div></div>
-{% for h in heat %}<section class="panel" style="margin-bottom:16px">
- <div class="station-head"><h3>{{ h.name }}</h3><span class="chip {% if h.weather.get('weather_tag')=='clear' %}ok{% elif h.weather.get('weather_tag')=='cloudy' %}warn{% endif %}">{{ h.weather.get('weather_tag')|wcn }}</span><span class="muted small">{% if h.sample_date %}{{ h.sample_date }} · {% endif %}{{ h.n_sampled }}/{{ h.n_strings }} 路有采样{% if h.n_cold %} · 冷启动 {{ h.n_cold }} 路{% elif h.n_sampled and not h.n_baselined %} · 待建立基线{% endif %}{% if h.n_unused %} · 空端口 {{ h.n_unused }}{% endif %} · {{ h.inverters|length }} 台逆变器 · 在办案例 {{ h.n_cases }}</span></div>
+{% for h in heat %}<section class="panel" style="margin-bottom:var(--sp-7)">
+ <div class="station-head"><h3><a href="/station/{{ h.station_id }}">{{ h.name }}</a></h3><span class="chip {% if h.weather.get('weather_tag')=='clear' %}ok{% elif h.weather.get('weather_tag')=='cloudy' %}warn{% endif %}">{{ h.weather.get('weather_tag')|wcn }}</span><span class="muted small">{% if h.sample_date %}{{ h.sample_date }} · {% endif %}{{ h.n_sampled }}/{{ h.n_strings }} 路有采样{% if h.n_cold %} · 冷启动 {{ h.n_cold }} 路{% elif h.n_sampled and not h.n_baselined %} · 待建立基线{% endif %}{% if h.n_unused %} · 空端口 {{ h.n_unused }}{% endif %} · {{ h.inverters|length }} 台逆变器 · 在办案例 {{ h.n_cases }}</span></div>
  {{ h.svg|safe }}
 </section>{% else %}<section class="panel"><p class="empty">无数据</p></section>{% endfor %}
 {% include "heatmap_legend.html" %}
@@ -255,7 +255,7 @@ STRING = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %
  <section class="panel"><h2>当日电流曲线 <span class="hint">实线 = 该串，虚线 = 同群组中位</span></h2>{{ chart_svg|safe }}</section>
  <section class="panel"><h2>互比偏差趋势 <span class="hint">近 45 天，仅晴好天参与判定</span></h2>{{ trend_svg|safe }}</section>
 </div>
-<div class="grid cols-2" style="margin-top:16px">
+<div class="grid cols-2" style="margin-top:var(--sp-7)">
  <section class="panel"><h2>档案</h2>
   <dl class="kv"><dt>串长 / 组件</dt><dd>{{ prof.n_modules }} 块 × {{ prof.module_model or '—' }} {{ prof.module_wp|num(0) }} W（Vmp {{ prof.module_vmp|num(1) }} V · Imp {{ prof.module_imp|num(2) }} A）</dd>
   <dt>朝向 / 倾角</dt><dd>{{ prof.azimuth|num(0) }}° / {{ prof.tilt|num(0) }}°</dd><dt>MPPT</dt><dd>{{ prof.mppt }}</dd>
@@ -264,12 +264,12 @@ STRING = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %
   {% if bl %}<dt>基线</dt><dd>自身基线比 {{ bl.baseline_ratio|num(3) }}（{{ bl.baseline_n }} 个晴好天{% if bl.cold_start %}，冷启动{% endif %}）· 群组 {{ bl.group_n }} 串 · 相对自身 {{ bl.dev_vs_own|pct }}</dd>
   <dt>持续度</dt><dd>≤-5% 连续 {{ bl.persist_days_5 }} 天 · ≤-3% 连续 {{ bl.persist_days_3 }} 天{% if bl.first_breach_date %} · 首次跌破 {{ bl.first_breach_date }}{% endif %}</dd>{% endif %}
   <dt>备注</dt><dd>{{ prof.notes or '—' }}</dd></dl>
-  {% if events %}<h2 style="margin-top:14px">事件 <span class="hint">基线自事件日分段重置</span></h2><table><tbody>{% for e in events %}<tr><td>{{e.event_date}}</td><td>{{e.event_type}}</td><td class="small muted">{{e.notes}}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if events %}<h2 style="margin-top:var(--sp-6)">事件 <span class="hint">基线自事件日分段重置</span></h2><table><tbody>{% for e in events %}<tr><td>{{e.event_date}}</td><td>{{e.event_type}}</td><td class="small muted">{{e.notes}}</td></tr>{% endfor %}</tbody></table>{% endif %}
  </section>
  <section class="panel"><h2>案例</h2>
   {% if cases %}<table><thead><tr><th>分级</th><th>案例</th><th>原因</th><th>状态</th></tr></thead><tbody>{% for c in cases %}<tr class="sev-{{c.grade}}"><td><span class="grade g{{c.grade}}">{{c.grade}}</span></td><td><a class="id" href="/suspect/{{c.suspect_id}}">{{c.suspect_id}}</a><div class="small muted">{{c.first_date}} → {{c.date}} · 持续 {{c.persist_days}} 天</div></td><td>{{ c.ai_cause or c.rule_cause }}</td><td><span class="chip">{{ c.status|cn }}</span></td></tr>{% endfor %}</tbody></table>
   {% else %}<p class="empty">该串没有过嫌疑案例</p>{% endif %}
-  {% if sigs %}<h2 style="margin-top:14px">近 10 日签名</h2><table><thead><tr><th>日期</th><th>天气</th><th class="num">比值均值</th><th class="num">标准差</th><th>凹陷</th><th class="num">电压偏差</th></tr></thead><tbody>
+  {% if sigs %}<h2 style="margin-top:var(--sp-6)">近 10 日签名</h2><table><thead><tr><th>日期</th><th>天气</th><th class="num">比值均值</th><th class="num">标准差</th><th>凹陷</th><th class="num">电压偏差</th></tr></thead><tbody>
   {% for g in sigs %}<tr><td>{{g.date}}</td><td>{{g.weather_tag|wcn}}</td><td class="num">{{g.ratio_mean|num(3)}}</td><td class="num">{{g.ratio_std|num(3)}}</td><td>{% if g.dip_depth %}{{g.dip_start}}–{{g.dip_end}} 深 {{(g.dip_depth*100)|num(0)}}%{% else %}—{% endif %}</td><td class="num">{{g.voltage_offset|pct}}</td></tr>{% endfor %}</tbody></table>{% endif %}
  </section>
 </div>
@@ -291,11 +291,11 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 <td class="small">{{r.first_date}}</td><td class="small">{{r.action or '—'}}</td>
 <td><form class="inline" method="post" action="/review/{{r.suspect_id}}/confirm"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
 <select name="true_cause" aria-label="真实原因"><option value="">原因同判定</option>{% for c in causes %}<option>{{c}}</option>{% endfor %}</select><button class="ok sm">确认异常</button></form>
-<form class="inline" method="post" action="/review/{{r.suspect_id}}/reject" style="margin-top:4px"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
+<form class="inline" method="post" action="/review/{{r.suspect_id}}/reject" style="margin-top:var(--sp-1)"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
 <select name="reason" aria-label="驳回原因">{% for x in reasons %}<option>{{x}}</option>{% endfor %}</select><button class="danger sm">驳回</button></form></td>
 </tr>{% else %}<tr><td colspan="8" class="empty">队列为空。下一次巡检后新的嫌疑会出现在这里。</td></tr>{% endfor %}</tbody></table>
 </section>
-<p class="small muted" style="margin-top:10px">确认 = 真实异常（可改原因）；驳回 = 误报（选原因）。两者都写入标注库，是 AI 模型的训练数据。近 30 天已复核 {{ stats.n_reviewed }} 条{% if stats.confirm_rate is not none %}，确认率 {{ (stats.confirm_rate*100)|num(0) }}%{% endif %}。</p>
+<p class="small muted" style="margin-top:var(--sp-4)">确认 = 真实异常（可改原因）；驳回 = 误报（选原因）。两者都写入标注库，是 AI 模型的训练数据。近 30 天已复核 {{ stats.n_reviewed }} 条{% if stats.confirm_rate is not none %}，确认率 {{ (stats.confirm_rate*100)|num(0) }}%{% endif %}。</p>
 {% endblock %}"""
 
 STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title %}{{ st.name or st.station_id }}{% endblock %}{% block body %}
@@ -312,7 +312,7 @@ STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title 
   <div class="panel"><h2>近 30 天每日损失<span class="hint">缺口 = 该日无晴好天数据</span></h2>{{ chart_loss | safe }}</div>
   <div class="panel"><h2>在办案例：原因分布</h2>{{ chart_cause | safe }}</div>
 </section>
-<section class="grid cols-2" style="margin-top:16px">
+<section class="grid cols-2" style="margin-top:var(--sp-7)">
   <div class="panel"><h2>逆变器<span class="hint">最新机间互比偏差</span></h2>
     <table><thead><tr><th>逆变器</th><th>串数</th><th>在办</th><th>最新偏差</th><th>天气</th></tr></thead><tbody>
     {% for i in inverters %}<tr><td class="id">{{ i.inverter_id }}</td><td class="num">{{ i.n }}</td>
@@ -334,7 +334,7 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
  <div class="right"><span class="chip {% if s.status in ['confirmed','dispatched'] %}info{% elif s.status=='rejected' %}bad{% elif s.status=='closed' %}ok{% else %}warn{% endif %}">{{ s.status|cn }}</span>
  {% if s.string_id %}<a class="btn sm" href="/string/{{s.string_id}}">单串详情</a>{% endif %}<a class="btn sm" href="/review">← 队列</a>{% if next_id %}<a class="btn sm" href="/suspect/{{next_id}}">下一条 →</a>{% endif %}</div></div>
 
-<div class="panel" style="margin-bottom:12px"><h2>判定链路<span class="hint">规则说的 → 模型说的 → 最后怎么处理（分歧显式标出来）</span></h2>
+<div class="panel" style="margin-bottom:var(--sp-5)"><h2>判定链路<span class="hint">规则说的 → 模型说的 → 最后怎么处理（分歧显式标出来）</span></h2>
  <div class="small">
   ① <b>规则</b>：<span class="grade g{{s.grade}}">{{s.grade}}</span> {{ s.rule_cause }}
     {% if s.dev_today is not none %}（偏差 {{ '%.1f%%' % (s.dev_today * 100) }}，持续 {{ s.persist_days }} 天）{% endif %}
@@ -344,7 +344,7 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
     {% if s.get('ai_cause') and s.get('ai_cause') != s.rule_cause %}<span class="chip warn">与规则不一致</span>{% endif %}
   &nbsp;→&nbsp; ③ <b>动作</b>：{{ s.get('action') or '—' }}
  </div>
- {% if proba %}<div class="small muted" style="margin-top:6px">模型概率：
+ {% if proba %}<div class="small muted" style="margin-top:var(--sp-2)">模型概率：
    {% for k, v in proba.items() %}{{ k }} {{ '%.0f%%' % (v * 100) }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 </div>
 
@@ -353,12 +353,12 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
  <section class="panel"><h2>当日电流曲线 <span class="hint">{% if s.scope=='inverter' %}该逆变器各串{% else %}实线 = 该串，虚线 = 同群组中位{% endif %}</span></h2>{{ chart_svg|safe }}</section>
  <section class="panel"><h2>互比偏差趋势 <span class="hint">近 45 天，仅晴好天参与判定</span></h2>{{ trend_svg|safe }}</section>
 </div>
-<div class="grid cols-2" style="margin-top:16px">
+<div class="grid cols-2" style="margin-top:var(--sp-7)">
 <section class="panel"><h2>判定</h2>
  <p class="why" style="margin:0 0 12px">{{ s.explanation or '尚无 AI 判定（等待下一次巡检）' }}</p>
  <details {% if analysis and analysis.source != 'template' %}open{% endif %} style="margin:0 0 12px"><summary class="small muted" style="cursor:pointer">分析助手 <span class="chip {% if analysis.source.startswith('llm') %}ok{% else %}{% endif %}">{{ '大模型 ' ~ analysis.source[4:] if analysis.source.startswith('llm') else '模板（未配置大模型）' }}</span></summary>
-  <div class="small" style="white-space:pre-wrap;line-height:1.7;margin-top:8px">{{ analysis.text }}</div>
- <div class="panel" style="margin:12px 0;background:var(--panel2)"><h2>预测与经验<span class="hint">数据说话，不是猜</span></h2>
+  <div class="small" style="white-space:pre-wrap;line-height:1.7;margin-top:var(--sp-3)">{{ analysis.text }}</div>
+ <div class="panel" style="margin:var(--sp-5) 0;background:var(--panel2)"><h2>预测与经验<span class="hint">数据说话，不是猜</span></h2>
   {% if advice and advice.trend %}
   <p class="small" style="margin:0 0 8px"><b>趋势</b>：
    {% if advice.trend.eta_days is not none %}按近 {{ advice.trend.n }} 个晴好天回归，偏差正以 <b>{{ '%.2f' % (advice.trend.slope_pct_per_day or 0) }}%/天</b> 变化，
@@ -369,11 +369,11 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
    {% for a in advice.actions %}<span class="chip">{{ a.action }} ×{{ a.n }}</span> {% endfor %}</p>{% endif %}
   {% if advice and advice.causes %}<p class="small" style="margin:0"><b>被人工纠正后的真实原因</b>：
    {% for c in advice.causes %}<span class="chip warn">{{ c.cause }} ×{{ c.n }}</span> {% endfor %}</p>{% endif %}
-  {% if advice and advice.similar %}<p class="small" style="margin:6px 0 0"><b>历史相似案例</b>：
+  {% if advice and advice.similar %}<p class="small" style="margin:var(--sp-2) 0 0"><b>历史相似案例</b>：
    {% for c in advice.similar %}<span class="chip" title="距离 {{ c.dist }}">{{ c.string_id }} · {{ c.date }} · {{ '%.1f%%' % (c.dev * 100) }} → {{ c.outcome }}{% if c.true_cause and c.true_cause != c.rule_cause %}（{{ c.true_cause }}）{% endif %}</span> {% endfor %}</p>{% endif %}
   {% if not (advice and advice.trend) and not (advice and advice.actions) %}<p class="small muted">还没有足够的历史样本</p>{% endif %}
  </div>
-  <form class="inline" method="post" action="/suspect/{{s.suspect_id}}/ask" style="margin-top:8px"><input type="text" name="question" placeholder="追问：损失多少 / 为什么这样判 / 同类历史 / 现场怎么办" style="min-width:320px" required><button class="sm">问</button></form>
+  <form class="inline" method="post" action="/suspect/{{s.suspect_id}}/ask" style="margin-top:var(--sp-3)"><input type="text" name="question" placeholder="追问：损失多少 / 为什么这样判 / 同类历史 / 现场怎么办" style="min-width:320px" required><button class="sm">问</button></form>
   {% for q in qa %}<div class="alert small" style="white-space:pre-wrap">{{ q.note }}</div>{% endfor %}
  </details>
  <dl class="kv">
@@ -403,7 +403,7 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
   <dt>已知遮挡</dt><dd>{% if prof.known_shading %}是 — {{ prof.shading_note or '' }}{% else %}否{% endif %}</dd>
   <dt>互比群组</dt><dd class="id small">{{prof.group_key}}</dd><dt>备注</dt><dd>{{prof.notes or '—'}}</dd></dl>
  {% else %}<p class="muted">机间互比发现整机参照偏低：各串中位电流 / 组件 Imp 低于站内其它逆变器。优先查 MPPT 告警与限功率设置。</p>{% endif %}
- {% if reviews %}<h2 style="margin-top:14px">复核记录</h2><table><tbody>{% for r in reviews %}<tr><td class="small muted">{{r.reviewed_at[:16]}}</td><td>{{r.reviewer}}</td><td><b>{{ {'confirm':'确认','modify':'确认并改原因','reject':'驳回','auto_close':'自愈关闭'}.get(r.decision, r.decision) }}</b></td><td>{{r.true_cause or ''}} {{r.reject_reason or ''}}</td><td class="small muted">{{r.note or ''}}</td></tr>{% endfor %}</tbody></table>{% endif %}
+ {% if reviews %}<h2 style="margin-top:var(--sp-6)">复核记录</h2><table><tbody>{% for r in reviews %}<tr><td class="small muted">{{r.reviewed_at[:16]}}</td><td>{{r.reviewer}}</td><td><b>{{ {'confirm':'确认','modify':'确认并改原因','reject':'驳回','auto_close':'自愈关闭'}.get(r.decision, r.decision) }}</b></td><td>{{r.true_cause or ''}} {{r.reject_reason or ''}}</td><td class="small muted">{{r.note or ''}}</td></tr>{% endfor %}</tbody></table>{% endif %}
 </section>
 </div>
 {% endblock %}"""
@@ -419,7 +419,7 @@ WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}
 <td>{% if w.status in ['draft','reopened'] and not (w.dispatch_result or '').startswith('known:') %}<form class="inline" method="post" action="/workorder/{{w.wo_id}}/send"><button class="primary sm">确认发送</button></form>{% else %}<a class="btn sm" href="/workorder/{{w.wo_id}}">查看</a>{% endif %}</td></tr>
 {% else %}<tr><td colspan="8" class="empty">还没有工单。复核确认的异常和高置信 A/B 级会自动生成草稿。</td></tr>{% endfor %}</tbody></table>
 </section>
-<p class="small muted" style="margin-top:10px">优先级 = 日损失电量 × 电价 × 预计持续天数 ÷ 修复成本；同屋面多串合并为一张区域工单。</p>
+<p class="small muted" style="margin-top:var(--sp-4)">优先级 = 日损失电量 × 电价 × 预计持续天数 ÷ 修复成本；同屋面多串合并为一张区域工单。</p>
 {% endblock %}"""
 
 WORKORDER = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}{{ wo.wo_id }}{% endblock %}{% block body %}
@@ -427,16 +427,16 @@ WORKORDER = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}{
  <div class="right"><span class="chip {% if wo.status=='draft' %}warn{% elif wo.status=='verified' %}ok{% elif wo.status=='reopened' %}bad{% elif wo.status=='sent' %}info{% endif %}">{{ wo.status|cn }}</span><span class="small muted">{{ wo.channel }} {{ wo.dispatch_result or '' }}</span><a class="btn sm" href="/workorders">← 工单</a></div></div>
 <div class="grid cols-2">
  <section class="panel wo-body">{{ body_html|safe }}
-  <p class="small muted" style="margin-top:12px">涉及案例：{% for s in suspect_ids %}<a class="id" href="/suspect/{{s}}">{{s}}</a> {% endfor %}</p></section>
+  <p class="small muted" style="margin-top:var(--sp-5)">涉及案例：{% for s in suspect_ids %}<a class="id" href="/suspect/{{s}}">{{s}}</a> {% endfor %}</p></section>
  <section class="panel">
   {% if wo.dispatch_result == 'known:pending' %}<h2>自动派发</h2><p class="muted small">工单已生成，等待对应电站负责人群可用，并需有本次巡检的有效判定。</p>
   {% elif wo.dispatch_result in ['known:sending','known:delivery_unknown'] %}<h2>自动派发</h2><p class="muted small">企业微信送达状态待核对。</p>
   {% elif wo.status in ['draft','reopened'] %}<h2>派发</h2><p class="muted small">渠道 {{ wo.channel }}（dryrun 写入 data/outbox/；配置企业微信 webhook 后直接推送到群）。</p>
-  <form method="post" action="/workorder/{{wo.wo_id}}/send"><button class="primary">确认发送工单</button></form><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">{% endif %}
+  <form method="post" action="/workorder/{{wo.wo_id}}/send"><button class="primary">确认发送工单</button></form><hr style="border:0;border-top:1px solid var(--line);margin:var(--sp-7) 0">{% endif %}
   {% if wo.status in ['sent','reopened','draft'] %}<h2>现场结果回填</h2>
-  <form method="post" action="/workorder/{{wo.wo_id}}/close" class="grid" style="gap:10px">
+  <form method="post" action="/workorder/{{wo.wo_id}}/close" class="grid" style="gap:var(--sp-4)">
    <label>实际原因<br><input type="text" name="field_cause" required placeholder="如：MC4 接头烧蚀" style="width:100%"></label>
-   <div class="grid cols-2" style="gap:10px"><label>处理动作<br><select name="field_action" style="width:100%">{% for a in ['维修','清洗','更换','重接线','换逆变器','无需处理'] %}<option>{{a}}</option>{% endfor %}</select></label>
+   <div class="grid cols-2" style="gap:var(--sp-4)"><label>处理动作<br><select name="field_action" style="width:100%">{% for a in ['维修','清洗','更换','重接线','换逆变器','无需处理'] %}<option>{{a}}</option>{% endfor %}</select></label>
    <label>处理日期<br><input type="date" name="done_date" style="width:100%"></label></div>
    <label>备注<br><textarea name="note" rows="3" placeholder="若为巡检发现而系统未报，请写明“漏报”，用于统计漏报率"></textarea></label>
    <button class="ok">回填并登记事件</button>
@@ -452,20 +452,20 @@ REPORT = r"""{% extends "base.html" %}{% set active='report' %}{% block title %}
  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><form class="inline no-print" method="get" action="/reports" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form></div></div>
 {% if not r %}<section class="panel"><p class="empty">还没有报告。运行 <code>pvdiag run</code> 后生成。</p></section>{% else %}
 <div class="grid cols-3-1">
-<div class="grid" style="gap:16px">
+<div class="grid" style="gap:var(--sp-7)">
  <section class="panel"><h2>嫌疑清单 <span class="hint">{{ r.suspects|length }} 条</span></h2>
   <table><thead><tr><th>分级</th><th>对象</th><th class="num">偏差</th><th class="num">持续</th><th>规则 → AI</th><th>动作</th><th>状态</th></tr></thead><tbody>
   {% for s in r.suspects %}<tr class="sev-{{s.grade}}"><td><span class="grade g{{s.grade}}">{{s.grade}}</span></td><td><a class="id" href="/suspect/{{s.suspect_id}}">{{ s.string_id if s.string_id else s.inverter_id ~ '（整机）' }}</a></td>
   <td class="num">{{ s.dev_today|pct }}</td><td class="num">{{s.persist_days}} 天</td><td>{{s.rule_cause}} → {{ s.ai_cause or '—' }} {{ (s.confidence*100)|num(0) ~ '%' if s.confidence is not none else '' }}</td><td class="small">{{s.action or '—'}}</td><td><span class="chip">{{ s.status|cn }}</span></td></tr>
   {% else %}<tr><td colspan="7" class="empty">当日无嫌疑</td></tr>{% endfor %}</tbody></table>
-  {% if r.suspects %}<details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">判定依据（为什么）</summary><ul class="small" style="margin:8px 0 0 18px;line-height:1.7">{% for s in r.suspects if s.explanation %}<li><b class="id">{{ s.string_id or s.inverter_id }}</b>：{{ s.explanation }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if r.suspects %}<details style="margin-top:var(--sp-4)"><summary class="small muted" style="cursor:pointer">判定依据（为什么）</summary><ul class="small" style="margin:var(--sp-3) 0 0 18px;line-height:1.7">{% for s in r.suspects if s.explanation %}<li><b class="id">{{ s.string_id or s.inverter_id }}</b>：{{ s.explanation }}</li>{% endfor %}</ul></details>{% endif %}
  </section>
  {% if r.region and r.region.packages %}<section class="panel"><h2>区域任务包 <span class="hint">该去哪修什么</span></h2><table><thead><tr><th>电站 / 区域</th><th class="num">串数</th><th>原因</th><th class="num">损失/天</th><th class="num">优先级</th></tr></thead><tbody>
   {% for p in r.region.packages %}<tr><td>{{p.station_id}} · {{p.roof_area}}</td><td class="num">{{p.n_strings}}</td><td class="small">{% for k,v in p.causes.items() %}{{k}} {{v}}{% if not loop.last %} · {% endif %}{% endfor %}</td><td class="num">{{p.loss_kwh_per_day|num(1)}} kWh</td><td class="num">{{p.priority}}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
  {% if r.region and r.region.dust_candidates %}<section class="panel"><h2>清洗建议 <span class="hint">积灰签名：慢渐变 + 雨后恢复</span></h2><table><tbody>{% for d in r.region.dust_candidates %}<tr><td class="id">{{d.string_id}}</td><td>{{d.pattern}}</td><td class="num">{{ d.dev_now|pct }}</td><td class="small muted">{{d.advice}}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
 </div>
-<div class="grid" style="gap:16px;align-content:start">
- <section class="panel"><h2>天气 / 晴好天判定</h2>{% for w in r.weather %}<div style="margin-bottom:6px"><b>{{w.station_id}}</b> <span class="chip {% if w.weather_tag=='clear' %}ok{% elif w.weather_tag=='cloudy' %}warn{% endif %}">{{ w.weather_tag|wcn }}</span> <span class="small muted">中午 {{ w.noon_power|num(0) }} kW / 峰值参考 {{ w.peak_ref|num(0) }} kW</span></div>{% endfor %}</section>
+<div class="grid" style="gap:var(--sp-7);align-content:start">
+ <section class="panel"><h2>天气 / 晴好天判定</h2>{% for w in r.weather %}<div style="margin-bottom:var(--sp-2)"><b>{{w.station_id}}</b> <span class="chip {% if w.weather_tag=='clear' %}ok{% elif w.weather_tag=='cloudy' %}warn{% endif %}">{{ w.weather_tag|wcn }}</span> <span class="small muted">中午 {{ w.noon_power|num(0) }} kW / 峰值参考 {{ w.peak_ref|num(0) }} kW</span></div>{% endfor %}</section>
  <section class="panel"><h2>智能体运行</h2><table><tbody>{% for k,v in r.agents.items() %}<tr><td class="id">{{k}}</td><td><span class="chip {% if v.status=='ok' %}ok{% elif v.status=='fail' %}bad{% else %}warn{% endif %}">{{v.status}}</span></td><td class="small muted">{{v.summary}}</td></tr>{% endfor %}</tbody></table></section>
  {% if r.loss and r.loss.totals %}<section class="panel"><h2>损失台账</h2><div class="kpi low" style="border:0;padding:0"><div class="v">{{ r.loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复 ≈ {{ r.loss.totals.lost_kwh|num(0) }} kWh</div></div></section>{% endif %}
  {% if r.review and r.review.advice %}<section class="panel"><h2>阈值调优建议</h2><p class="small">{{ r.review.advice }}</p></section>{% endif %}
@@ -477,7 +477,7 @@ REPORT = r"""{% extends "base.html" %}{% set active='report' %}{% block title %}
 AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block title %}自主运行{% endblock %}{% block body %}
 <div class="top"><h1>自主运行</h1><span class="sub">系统自己在调什么、为什么、怎么撤回</span></div>
 <div class="grid cols-3-1">
-<div class="grid" style="gap:16px">
+<div class="grid" style="gap:var(--sp-7)">
  <section class="panel"><h2>派单门控 <span class="hint">配置 {{ cfg_mode }} · 连续 {{ gate.streak or 0 }}/{{ open_days }} 天达标后放开，恶化立即收回</span></h2>
   <p><span class="chip {% if gate.effective=='auto' %}ok{% else %}warn{% endif %}">当前 {{ '自动派单' if gate.effective=='auto' else '草稿待人工确认' }}</span>
    <span class="small muted">{{ gate.reason or '' }}{% if gate.since %} · 自 {{ gate.since }}{% endif %}</span></p>
@@ -487,7 +487,7 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
   <p class="small">当前运行口径：{% for k,v in current.items() %}<code>{{k.split('.')[-1]}}={{v}}</code> {% endfor %}
    {% if overrides %}<span class="chip info">覆盖层生效中</span>{% else %}<span class="chip">使用 config.yaml 口径</span>{% endif %}</p>
   {% if tuning_decision %}<div class="why small">{{ tuning_decision }}</div>{% endif %}
-  <table style="margin-top:10px"><thead><tr><th>日期</th><th>参数</th><th>变更</th><th>状态</th><th>原因</th></tr></thead><tbody>
+  <table style="margin-top:var(--sp-4)"><thead><tr><th>日期</th><th>参数</th><th>变更</th><th>状态</th><th>原因</th></tr></thead><tbody>
   {% for c in changes %}<tr><td class="small">{{c.run_date}}</td><td class="id">{{c.param.split('.')[-1]}}</td><td>{{c.old_value}} → {{c.new_value}}</td>
    <td><span class="chip {% if c.status=='applied' %}ok{% elif c.status=='rolled_back' %}bad{% else %}info{% endif %}">{{ {'applied':'已生效','rolled_back':'已回滚','proposed':'提议','deferred':'冷却中'}.get(c.status, c.status) }}</span></td><td class="small muted">{{c.reason}}</td></tr>
   {% else %}<tr><td colspan="5" class="empty">尚无参数变更（复核样本够了才会动）</td></tr>{% endfor %}</tbody></table>
@@ -501,34 +501,34 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
   {% else %}<tr><td colspan="5" class="empty">规则代理（标注 {{ n_labels }} / {{ min_labels }} 条，够了自动训练）</td></tr>{% endfor %}</tbody></table>
 
   {% if cold and cold.stations %}
-  <h2 style="margin-top:20px">冷启动盘点<span class="hint">晴好天基线样本不足 {{ cold.min_clear_days }} 天时，分级只到 D</span></h2>
+  <h2 style="margin-top:var(--sp-9)">冷启动盘点<span class="hint">晴好天基线样本不足 {{ cold.min_clear_days }} 天时，分级只到 D</span></h2>
   <table><thead><tr><th>电站</th><th>组串</th><th>冷启动</th><th>占比</th><th>最多已积累</th><th>还差</th></tr></thead><tbody>
   {% for c in cold.stations %}<tr><td class="id">{{ c.station_id }}</td><td class="num">{{ c.n_strings }}</td>
     <td class="num {% if c.n_cold %}neg{% endif %}">{{ c.n_cold }}</td><td class="num">{{ '%.0f%%' % (c.cold_ratio * 100) }}</td>
     <td class="num">{{ c.best_days }} 天</td><td class="num">{{ c.need_days }} 天</td></tr>{% endfor %}
   </tbody></table>
-  <p class="small muted" style="margin-top:8px">{% if cold.ready %}全部组串已完成基线积累，分级结论不再受冷启动限制。{% else %}共 {{ cold.n_cold }} 条组串仍在冷启动：这段时间的告警偏保守是正常的，等晴好天攒够会自动解除。{% endif %}</p>
+  <p class="small muted" style="margin-top:var(--sp-3)">{% if cold.ready %}全部组串已完成基线积累，分级结论不再受冷启动限制。{% else %}共 {{ cold.n_cold }} 条组串仍在冷启动：这段时间的告警偏保守是正常的，等晴好天攒够会自动解除。{% endif %}</p>
   {% endif %}
 
   {% if calib and calib.buckets %}
-  <h2 style="margin-top:20px">模型置信校准<span class="hint">说 80% 准的事，实际对了多少</span></h2>
+  <h2 style="margin-top:var(--sp-9)">模型置信校准<span class="hint">说 80% 准的事，实际对了多少</span></h2>
   <table><thead><tr><th>置信区间</th><th>样本</th><th>实际确认率</th><th>平均置信</th></tr></thead><tbody>
   {% for b in calib.buckets %}<tr><td>{{ b.label }}</td><td class="num">{{ b.n }}</td>
     <td class="num {% if b.actual < b.mean_conf - 0.15 %}neg{% endif %}">{{ '%.0f%%' % (b.actual * 100) }}</td>
     <td class="num">{{ '%.0f%%' % (b.mean_conf * 100) }}</td></tr>{% endfor %}
   </tbody></table>
-  <p class="small muted" style="margin-top:8px">整体：平均置信 {{ '%.0f%%' % (calib.mean_conf * 100) }} · 实际确认 {{ '%.0f%%' % (calib.actual * 100) }} ·
+  <p class="small muted" style="margin-top:var(--sp-3)">整体：平均置信 {{ '%.0f%%' % (calib.mean_conf * 100) }} · 实际确认 {{ '%.0f%%' % (calib.actual * 100) }} ·
     {% if calib.overconfidence > 0.1 %}<b class="neg">过度自信 {{ '%.0f' % (calib.overconfidence * 100) }} 个百分点</b>，建议保持人工复核、先别放开自动派单
     {% elif calib.overconfidence < -0.1 %}偏保守 {{ '%.0f' % (calib.overconfidence * 100) }} 个百分点，可考虑放宽置信门槛
     {% else %}校准良好（偏差 {{ '%.0f' % (calib.overconfidence * 100) }} 个百分点内）{% endif %}（样本 {{ calib.n }} 条）</p>
   {% endif %}
  </section>
 </div>
-<div class="grid" style="gap:16px;align-content:start">
+<div class="grid" style="gap:var(--sp-7);align-content:start">
  <section class="panel"><h2>健康自检 <span class="hint">{{ health_date or '—' }}</span></h2>
-  {% for c in health %}<div class="alert" style="display:flex;gap:8px"><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='fail' %}bad{% else %}warn{% endif %}">{{c.status}}</span><span class="small"><b style="color:inherit">{{c.name}}</b> {{c.detail}}</span></div>{% else %}<p class="empty">跑过一次巡检后出现</p>{% endfor %}
+  {% for c in health %}<div class="alert" style="display:flex;gap:var(--sp-3)"><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='fail' %}bad{% else %}warn{% endif %}">{{c.status}}</span><span class="small"><b style="color:inherit">{{c.name}}</b> {{c.detail}}</span></div>{% else %}<p class="empty">跑过一次巡检后出现</p>{% endfor %}
  </section>
- <section class="panel"><h2>数据接入自愈</h2>{% for i in ingest %}<div class="small" style="margin-bottom:6px"><b>{{i.station_id}}</b> 最后数据 {{ i.last or '—' }}{% if i.failures %} · <span class="chip bad">连续失败 {{i.failures}}</span>{% endif %}</div>{% else %}<p class="empty">无电站</p>{% endfor %}</section>
+ <section class="panel"><h2>数据接入自愈</h2>{% for i in ingest %}<div class="small" style="margin-bottom:var(--sp-2)"><b>{{i.station_id}}</b> 最后数据 {{ i.last or '—' }}{% if i.failures %} · <span class="chip bad">连续失败 {{i.failures}}</span>{% endif %}</div>{% else %}<p class="empty">无电站</p>{% endfor %}</section>
  <section class="panel"><h2>已推送的关键事件</h2>{% for a in pushed %}<div class="alert small"><b>{{a.run_date}}</b> {{a.message}}</div>{% else %}<p class="empty">尚无推送</p>{% endfor %}</section>
 </div></div>
 {% endblock %}"""

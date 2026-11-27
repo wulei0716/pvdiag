@@ -29,7 +29,7 @@ INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %
 <div class="top"><h1>周期事件</h1><div class="right"><a class="btn" href="/interval-quality">采集质量</a><a class="btn" href="/intervals/contacts">责任矩阵与静默</a></div></div>
 <form class="inline" method="get"><label>电站 <select name="station"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{s.name}}</option>{% endfor %}</select></label>
 <label>状态 <select name="status"><option value="">全部</option>{% for k,v in states.items() %}<option value="{{k}}" {% if status==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label><button>筛选</button></form>
-<div class="kpis" style="margin-top:16px"><div class="kpi"><div class="v">{{metrics.cases}}</div><div class="l">本月已达到预警或告警门槛</div></div>
+<div class="kpis" style="margin-top:var(--sp-7)"><div class="kpi"><div class="v">{{metrics.cases}}</div><div class="l">本月已达到预警或告警门槛</div></div>
 <div class="kpi"><div class="v">{{metrics.received}}</div><div class="l">已签收或回填</div></div><div class="kpi"><div class="v">{{metrics.false_n}}</div><div class="l">现场标记误报</div></div>
 <div class="kpi"><div class="v">{{metrics.closed}}</div><div class="l">消缺并通过复测</div></div></div>
 <p class="muted">本月即时首报中，发生后45分钟内送达 {{timing.in45}} / {{timing.delivered}} 条。
@@ -60,7 +60,7 @@ DETAIL = """{% extends "base.html" %}{% set active='intervals' %}{% block title 
 {% if r.workflow=='retest' %}<p>已登记现场结果，等待同类故障的有效复测证据。</p>{% endif %}
 {% for d in retests %}<p>{{d.day}} · 同类实测 {{d.measured}} / {{d.expected}} 期，异常 {{d.bad}} 期 · {{test_names[d.result]}}</p>{% endfor %}
 {% if r.repaired_at and r.scope=='string' %}<p>{% if effect %}消缺前七日 {{effect.before|num}} kWh，消缺后七日 {{effect.after|num}} kWh。用 {{effect.peers}} 条同群通道校正天气后，估计电量变化 {{effect.delta|num}} kWh。{% else %}七日挽回电量等待消缺前后各七天及同群对照的完整 DC 计量。{% endif %}</p>{% endif %}</section></div>
-<section class="panel" style="margin-top:16px"><h2>处置记录</h2>{% for a in actions %}<p>{{a.at}}　{{action_names.get(a.action,a.action)}}　{{a.actor}}　{{a.note}} {% if a.has_photo %}<a href="/intervals/{{r.event_id}}/photos/{{a.id}}">现场照片</a>{% endif %}</p>{% else %}<p class="muted">尚无现场回填</p>{% endfor %}
+<section class="panel" style="margin-top:var(--sp-7)"><h2>处置记录</h2>{% for a in actions %}<p>{{a.at}}　{{action_names.get(a.action,a.action)}}　{{a.actor}}　{{a.note}} {% if a.has_photo %}<a href="/intervals/{{r.event_id}}/photos/{{a.id}}">现场照片</a>{% endif %}</p>{% else %}<p class="muted">尚无现场回填</p>{% endfor %}
 <h2>通知记录</h2>{% for d in deliveries %}<p>{{d.at}}　{{d.stage}}　{{delivery.get(d.status,d.status)}}</p>{% else %}<p class="muted">暂无投递记录</p>{% endfor %}
 {% for related_id in related %}<p>同设备合并通知 · <a href="/intervals/{{related_id}}">{{related_id}}</a></p>{% endfor %}</section>{% endblock %}"""
 
@@ -72,7 +72,7 @@ CONTACTS = """{% extends "base.html" %}{% set active='intervals' %}{% block titl
 <table><tr><th>电站</th><th>区域</th><th>责任人</th><th>备岗</th><th>站长路由</th></tr>
 {% for c in contacts %}<tr><td>{{c.station_id}}</td><td>{{c.area or '全站'}}</td><td>{{c.owner}}</td><td>{{c.backup or '—'}}</td><td>{{c.manager_env or '—'}}</td></tr>
 {% else %}<tr><td class="empty" colspan="5">暂无人员映射。可导出模板填写后导入。</td></tr>{% endfor %}</table></section>
-<section class="panel" style="margin-top:16px"><h2>自动动作开关</h2>
+<section class="panel" style="margin-top:var(--sp-7)"><h2>自动动作开关</h2>
 <table><tr><th>范围</th><th>通知</th><th>事件单</th><th>设置</th></tr>
 {% for s in switches %}<tr><td>{{s.name}}</td><td>{{ '静默' if s.mute else '启用' }}</td><td>{{ '暂停创建' if s.pause_cases else '自动创建' }}</td><td>
 <form class="inline" method="post" action="/intervals/switch"><input type="hidden" name="scope" value="{{s.scope}}">
