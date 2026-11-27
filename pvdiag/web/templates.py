@@ -252,7 +252,7 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
  <section class="panel"><h2>系统状态</h2>
   {% if report.agents %}<table><tbody>{% for k,v in report.agents.items() %}<tr><td class="id">{{k}}</td><td><span class="chip {% if v.status=='ok' %}ok{% elif v.status=='fail' %}bad{% else %}warn{% endif %}">{{v.status}}</span></td><td class="small muted">{{v.summary}}</td></tr>{% endfor %}</tbody></table>{% endif %}
   {% if board.get('model') %}<p class="small muted" style="margin:var(--sp-4) 0 0">判定模型 {{ board.model.active }} · 标注 {{ board.model.n_labels }}/{{ board.model.min_labels_for_ml }} 条 · 自动派单门控 {{ '已通过' if board.get('auto_dispatch_gate',{}).get('passed') else '未通过（' ~ board.get('auto_dispatch_gate',{}).get('reason','') ~ '）' }}</p>{% endif %}
-  {% for a in alerts %}<div class="alert"><b>{{a.source}}</b> {{a.message}}</div>{% endfor %}
+  {% for a in alerts %}<div class="alert"><b>{{a.source}}</b> {{a.message}}{% if a.count and a.count > 1 %} <span class="chip">{{a.count}} 次 · 自 {{a.oldest}}</span>{% endif %}</div>{% endfor %}
  </section>
 </div>
 </div>

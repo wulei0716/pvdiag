@@ -231,6 +231,16 @@ def cmd_preventive(args):
         store.close()
 
 
+def store_prune(settings):
+    """maintain 顺手做告警保留（延迟 import，避免 CLI 启动成本）。"""
+    from .storage import Store
+    store = Store(settings.db_path, settings.samples_dir)
+    try:
+        return store.prune_alerts()
+    finally:
+        store.close()
+
+
 def cmd_maintain(args):
     """每日收尾：数据库一致性快照 + 日志按大小轮转（launchd 的 >> 重定向自己不会轮转）。"""
     from .backup import snapshot
@@ -254,6 +264,8 @@ def cmd_maintain(args):
             except OSError:
                 continue
     print(f"日志轮转：{len(rotated)} 个" + (f"（{'、'.join(rotated)}）" if rotated else ""))
+    pruned = store_prune(s)
+    print(f"告警保留：删除已处理 {pruned['deleted']} 条、归档长期未处理 {pruned['archived']} 条")
 
 
 def cmd_insights(args):

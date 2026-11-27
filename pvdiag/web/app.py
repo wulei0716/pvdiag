@@ -266,7 +266,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         todo = q.head(8).pipe(recs)
         wos = store.query("SELECT wo_id, station_id, roof_area, cause, priority, loss_kwh_per_day, status FROM workorders "
                           "WHERE status IN ('draft','reopened','sent') ORDER BY priority DESC LIMIT 6")
-        alerts = store.query("SELECT run_date, level, source, message FROM alerts WHERE resolved=0 ORDER BY alert_id DESC LIMIT 8")
+        alerts = alert_groups(store, limit=8)
         loss = LossAgent.ledger_summary(store, zero_current_a=settings.thresholds.zero_current_a)
         loss_rows = [{"label": k, "value": v["lost_yuan"], "color": "var(--c-low)"} for k, v in (loss.get("by_station") or {}).items()]
         case_rows = [{"label": (c["string_id"] or "").replace("inv:", "整机 "), "value": c["lost_yuan"],
@@ -646,6 +646,28 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
 
 # ---------------------------------------------------------------------- 数据组装
+def alert_groups(store, limit: int = 8):
+    """把未处理告警按"同源同类"折叠：消息里的数字归一（14 天→# 天），同一类只显示一条并带次数。
+
+    不加这一步，看板会被"数据时延 14 天 / 15 天 / 16 天"刷屏，真正的新问题反而看不见。
+    """
+    rows = store.query("SELECT run_date, level, source, message FROM alerts WHERE resolved=0 "
+                       "ORDER BY alert_id DESC LIMIT 200")
+    if rows.empty:
+        return rows
+    groups = {}
+    for r in rows.itertuples(index=False):
+        key = (r.source, re.sub(r"\d+", "#", str(r.message))[:120])
+        if key in groups:
+            groups[key]["count"] += 1
+            groups[key]["oldest"] = min(groups[key]["oldest"], str(r.run_date))
+        else:
+            groups[key] = {"run_date": r.run_date, "level": r.level, "source": r.source,
+                           "message": r.message, "count": 1, "oldest": str(r.run_date)}
+    ordered = sorted(groups.values(), key=lambda g: ({"error": 0, "warn": 1}.get(g["level"], 2), -g["count"]))
+    return pd.DataFrame(ordered[:limit])
+
+
 def _isnan(x) -> bool:
     return x is None or (isinstance(x, float) and np.isnan(x))
 

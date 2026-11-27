@@ -40,3 +40,29 @@ def test_maintain_keep_prunes_old_snapshots(tmp_path):
     for _ in range(4):
         cmd_maintain(_args(cfg, keep=2, log_mb=100))
     assert len(list((data / "backups").glob("db-*.sqlite"))) <= 2
+
+
+def test_alerts_are_aggregated_and_pruned(tmp_path):
+    from pvdiag.storage import Store as _Store
+    from pvdiag.web.app import alert_groups
+
+    data = tmp_path / "data"
+    data.mkdir()
+    store = _Store(data / "pvdiag.sqlite", data / "samples")
+    # 同一类告警每天一条（只有数字不同）→ 应折叠成一条 ×3
+    for day, lag in (("2026-11-24", 1), ("2026-11-25", 2), ("2026-11-26", 3)):
+        store.alert(day, "warn", "monitor", f"数据时延 {lag} 天：检查拉数任务")
+    store.alert("2026-11-26", "error", "ingest", "拉取失败：HTTP 403")
+    groups = alert_groups(store, limit=8)
+    assert len(groups) == 2
+    delays = groups[groups["source"] == "monitor"].iloc[0]
+    assert {"count", "oldest", "message"} <= set(groups.columns)
+    assert int(delays["count"]) == 3 and str(delays["oldest"]) == "2026-11-24"
+    assert groups.iloc[0]["level"] == "error"          # error 排前面
+
+    # 保留策略：已处理超期删除、长期未处理归档
+    store.execute("INSERT INTO alerts (run_date,level,source,message,created_at,resolved) "
+                  "VALUES ('2026-01-01','warn','x','老已处理','2026-01-01T00:00:00',1)")
+    result = store.prune_alerts(resolved_days=90, stale_days=1)     # 1 天前的未处理告警视为"长期"
+    assert result["deleted"] >= 1 and result["archived"] >= 2
+    store.close()

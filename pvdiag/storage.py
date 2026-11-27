@@ -10,7 +10,7 @@ import os
 import tempfile
 import threading
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
@@ -474,6 +474,17 @@ class Store:
                 return
             conn.execute("INSERT INTO alerts (run_date, level, source, message, created_at) VALUES (?,?,?,?,?)",
                          (_d(run_date), level, source, message, _clock_now().isoformat()))
+
+    def prune_alerts(self, resolved_days: int = 90, stale_days: int = 30) -> Dict[str, int]:
+        """告警保留：已处理超期删除、长期未处理的自动归档（防止 alerts 表无限增长、看板被历史刷屏）。"""
+        from .clock import today as _today
+        today = _today()
+        old_resolved = (today - timedelta(days=resolved_days)).isoformat()
+        old_open = (today - timedelta(days=stale_days)).isoformat()
+        with self.tx() as conn:
+            deleted = conn.execute("DELETE FROM alerts WHERE resolved=1 AND run_date<?", (old_resolved,)).rowcount or 0
+            archived = conn.execute("UPDATE alerts SET resolved=1 WHERE resolved=0 AND run_date<?", (old_open,)).rowcount or 0
+        return {"deleted": int(deleted), "archived": int(archived)}
 
     def resolve_alerts(self, source: Optional[str] = None, contains: Optional[str] = None) -> int:
         """条件消失时把旧告警标记为已处理（自愈）：仪表盘只显示"还没解决的"。"""

@@ -107,6 +107,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     gate = store.get_state("dispatch:gate") or {}
     add("派单门控", "ok", f"配置 {settings.dispatch.mode} / 当前 {gate.get('effective', 'draft')}（{gate.get('reason', '-')}）")
 
+    # 定时任务是否还在跑：间隔 tick 心跳 + 每日巡检最后成功时间
+    add("间隔调度心跳", *_heartbeat_check(settings, store))
+
     # 时区：ZoneInfo 解析 + 进程 TZ 是否与配置一致（不一致会让"今天"错开一天）
     add("时区", *_timezone_check(settings))
 
@@ -123,6 +126,25 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     store.executemany("INSERT INTO health_checks (run_date, name, status, detail, created_at) VALUES (?,?,?,?,?)",
                       [(run_date.isoformat(), c["name"], c["status"], c["detail"], now) for c in checks])
     return checks
+
+
+def _heartbeat_check(settings: Settings, store: Store) -> tuple[str, str]:
+    """机器休眠/任务被卸载时，tick 会静默停摆——用心跳时延判断，而不是等用户发现数据没更新。"""
+    if not settings.interval_monitoring:
+        return "ok", "未启用 15 分钟间隔诊断"
+    state = store.get_state("interval:watchdog") or {}
+    stamp = state.get("heartbeat")
+    if not stamp:
+        return "warn", "还没有心跳（interval_tick 未跑过）"
+    try:
+        from datetime import datetime as _dt
+        from .clock import now as _now
+        age_min = (_now() - _dt.fromisoformat(str(stamp)).replace(tzinfo=None)).total_seconds() / 60.0
+    except (TypeError, ValueError):
+        return "warn", f"心跳时间格式异常：{stamp}"
+    status = "ok" if age_min <= 20 else ("warn" if age_min <= 180 else "fail")
+    hint = "" if status == "ok" else "：机器可能休眠或 launchd 任务被卸载（launchctl list | grep pvdiag）"
+    return status, f"最近心跳 {age_min:.0f} 分钟前（槽 {state.get('slot') or '—'}）{hint}"
 
 
 def _timezone_check(settings: Settings) -> tuple[str, str]:
