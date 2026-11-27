@@ -27,7 +27,11 @@ import pandas as pd
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from jinja2 import DictLoader, Environment, select_autoescape
+from contextvars import ContextVar
+
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+_ROLE: ContextVar[str] = ContextVar("pvdiag_role", default="admin")
 
 from ..agents.base import AgentContext
 from ..agents.loss import LossAgent
@@ -98,25 +102,42 @@ def _same_origin(request: Request) -> bool:
 
 
 class _Auth:
-    """可选的口令登录：设置后所有页面/接口都要 cookie；口令只存服务器端。"""
+    """可选的口令登录：admin（全权）/ viewer（只读，不能确认复核、派单、改开关）。
 
-    def __init__(self, token: Optional[str]):
+    口令只存服务器端；cookie 里是口令的 sha256，登录时按两个口令比对判断角色。
+    """
+
+    def __init__(self, token: Optional[str], readonly_token: Optional[str] = None):
         self.token = token or None
-        self.cookie = hashlib.sha256(f"pvdiag-web-auth:{self.token}".encode()).hexdigest() if self.token else None
+        self.readonly = readonly_token or None
+        self.cookie = self._digest(self.token)
+        self.viewer_cookie = self._digest(self.readonly)
+
+    @staticmethod
+    def _digest(value: Optional[str]) -> Optional[str]:
+        return hashlib.sha256(f"pvdiag-web-auth:{value}".encode()).hexdigest() if value else None
+
+    def role(self, request: Request) -> Optional[str]:
+        if not self.token and not self.readonly:
+            return "admin"
+        got = request.cookies.get("pv_auth") or ""
+        if self.cookie and hmac.compare_digest(got, self.cookie):
+            return "admin"
+        if self.viewer_cookie and hmac.compare_digest(got, self.viewer_cookie):
+            return "viewer"
+        return None
 
     def authed(self, request: Request) -> bool:
-        if not self.token:
-            return True
-        got = request.cookies.get("pv_auth") or ""
-        return hmac.compare_digest(got, self.cookie or "")
+        return self.role(request) is not None
 
 
 def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
-               allowed_hosts: Optional[List[str]] = None) -> FastAPI:
+               allowed_hosts: Optional[List[str]] = None, readonly_token: Optional[str] = None) -> FastAPI:
     settings = settings or Settings.load()
     settings.ensure_dirs()
     store = Store(settings.db_path, settings.samples_dir)
-    auth = _Auth(token if token is not None else os.environ.get("PVDIAG_WEB_TOKEN"))
+    auth = _Auth(token if token is not None else os.environ.get("PVDIAG_WEB_TOKEN"),
+                 readonly_token if readonly_token is not None else os.environ.get("PVDIAG_WEB_READONLY_TOKEN"))
     from .intervals import INTERVAL_TEMPLATES, interval_router
     from .interval_quality import QUALITY_TEMPLATES, quality_router
     from .overview import OVERVIEW_TEMPLATES, overview_router
@@ -142,11 +163,20 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
             return PlainTextResponse("403 已拒绝：跨站写操作（Origin 与本站不一致）", status_code=403)
         # 2) 可选口令：未登录一律先登录（API 直接 401，避免把 HTML 登录页喂给下游）
-        if not auth.authed(request) and path not in _NO_AUTH:
+        role = auth.role(request)
+        if role == "viewer" and request.method not in ("GET", "HEAD", "OPTIONS"):
+            if path.startswith("/api"):
+                return JSONResponse({"error": "readonly", "hint": "只读账号不能执行写操作"}, status_code=403)
+            return PlainTextResponse("403 只读账号不能执行该操作（复核/派单/改开关需要管理员口令）", status_code=403)
+        if role is None and path not in _NO_AUTH:
             if path.startswith("/api"):
                 return JSONResponse({"error": "unauthorized", "hint": "先登录控制台获取 pv_auth cookie"}, status_code=401)
             return RedirectResponse(f"/login?next={path}", status_code=303)
-        response = await call_next(request)
+        token = _ROLE.set(role or "guest")
+        try:
+            response = await call_next(request)
+        finally:
+            _ROLE.reset(token)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -207,16 +237,21 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
     @app.get("/login", response_class=HTMLResponse)
     def login_page(next: Optional[str] = None):
-        if not auth.token:
+        if not auth.token and not auth.readonly:
             return RedirectResponse("/", status_code=303)
         return HTMLResponse(LOGIN_HTML.replace("{{err}}", ""))
 
     @app.post("/login")
     def login_submit(token: str = Form("")):
-        if not auth.token or not hmac.compare_digest(token, auth.token):
+        cookie = None
+        if auth.token and hmac.compare_digest(token, auth.token):
+            cookie = auth.cookie
+        elif auth.readonly and hmac.compare_digest(token, auth.readonly):
+            cookie = auth.viewer_cookie
+        if not cookie:
             return HTMLResponse(LOGIN_HTML.replace("{{err}}", '<p class="err">口令不正确</p>'), status_code=401)
         resp = RedirectResponse("/", status_code=303)
-        resp.set_cookie("pv_auth", auth.cookie or "", httponly=True, samesite="lax", max_age=30 * 86400)
+        resp.set_cookie("pv_auth", cookie, httponly=True, samesite="lax", max_age=30 * 86400)
         return resp
 
     @app.get("/logout")
@@ -227,6 +262,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
     # ------------------------------------------------------------------ 公共
     def render(name: str, **kw) -> HTMLResponse:
+        kw.setdefault("role", _ROLE.get())
         kw.setdefault("now", datetime.now().strftime("%m-%d %H:%M"))
         kw.setdefault("stations", store.stations()[["station_id", "name"]].pipe(recs))
         kw.setdefault("latest", latest_date())

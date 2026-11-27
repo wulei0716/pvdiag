@@ -90,3 +90,29 @@ def test_foreign_host_header_is_rejected(client):
     c, _ = client
     r = c.get("/", headers={"Host": "evil.example.com"}, follow_redirects=False)
     assert r.status_code == 400
+
+
+def test_readonly_role_can_view_but_not_write(tmp_path):
+    """只读账号：管理者的看数需求与技术员的写操作要分开。"""
+    from pvdiag.config import Settings
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    c = TestClient(create_app(s, token="admin-pass", readonly_token="viewer-pass"))
+
+    # 未登录：重定向到登录
+    assert c.get("/", follow_redirects=False).status_code == 303
+    # 只读登录
+    r = c.post("/login", data={"token": "viewer-pass"}, follow_redirects=False)
+    assert r.status_code == 303
+    home = c.get("/")
+    assert home.status_code == 200 and "只读账号" in home.text
+    assert 'data-role="viewer"' in home.text
+    # 写操作被拦
+    blocked = c.post("/review/X/confirm", data={"true_cause": "遮挡"}, headers={"Origin": "http://testserver"},
+                     follow_redirects=False)
+    assert blocked.status_code == 403
+    # 管理员登录后可写（对象不存在 → 404 说明已进入业务层）
+    c2 = TestClient(create_app(s, token="admin-pass", readonly_token="viewer-pass"))
+    c2.post("/login", data={"token": "admin-pass"}, follow_redirects=False)
+    assert c2.post("/review/X/confirm", data={"true_cause": "遮挡"}, headers={"Origin": "http://testserver"},
+                   follow_redirects=False).status_code == 404

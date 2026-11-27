@@ -39,6 +39,10 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 :where(table,aside,.panel){scrollbar-width:thin}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-size:var(--fs-md);line-height:1.55;font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
 a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+.ro{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--c-low);
+  border-radius:var(--r-md);padding:var(--sp-3) var(--sp-5);margin-bottom:var(--sp-5);font-size:var(--fs-sm);color:var(--muted)}
+/* 只读账号：服务端已拦写请求，这里再把写操作入口藏掉，避免点了报错 */
+body[data-role="viewer"] form[method="post"]{display:none}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -174,7 +178,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
 .station-head{display:flex;align-items:baseline;gap:var(--sp-5);flex-wrap:wrap;margin:0 0 8px}.station-head h3{margin:0;font-size:var(--fs-md)}
 .alert{padding:var(--sp-3) 10px;border-radius:7px;background:var(--panel2);margin-bottom:var(--sp-2);font-size:var(--fs-sm)}.alert b{color:var(--c-low)}
 @media (prefers-reduced-motion:no-preference){.btn,button{transition:background .12s}}
-</style></head><body>
+</style></head><body data-role="{{ role }}">
 <a class="skip" href="#main">跳到主要内容</a>
 <div class="layout">
 <nav class="side" aria-label="主导航">
@@ -202,7 +206,9 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
     <div style="margin-top:var(--sp-3)"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1">{% block body %}{% endblock %}</main>
+<main id="main" tabindex="-1">
+{% if role == 'viewer' %}<div class="ro">只读账号：可以查看全部页面与数据，但不能确认复核、派发工单或修改静默开关。</div>{% endif %}
+{% block body %}{% endblock %}</main>
 </div>
 </body></html>"""
 

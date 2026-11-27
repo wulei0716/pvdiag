@@ -258,7 +258,8 @@ pvdiag platform register --station X --platform sungrow --set appkey_env=PVDIAG_
 
 **控制台访问口令**（默认只绑 127.0.0.1；一旦上内网必须加）
 ```bash
-export PVDIAG_WEB_TOKEN='<口令>'      # 或 pvdiag serve --token '<口令>'
+export PVDIAG_WEB_TOKEN='<管理员口令>'          # 或 pvdiag serve --token '<口令>'
+export PVDIAG_WEB_READONLY_TOKEN='<只读口令>'   # 可选：给管理者看数用，能看不能改
 pvdiag serve --host 0.0.0.0 --port 8080
 # 反代/多域名时还要告诉它允许哪些 Host（防 DNS rebinding）：export PVDIAG_WEB_HOSTS='pv.example.com,10.0.0.5'
 ```

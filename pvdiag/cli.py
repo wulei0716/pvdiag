@@ -506,6 +506,7 @@ def cmd_serve(args):
     from .web.app import create_app
     import uvicorn
     token = getattr(args, "token", None) or os.environ.get("PVDIAG_WEB_TOKEN")
+    readonly = getattr(args, "readonly_token", None) or os.environ.get("PVDIAG_WEB_READONLY_TOKEN")
     hosts = ["127.0.0.1", "localhost", "::1", "testserver"]
     if args.host not in ("0.0.0.0", "::", ""):
         hosts.append(args.host)                    # 绑定在哪就允许访问名字是什么
@@ -519,7 +520,7 @@ def cmd_serve(args):
     if not token and args.host not in ("127.0.0.1", "localhost", "::1"):
         print(f"⚠ 监听 {args.host}（非本机回环）但未设置访问口令：内网任何能访问该端口的人都能确认复核/发送工单。\n"
               f"  建议：pvdiag serve --host {args.host} --token '<口令>'  或  export PVDIAG_WEB_TOKEN='<口令>'")
-    uvicorn.run(create_app(s, token=token, allowed_hosts=hosts), host=args.host, port=args.port)
+    uvicorn.run(create_app(s, token=token, allowed_hosts=hosts, readonly_token=readonly), host=args.host, port=args.port)
 
 
 def cmd_doctor(args):
@@ -785,7 +786,8 @@ def main(argv=None):
     p = add("train"); p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_train)
     p = add("report"); p.add_argument("--date"); p.set_defaults(fn=cmd_report)
     p = add("serve"); p.add_argument("--host", default="127.0.0.1"); p.add_argument("--port", type=int, default=8080)
-    p.add_argument("--token", help="访问口令（也可用环境变量 PVDIAG_WEB_TOKEN）；设置后所有页面需登录，含 /api")
+    p.add_argument("--token", help="管理员口令（也可用环境变量 PVDIAG_WEB_TOKEN）；设置后所有页面需登录，含 /api")
+    p.add_argument("--readonly-token", help="只读口令（也可用 PVDIAG_WEB_READONLY_TOKEN）：能看不能改")
     p.set_defaults(fn=cmd_serve)
     p = add("doctor"); p.add_argument("--vacuum", action="store_true"); p.add_argument("--date"); p.set_defaults(fn=cmd_doctor)
     p = add("tune"); p.add_argument("action", choices=["show", "apply", "rollback", "clear"]); p.add_argument("param", nargs="?")
