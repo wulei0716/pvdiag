@@ -43,6 +43,15 @@ a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
   border-radius:var(--r-md);padding:var(--sp-3) var(--sp-5);margin-bottom:var(--sp-5);font-size:var(--fs-sm);color:var(--muted)}
 /* 只读账号：服务端已拦写请求，这里再把写操作入口藏掉，避免点了报错 */
 body[data-role="viewer"] form[method="post"]{display:none}
+.vtl{display:none}
+.vtl-row{display:grid;grid-template-columns:88px minmax(0,1fr) 62px;gap:var(--sp-3);align-items:center;
+  padding:var(--sp-2) 0;border-bottom:1px dashed var(--line)}
+.vtl-row:last-child{border-bottom:0}
+.vtl-time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:var(--fs-xs)}
+.vtl-track{position:relative;height:10px;border-radius:var(--r-pill);background:var(--panel2);margin-top:var(--sp-1)}
+.vtl-bar{position:absolute;top:0;bottom:0;border-radius:var(--r-pill);min-width:3px}
+.vtl-dur{text-align:right}
+@media (max-width:720px){.vtl{display:block}.vtl-panel{margin-bottom:var(--sp-5)}.wide-timeline{display:none}}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}

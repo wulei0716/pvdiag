@@ -186,3 +186,20 @@ def test_review_and_workorders_are_paginated(tmp_path):
 
     wow = client.get("/workorders?per_page=10")
     assert "第 1 / 3 页" in wow.text and "下一页" in wow.text
+
+
+def test_timeline_has_mobile_vertical_view(tmp_path):
+    """手机端：横向 24h 时间轴太挤，改成竖列表 + 条内长度表示时长。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    store = Store(settings.db_path, settings.samples_dir)
+    store.execute("INSERT INTO interval_events (event_id,station_id,scope,target_id,inverter_id,kind,state,opened_at,"
+                  "last_at,triggered_at,severity,evidence_json,evaluated_day) VALUES "
+                  "('e1','S1','string','S1-INV01-pv1','S1-INV01','zero_output','alarm','2026-11-26T09:45:00',"
+                  "'2026-11-26T11:00:00','2026-11-26T10:00:00',1,'{}','2026-11-26')")
+    store.close()
+    html = TestClient(create_app(settings)).get("/timeline").text
+    assert "vtl-row" in html and "09:45–11:00" in html and "75 分" in html
+    assert "@media (max-width:720px){.vtl{display:block}" in html
+    assert ".wide-timeline{display:none}" in html

@@ -264,8 +264,24 @@ def overview_router(store, settings, render):
         for r in rows:
             r["color"] = ("var(--c-dim)" if r["withdrawn"] else "var(--c-ok)" if r["state"] == "recovered"
                           else "var(--c-fault)" if r["severity"] == 1 else "var(--c-low)")
+        # 手机端：横向 24h 时间轴太挤，改成"每行一条 + 内嵌时长条"的列表
+        from datetime import datetime as _dt
+        vt_rows = []
+        for r in rows:
+            try:
+                start = _dt.fromisoformat(str(r["opened_at"]))
+                end = _dt.fromisoformat(str(r.get("last_at") or r["opened_at"]))
+            except ValueError:
+                continue
+            if end < start:
+                end = start
+            left = max(0.0, min(1.0, (start.hour * 3600 + start.minute * 60) / 86400.0))
+            span = max(0.004, min(1.0 - left, (end - start).total_seconds() / 86400.0))
+            vt_rows.append({**r, "start_hm": start.strftime("%H:%M"), "end_hm": end.strftime("%H:%M"),
+                            "left_pct": round(left * 100, 2), "width_pct": round(span * 100, 2),
+                            "duration_min": int((end - start).total_seconds() // 60)})
         from .svgchart import event_timeline
-        return render("timeline.html", station=sid, days=days, day=chosen,
+        return render("timeline.html", station=sid, days=days, day=chosen, vt=vt_rows,
                       timeline=event_timeline(rows, chosen) if chosen else '<p class="empty">没有事件</p>', rows=rows)
 
     @router.get("/funnel", response_class=HTMLResponse)
@@ -416,7 +432,14 @@ TIMELINE_TEMPLATE = r"""{% extends "base.html" %}{% set active='timeline' %}{% b
   </select><select name="day" onchange="this.form.submit()">
     {% for d in days %}<option value="{{ d }}" {% if d==day %}selected{% endif %}>{{ d }}</option>{% endfor %}
   </select></form></div></div>
-<section class="panel">{{ timeline | safe }}
+{% if vt %}<section class="panel vtl-panel"><h2>当天事件（按时间）<span class="hint">手机视图：每行一条，条内长度=持续时长</span></h2>
+  <div class="vtl">{% for r in vt %}
+    <div class="vtl-row"><div class="vtl-time">{{ r.start_hm }}–{{ r.end_hm }}</div>
+      <div class="vtl-main"><div class="vtl-target">{{ r.target_id }} <span class="small muted">{{ r.kind }}</span></div>
+        <div class="vtl-track"><span class="vtl-bar" style="left:{{ r.left_pct }}%;width:{{ r.width_pct }}%;background:{{ r.color }}"></span></div>
+      </div><div class="vtl-dur small muted">{{ r.duration_min }} 分</div></div>{% endfor %}
+  </div></section>{% endif %}
+<section class="panel wide-timeline">{{ timeline | safe }}
   <p class="small muted" style="margin-top:var(--sp-3)">每个横条 = 一条周期事件（从左到右是 0–24 点）；红=一级告警，橙=预警，绿=已恢复灰=已撤回。</p></section>
 {% if rows %}<section class="panel" style="margin-top:var(--sp-7)"><h2>事件明细</h2>
   <table><thead><tr><th>对象</th><th>类型</th><th>开始</th><th>结束</th><th>状态</th></tr></thead><tbody>
