@@ -638,7 +638,10 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         if not r:
             raise HTTPException(404, "无该日报告")
         dates = sorted([p.name for p in settings.reports_dir.iterdir() if (p / "report.json").exists()], reverse=True)
-        return render("report.html", r=r, dates=dates[:30], date=d)
+        # 与上一份报告对比：管理者最关心"今天比昨天多了什么/少了什么"
+        prev_day = next((x for x in dates if x < d), None)
+        diff = report_diff(r, report_json(prev_day)) if prev_day else []
+        return render("report.html", r=r, dates=dates[:30], date=d, diff=diff, prev_day=prev_day)
 
     # ------------------------------------------------------------------ 自主运行
     @app.get("/autonomy", response_class=HTMLResponse)
@@ -708,6 +711,38 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
 
 # ---------------------------------------------------------------------- 数据组装
+def report_diff(cur: Dict, prev: Dict) -> List[Dict]:
+    """两份日报的关键指标对比（纯函数，方便单测；页面渲染依赖完整 report 结构）。"""
+    if not cur or not prev:
+        return []
+
+    def g(rep, path, default=0):
+        node = rep
+        for key in path:
+            node = (node or {}).get(key, default) if isinstance(node, dict) else default
+        return node if node is not None else default
+
+    def drafts(rep):
+        return len([w for w in (rep.get("workorders") or []) if w.get("status") in ("draft", "reopened")])
+
+    pairs = [
+        ("嫌疑总数", len(cur.get("suspects") or []), len(prev.get("suspects") or [])),
+        ("待修复损失（元）", g(cur, ("loss", "totals", "lost_yuan")), g(prev, ("loss", "totals", "lost_yuan"))),
+        ("待复核", g(cur, ("agents", "review", "metrics", "pending_total")),
+         g(prev, ("agents", "review", "metrics", "pending_total"))),
+        ("草稿工单", drafts(cur), drafts(prev)),
+    ]
+    out = []
+    for label, now, before in pairs:
+        try:
+            delta = round(float(now) - float(before), 1)
+        except (TypeError, ValueError):
+            continue
+        if delta:
+            out.append({"label": label, "now": now, "prev": before, "delta": delta})
+    return out
+
+
 def alert_groups(store, limit: int = 8):
     """把未处理告警按"同源同类"折叠：消息里的数字归一（14 天→# 天），同一类只显示一条并带次数。
 

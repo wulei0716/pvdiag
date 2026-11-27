@@ -223,3 +223,18 @@ def test_station_page_pr_trend_when_irradiance_available(tmp_path):
     assert "站级性能比 PR" in html and "PR %" in html
     # 100kWp × 3.0 kWh/m² = 300 kWh 理想发电，实际 240 → PR 80%
     assert "80" in html
+
+
+def test_report_diff_compares_key_metrics():
+    """日报对比是纯函数：嫌疑数、损失、待复核、草稿工单四处变化。"""
+    from pvdiag.web.app import report_diff
+    cur = {"suspects": [{}, {}, {}], "workorders": [{"status": "draft"}, {"status": "verified"}],
+           "loss": {"totals": {"lost_yuan": 180.0}}, "agents": {"review": {"metrics": {"pending_total": 6}}}}
+    prev = {"suspects": [{}], "workorders": [{"status": "draft"}],
+            "loss": {"totals": {"lost_yuan": 100.0}}, "agents": {"review": {"metrics": {"pending_total": 2}}}}
+    diff = {row["label"]: row for row in report_diff(cur, prev)}
+    assert diff["嫌疑总数"]["delta"] == 2
+    assert diff["待修复损失（元）"]["delta"] == 80.0
+    assert diff["待复核"]["delta"] == 4
+    assert "草稿工单" not in diff                 # 草稿数没变就不显示
+    assert report_diff(cur, {}) == []

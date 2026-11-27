@@ -527,6 +527,11 @@ REPORT = r"""{% extends "base.html" %}{% set active='report' %}{% block title %}
 <div class="top"><h1>每日巡检报告</h1><span class="sub">{{ date or '—' }}</span>
  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><form class="inline no-print" method="get" action="/reports" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form></div></div>
 {% if not r %}<section class="panel"><p class="empty">还没有报告。运行 <code>pvdiag run</code> 后生成。</p></section>{% else %}
+{% if diff %}<section class="panel no-print" style="margin-bottom:var(--sp-7)"><h2>与上一份报告（{{ prev_day }}）相比</h2>
+ <table><thead><tr><th>指标</th><th class="num">本份</th><th class="num">上一份</th><th class="num">变化</th></tr></thead><tbody>
+ {% for x in diff %}<tr><td>{{ x.label }}</td><td class="num">{{ x.now|num(1) }}</td><td class="num">{{ x.prev|num(1) }}</td>
+   <td class="num {% if x.delta > 0 and x.label != '草稿工单' %}neg{% endif %}">{{ '%+.1f'|format(x.delta) }}</td></tr>{% endfor %}
+ </tbody></table></section>{% endif %}
 <div class="grid cols-3-1">
 <div class="grid" style="gap:var(--sp-7)">
  <section class="panel"><h2>嫌疑清单 <span class="hint">{{ r.suspects|length }} 条</span></h2>
