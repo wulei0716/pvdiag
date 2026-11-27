@@ -30,6 +30,12 @@ BASE = r"""<!doctype html>
   --shadow:none;
 }}
 *{box-sizing:border-box}
+:root{color-scheme:light}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark}}
+::selection{background:color-mix(in srgb,var(--focus) 30%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-xs);
+  background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);padding:1px 5px}
+:where(table,aside,.panel){scrollbar-width:thin}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-size:var(--fs-md);line-height:1.55;font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
 a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
 .skip{position:absolute;left:-9999px;top:0}
