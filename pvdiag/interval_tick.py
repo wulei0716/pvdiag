@@ -10,6 +10,19 @@ from .filelock import file_lock
 from .storage import Store
 
 
+def _aware(stamp, ref):
+    """把 ISO 时间戳解析成与 ref 同时区的时间；解析失败返回 None。"""
+    if not stamp:
+        return None
+    try:
+        value = datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return None
+    if value.tzinfo is None and ref.tzinfo is not None:
+        value = value.replace(tzinfo=ref.tzinfo)
+    return value
+
+
 def main():
     settings = Settings.load()
     if not settings.interval_monitoring:
@@ -23,7 +36,10 @@ def main():
             scheduled_day = str(now.date())
             store.execute("INSERT OR IGNORE INTO interval_settlements(station_id,day) SELECT station_id,? FROM stations", (scheduled_day,))
             last = store.get_state("interval:watchdog", {})
-            if last.get("heartbeat") and now - datetime.fromisoformat(last["heartbeat"]) > timedelta(minutes=15):
+            # 心跳可能是别的进程按"站点本地时间"写的（naive），这里统一成同一种时区再比较，
+            # 否则 updated 后第一次 tick 会因为 naive/aware 相减直接崩掉。
+            hb = _aware(last.get("heartbeat"), now)
+            if hb is not None and now - hb > timedelta(minutes=15):
                 store.alert(now.date(), "warn", "interval_watchdog", "周期心跳中断超过 15 分钟，调度已恢复")
             current = {**last, "heartbeat": now.isoformat(timespec="seconds")}
             store.set_state("interval:watchdog", current)

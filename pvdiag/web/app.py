@@ -61,15 +61,16 @@ _NO_AUTH = ("/login", "/healthz", "/favicon.ico")
 
 LOGIN_HTML = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>登录 · 组串诊断控制台</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;color:#17202b;
-font:14px/1.6 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
+<style>:root{--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-lg:16px}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;color:#17202b;
+font-size:var(--fs-md);line-height:1.6;font-family:-apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
 @media (prefers-color-scheme:dark){body{background:#0f141a;color:#e6ebf2}.card{background:#161c25!important;border-color:#2a3441!important}}
 .card{background:#fff;border:1px solid #d9dfe8;border-radius:12px;padding:28px 30px;width:320px;box-shadow:0 2px 12px rgba(23,32,43,.08)}
-h1{font-size:16px;margin:0 0 4px}p{color:#5f6b7a;margin:0 0 18px;font-size:12.5px}
+h1{font-size:var(--fs-lg);margin:0 0 4px}p{color:#5f6b7a;margin:0 0 18px;font-size:var(--fs-xs)}
 input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d9dfe8;border-radius:8px;
 background:transparent;color:inherit;font:inherit;margin-bottom:12px}
 button{width:100%;padding:9px 11px;border:0;border-radius:8px;background:#b85c1f;color:#fff;font:inherit;font-weight:600;cursor:pointer}
-.err{color:#c0392b;font-size:12.5px;margin:0 0 10px}</style></head><body>
+.err{color:#c0392b;font-size:var(--fs-xs);margin:0 0 10px}</style></head><body>
 <form class="card" method="post" action="/login"><h1>组串诊断控制台</h1>
 <p>此控制台已启用访问口令（服务器 PVDIAG_WEB_TOKEN）</p>
 {{err}}<input type="password" name="token" placeholder="访问口令" required autofocus>
@@ -151,22 +152,44 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         response.headers.setdefault("Referrer-Policy", "same-origin")
         return response
 
+    def alert_page(code: int, title: str, detail: str) -> HTMLResponse:
+        """独立的错误页也套全站字号刻度，别让浏览器默认 h1 大小跳出来。"""
+        return HTMLResponse(
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{code} · pvdiag</title><style>'
+            ':root{--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-xl:18px}'
+            'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;color:#17202b;'
+            'font-size:var(--fs-md);line-height:1.6;font-family:-apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}'
+            '@media (prefers-color-scheme:dark){body{background:#0f141a;color:#e6ebf2}a{color:#6ea0ff}}'
+            '.card{background:transparent;padding:24px;max-width:520px}'
+            'h1{font-size:var(--fs-xl);margin:0 0 8px}p{font-size:var(--fs-sm);color:#5f6b7a;margin:0 0 16px}'
+            'a{font-size:var(--fs-sm)}</style></head><body><div class="card">'
+            f'<h1>{code} · {html.escape(title)}</h1><p>{html.escape(detail)}</p>'
+            '<p><a href="/">返回看板</a> · <a href="/overview">运行总览</a></p></div></body></html>',
+            status_code=code)
+
     # 业务异常翻译成 4xx：不把 KeyError/ValueError 变成 500 堆栈页（也不会泄漏本地路径）
+    @app.exception_handler(HTTPException)
+    async def _http_error(request: Request, exc: HTTPException):
+        """404/405/422 等默认是裸 JSON；浏览器访问时给同一套排版的错误页。"""
+        if request.url.path.startswith("/api") or request.headers.get("accept", "").startswith("application/json"):
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        return alert_page(exc.status_code, "页面不存在" if exc.status_code == 404 else "请求无法完成", str(exc.detail))
+
     @app.exception_handler(KeyError)
     async def _not_found(request: Request, exc: KeyError):
         msg = str(exc).strip("'\"")
         if request.url.path.startswith("/api"):
             return JSONResponse({"error": msg}, status_code=404)
-        return HTMLResponse(f"<h1>404 · 对象不存在</h1><p>{html.escape(msg)}</p>"
-                            f'<p><a href="/">返回看板</a></p>', status_code=404)
+        return alert_page(404, "对象不存在", msg)
 
     @app.exception_handler(ValueError)
     async def _conflict(request: Request, exc: ValueError):
         msg = str(exc) or "请求无法处理"
         if request.url.path.startswith("/api"):
             return JSONResponse({"error": msg}, status_code=409)
-        return HTMLResponse(f"<h1>409 · 请求无法处理</h1><p>{html.escape(msg)}</p>"
-                            f'<p><a href="/">返回看板</a></p>', status_code=409)
+        return alert_page(409, "请求无法处理", msg)
 
     @app.get("/healthz")
     def healthz(deep: int = 0):

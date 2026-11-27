@@ -245,7 +245,7 @@ def calendar_heatmap(values: Dict[str, float], year: int, month: int, *, title: 
         p.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="4" fill="{colors[bucket(v)]}" '
                  f'stroke="var(--line)" stroke-width="0.5"><title>{escape(tip)}</title></rect>')
         p.append(f'<text x="{x + cell / 2:.1f}" y="{y + cell - 8}" text-anchor="middle" class="ax" '
-                 f'style="font-size:9px">{d}</text>')
+                 f'style="font-size:var(--fs-2xs)">{d}</text>')
     p.append("</svg>")
     return "".join(p)
 
