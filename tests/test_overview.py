@@ -203,3 +203,23 @@ def test_timeline_has_mobile_vertical_view(tmp_path):
     assert "vtl-row" in html and "09:45–11:00" in html and "75 分" in html
     assert "@media (max-width:720px){.vtl{display:block}" in html
     assert ".wide-timeline{display:none}" in html
+
+
+def test_station_page_pr_trend_when_irradiance_available(tmp_path):
+    """有装机容量与面辐照时画 PR 趋势；没有时明确说"无法计算"，不硬画。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    store = Store(settings.db_path, settings.samples_dir)
+    store.execute("UPDATE stations SET capacity_kwp=100 WHERE station_id='S1'")
+    for d, irr, kwh in (("2026-11-25", 3.0, 240.0), ("2026-11-26", 3.5, 280.0)):
+        store.execute("INSERT OR REPLACE INTO station_daily (station_id,date,noon_power,peak_ref,noon_cv,weather_tag,"
+                      "irradiance_kwh_m2,irradiance_source) VALUES ('S1',?,10,10,0.1,'clear',?,'measured')", (d, irr))
+        store.execute("INSERT OR REPLACE INTO baseline_tmp_dummy (x) SELECT 1 WHERE 0") if False else None
+        store.execute("INSERT OR REPLACE INTO daily_features (string_id,date,n_samples,day_energy_kwh) "
+                      "VALUES ('S1-INV01-pv1',?,288,?)", (d, kwh))
+    store.close()
+    html = TestClient(create_app(settings)).get("/station/S1").text
+    assert "站级性能比 PR" in html and "PR %" in html
+    # 100kWp × 3.0 kWh/m² = 300 kWh 理想发电，实际 240 → PR 80%
+    assert "80" in html

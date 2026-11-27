@@ -406,6 +406,20 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                                 "每日未修复损失（元）", "元", label_every=5) if days else '<p class="empty">近 30 天没有损失记录</p>'
         chart_cause = hbar_chart([{"label": r.rule_cause, "value": int(r.n)} for r in ops.itertuples()],
                                  unit=" 个") if not ops.empty else '<p class="empty">没有在办案例</p>'
+        # 站级 PR（性能比）：发电量 / (装机 × 面辐照)。没有辐照就明确说不可算，不硬画。
+        pr_rows = store.query(
+            "SELECT d.date, d.irradiance_kwh_m2 irr, "
+            "       (SELECT SUM(f.day_energy_kwh) FROM daily_features f JOIN strings st ON st.string_id=f.string_id "
+            "        WHERE st.station_id=? AND f.date=d.date) kwh "
+            "FROM station_daily d WHERE d.station_id=? AND d.date>=? AND d.irradiance_kwh_m2>0 ORDER BY d.date",
+            (station_id, station_id, (date.today() - timedelta(days=30)).isoformat()))
+        cap = float(st.get("capacity_kwp") or 0)
+        chart_pr = '<p class="empty">缺少装机容量或面辐照数据，无法计算 PR</p>'
+        if not pr_rows.empty and cap > 0:
+            pts = [(r.date, (r.kwh or 0) / (cap * float(r.irr))) for r in pr_rows.itertuples()]
+            chart_pr = line_chart([d[5:] for d, _ in pts],
+                                  [{"label": "PR %", "data": [round(v * 100, 1) for _, v in pts]}],
+                                  "站级性能比 PR（%）", "%", label_every=5)
         kpi = {"lost_yuan": float(store.scalar(
             "SELECT SUM(l.lost_yuan) FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
             "WHERE s.station_id=? AND s.status IN ('open','reviewing','confirmed','dispatched')", (station_id,)) or 0),
@@ -417,7 +431,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             "SELECT suspect_id, string_id, inverter_id, grade, rule_cause, dev_today, date FROM suspects "
             "WHERE station_id=? AND status IN ('open','reviewing','confirmed','dispatched') "
             "ORDER BY CASE grade WHEN 'A' THEN 0 WHEN 'B' THEN 1 ELSE 2 END, dev_today LIMIT 12", (station_id,))
-        return render("station.html", st=st, kpi=kpi, chart_loss=chart_loss, chart_cause=chart_cause,
+        return render("station.html", st=st, kpi=kpi, chart_loss=chart_loss, chart_cause=chart_cause, chart_pr=chart_pr,
                       inverters=inv_rows, cases=cases.pipe(recs))
 
     # ------------------------------------------------------------------ 复核

@@ -382,6 +382,9 @@ STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title 
   <div class="panel"><h2>在办案例：原因分布</h2>{{ chart_cause | safe }}</div>
 </section>
 <section class="grid cols-2" style="margin-top:var(--sp-7)">
+  <div class="panel"><h2>站级性能比 PR<span class="hint">发电量 ÷（装机 × 面辐照）；低于 80% 通常有系统性问题</span></h2>{{ chart_pr | safe }}</div>
+</section>
+<section class="grid cols-2" style="margin-top:var(--sp-7)">
   <div class="panel"><h2>逆变器<span class="hint">最新机间互比偏差</span></h2>
     <table><thead><tr><th>逆变器</th><th>串数</th><th>在办</th><th>最新偏差</th><th>天气</th></tr></thead><tbody>
     {% for i in inverters %}<tr><td class="id">{{ i.inverter_id }}</td><td class="num">{{ i.n }}</td>
