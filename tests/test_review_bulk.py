@@ -51,3 +51,21 @@ def test_bulk_reject_and_unknown_ids_are_skipped(tmp_path):
     store = Store(s.db_path, s.samples_dir)
     assert store.scalar("SELECT reject_reason FROM reviews WHERE suspect_id='p2'") == "云影"
     store.close()
+
+
+def test_review_and_workorder_search(tmp_path):
+    """51 条队列要能按组串/逆变器/编号搜；工单要能按工单号/电站/区域/原因搜。"""
+    s = _env(tmp_path)
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO workorders (wo_id,station_id,roof_area,cause,status,priority,created_at) "
+                  "VALUES ('WO-X','S1','B区屋面','遮挡','draft',1.0,'2026-11-26T10:00:00')")
+    store.close()
+    client = TestClient(create_app(s))
+
+    hit = client.get("/review?q=p1").text
+    assert "p1" in hit and "共 1 条命中" in hit and "p0" not in hit.split("共 1 条命中")[-1]
+    assert client.get("/review?q=").status_code == 200          # 空搜索不清空参数也不报错
+
+    wo = client.get("/workorders?q=B区").text
+    assert "WO-X" in wo
+    assert "WO-X" not in client.get("/workorders?q=不存在的关键词").text

@@ -296,6 +296,14 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
   <div class="seg"><a href="/review?grade={{grade}}" class="{% if not station %}on{% endif %}">全部电站</a>{% for s in stations %}<a href="/review?station={{s.station_id}}&grade={{grade}}" class="{% if s.station_id==station %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div>
  </div></div>
 {% if bulk %}<p class="bulkdone">已批量处理 {{ bulk }} 条</p>{% endif %}
+<form class="bulkbar no-print" method="get" action="/review" style="margin-bottom:var(--sp-4)">
+  <input type="text" name="q" value="{{ q }}" placeholder="搜索组串/逆变器/案例编号" aria-label="搜索" style="min-width:240px">
+  {% if station %}<input type="hidden" name="station" value="{{ station }}">{% endif %}
+  {% if grade %}<input type="hidden" name="grade" value="{{ grade }}">{% endif %}
+  <button class="sm">搜索</button>
+  {% if q %}<a class="btn sm" href="/review{% if station %}?station={{ station }}{% endif %}">清除</a>{% endif %}
+  <span class="small muted">共 {{ total }} 条命中</span>
+</form>
 <form id="bulk" method="post" action="/review/batch" class="bulkbar no-print">
   <input type="hidden" name="station" value="{{ station }}"><input type="hidden" name="grade" value="{{ grade }}">
   <label class="small muted"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=this.checked)" aria-label="全选"> 全选</label>
@@ -438,7 +446,7 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
 WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}工单{% endblock %}{% block body %}
 {% from "macros.html" import pager %}
 <div class="top"><h1>工单</h1><span class="sub">草稿 → 已派发 → 待复查 → 复查归零 / 重开</span>
- <div class="right"><div class="seg"><a href="/workorders" class="{% if not status %}on{% endif %}">全部</a>{% for x in ['draft','sent','done','verified','reopened'] %}<a href="/workorders?status={{x}}" class="{% if x==status %}on{% endif %}">{{ x|cn }} {{ counts.get(x,0) }}</a>{% endfor %}</div></div></div>
+ <div class="right"><form class="inline" method="get" action="/workorders"><input type="text" name="q" value="{{ q or '' }}" placeholder="搜索工单/电站/区域/原因" aria-label="搜索工单"><button class="sm">搜索</button></form><div class="seg"><a href="/workorders" class="{% if not status %}on{% endif %}">全部</a>{% for x in ['draft','sent','done','verified','reopened'] %}<a href="/workorders?status={{x}}" class="{% if x==status %}on{% endif %}">{{ x|cn }} {{ counts.get(x,0) }}</a>{% endfor %}</div></div></div>
 <section class="panel" style="padding:0;overflow:auto">
 <table><thead><tr><th>工单</th><th>电站 / 区域</th><th>原因</th><th class="num">优先级</th><th class="num">损失/天</th><th class="num">累计损失</th><th>状态</th><th>操作</th></tr></thead><tbody>
 {% for w in rows %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{ (w.created_at or "")[:10] }}</div></td><td>{{w.station_id}}<div class="small muted">{{w.roof_area}}</div></td><td>{{w.cause}}</td>
