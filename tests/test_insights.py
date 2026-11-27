@@ -158,3 +158,26 @@ def test_cold_start_summary_counts_strings_and_gap(tmp_path):
     assert row["n_strings"] == 2 and row["n_cold"] == 1
     assert row["best_days"] == 6 and row["need_days"] == 0
     assert out["ready"] is False
+
+
+def test_cross_station_cases_match_by_model_and_channel(tmp_path):
+    """整批同型设备的同一通道号反复出问题：跨站才看得出规律。"""
+    from pvdiag.insights import cross_station_cases
+    s, store = _env(tmp_path, [-0.06] * 6)
+    store.execute("UPDATE inverters SET model='SG110CX' WHERE inverter_id='I'")
+    # 另一个站：同型号逆变器 + 同 pv_index
+    store.execute("INSERT INTO stations (station_id,name) VALUES ('S2','另一个站')")
+    store.execute("INSERT INTO inverters (inverter_id,station_id,model) VALUES ('I2','S2','SG110CX')")
+    store.execute("INSERT INTO strings (string_id,station_id,inverter_id,pv_index) VALUES ('s2','S2','I2',1)")
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,status) VALUES ('x2','s2','I2','S2','2026-11-10','2026-11-10',"
+                  "'string','B','遮挡',-0.07,3,'confirmed')")
+    store.execute("INSERT INTO reviews (suspect_id,reviewer,decision,true_cause,reviewed_at) "
+                  "VALUES ('x2','t','modify','旁路二极管','2026-11-11T09:00:00')")
+    # 本案例
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,status) VALUES ('me','s1','I','S1','2026-11-26','2026-11-20',"
+                  "'string','B','遮挡',-0.06,3,'reviewing')")
+    cross = cross_station_cases(store, "me", k=3)
+    assert cross and cross[0]["station_id"] == "S2" and cross[0]["pv_index"] == 1
+    assert cross[0]["outcome"] == "改判" and cross[0]["true_cause"] == "旁路二极管"

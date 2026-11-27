@@ -124,19 +124,6 @@ def risk_board(store, settings, *, through: Optional[date] = None, limit: int = 
     return out[:limit]
 
 
-def case_advice(store, settings, suspect_id: str) -> Dict[str, Any]:
-    """给一个案例的"预测 + 经验"建议（复核页用）。"""
-    s = store.query("SELECT string_id, rule_cause, scope, grade FROM suspects WHERE suspect_id=?", (suspect_id,))
-    if s.empty:
-        return {}
-    row = s.iloc[0]
-    trend = degradation_trend(store, row["string_id"], fault_floor=settings.thresholds.fault_floor) \
-        if row["string_id"] else {}
-    return {"trend": trend, "actions": similar_actions(store, row["rule_cause"]),
-            "causes": similar_causes(store, row["rule_cause"]),
-            "similar": similar_cases(store, suspect_id)}
-
-
 _GRADE_ORD = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}
 
 
@@ -287,3 +274,60 @@ def cold_start_summary(store, settings) -> Dict[str, Any]:
     total = sum(s["n_cold"] for s in stations)
     return {"stations": stations, "n_cold": total, "min_clear_days": need,
             "ready": bool(stations) and all(s["n_cold"] == 0 for s in stations)}
+
+
+def cross_station_cases(store, suspect_id: str, *, k: int = 5) -> List[Dict[str, Any]]:
+    """跨站参照：同一逆变器型号 + 同一通道号（pv_index）在其他电站的历史结局。
+
+    整批同型设备的同一位置反复出问题（比如某个型号的 3 号 MPPT、或同一施工队的接线习惯），
+    同站历史看不出规律，跨站才看得出来。只返回有复核结论的案例。
+    """
+    cur = store.query(
+        "SELECT s.station_id, s.string_id, s.rule_cause, s.grade, s.dev_today, st.inverter_id "
+        "FROM suspects s JOIN strings st ON st.string_id = s.string_id WHERE s.suspect_id=?", (suspect_id,))
+    if cur.empty or not cur["inverter_id"].iloc[0]:
+        return []
+    me = cur.iloc[0]
+    meta = store.query("SELECT pv_index FROM strings WHERE string_id=?", (me["string_id"],))
+    if meta.empty or pd.isna(meta["pv_index"].iloc[0]):
+        return []
+    pv = int(meta["pv_index"].iloc[0])
+    model = store.scalar("SELECT model FROM inverters WHERE inverter_id=?", (me["inverter_id"],))
+    if not model:
+        return []
+    rows = store.query(
+        "SELECT s.suspect_id, s.station_id, s.string_id, s.rule_cause, s.grade, s.dev_today, s.date, "
+        "r.decision, r.true_cause FROM suspects s "
+        "JOIN reviews r ON r.suspect_id = s.suspect_id "
+        "JOIN strings st ON st.string_id = s.string_id "
+        "JOIN inverters i ON i.inverter_id = st.inverter_id "
+        "WHERE i.model=? AND st.pv_index=? AND s.station_id<>? "
+        "AND r.decision IN ('confirm','modify','reject') ORDER BY s.date DESC LIMIT ?",
+        (model, pv, me["station_id"], k * 4))
+    out, seen = [], set()
+    for r in rows.itertuples():
+        if r.station_id in seen:
+            continue                      # 每站只取最近一条，避免同一站刷屏
+        seen.add(r.station_id)
+        out.append({"station_id": r.station_id, "string_id": r.string_id, "date": str(r.date),
+                    "grade": r.grade, "rule_cause": r.rule_cause,
+                    "dev": round(float(r.dev_today), 4) if pd.notna(r.dev_today) else None,
+                    "outcome": {"confirm": "确认", "modify": "改判", "reject": "驳回"}.get(str(r.decision), r.decision),
+                    "true_cause": r.true_cause, "model": model, "pv_index": pv})
+        if len(out) >= k:
+            break
+    return out
+
+
+def case_advice(store, settings, suspect_id: str) -> Dict[str, Any]:
+    """给一个案例的"预测 + 经验"建议（复核页用）。"""
+    s = store.query("SELECT string_id, rule_cause, scope, grade FROM suspects WHERE suspect_id=?", (suspect_id,))
+    if s.empty:
+        return {}
+    row = s.iloc[0]
+    trend = degradation_trend(store, row["string_id"], fault_floor=settings.thresholds.fault_floor) \
+        if row["string_id"] else {}
+    return {"trend": trend, "actions": similar_actions(store, row["rule_cause"]),
+            "causes": similar_causes(store, row["rule_cause"]),
+            "similar": similar_cases(store, suspect_id),
+            "cross": cross_station_cases(store, suspect_id)}
