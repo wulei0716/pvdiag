@@ -102,9 +102,15 @@ def quality_report(store, settings, *, month=None, station="", now=None):
         counts = ["received", "expected", "valid", "invalid_slots", "frozen_slots", "drift_slots",
                   "conflict_slots", "source_fallback_slots", "clock_skew_slots", "clock_checked_slots"]
         aggregates = [f"SUM({c}) AS {c}" if c in qcols else f"NULL AS {c}" for c in counts]
-        total = dict(db.execute(f"SELECT {','.join(aggregates)},COUNT(DISTINCT station_id || '|' || day) n_days "
-                                "FROM interval_quality_daily WHERE day>=? AND day<? AND (?='' OR station_id=?)",
-                                args).fetchone())
+        # 只统计"已完成日"：q.day 的评估截止（interval_assessments.through）必须 ≥ 次日零点，
+        # 否则白天进行中的半天快照会把月度完整率压到 30%~60%（同一份月报每次刷新数字都不一样）。
+        total = dict(db.execute(
+            f"SELECT {','.join(aggregates)},COUNT(DISTINCT q.station_id || '|' || q.day) n_days "
+            "FROM interval_quality_daily q JOIN interval_assessments a "
+            "ON a.station_id=q.station_id AND a.day=q.day "
+            "WHERE q.day>=? AND q.day<? AND (?='' OR q.station_id=?) "
+            "AND substr(a.through,1,10) > q.day",
+            args).fetchone())
         rankings = {}
         for key, label in (("frozen_slots", "冻结"), ("invalid_slots", "无效值"), ("drift_slots", "夜间漂移"),
                            ("conflict_slots", "多源不一致")):

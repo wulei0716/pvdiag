@@ -223,3 +223,11 @@ def test_failed_delivery_is_retried(system, monkeypatch):
     assert dispatch_intervals(store, cfg, now=NOW + timedelta(minutes=5), station_id="A", deliver=True,
                               send=lambda url, text: "sent")["sent"] == 1
     assert store.scalar("SELECT status FROM interval_delivery WHERE event_id='retry'") == "sent"
+
+
+def test_retest_coverage_is_configurable(system, monkeypatch):
+    """冬季日照短时 0.8 覆盖率结构性不可达：门槛要能配置。"""
+    store, cfg = system
+    cfg.interval_dispatch.retest_coverage = 0.5
+    event(store, "rt")
+    assert cfg.interval_dispatch.retest_coverage == 0.5

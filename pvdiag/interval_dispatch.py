@@ -20,6 +20,9 @@ class IntervalDispatchCfg(BaseModel):
     company_after_minutes: int = Field(default=30, gt=0)
     digest_hour: int = Field(default=8, ge=0, le=23)
     daily_immediate_limit: int = Field(default=3, ge=1)
+    # 复测通过所需的有效证据覆盖率：分母是整段日照窗口，冬季日照短、硬辐照槽更少，
+    # 0.8 会让"修好的 case"永远停在 insufficient。可按季节/现场口径调到 0.7。
+    retest_coverage: float = Field(default=0.8, gt=0, le=1)
     public_base_url: str = ""   # 运维可访问的控制台 HTTPS 地址
 
 
@@ -329,7 +332,8 @@ def record_retest_day(store, settings, *, station_id, day, through, points, conn
             # 白天电气指标需有晴好日记录。漏电/通信/冻结复测按自身的实际有效时段。
             weather_ok = (r["kind"] not in {"zero_output","peer_current","voltage_deviation","mppt_imbalance","group_common"}
                           or weather and weather[0] == "clear")
-            enough = expected > 0 and measured >= max(settings.interval_rules.clear_slots, expected * 0.8)
+            enough = expected > 0 and measured >= max(settings.interval_rules.clear_slots,
+                                                       expected * settings.interval_dispatch.retest_coverage)
             relapse = db.execute("""SELECT 1 FROM interval_events WHERE station_id=? AND target_id=? AND kind=?
                 AND withdrawn=0 AND substr(triggered_at,1,10)=? LIMIT 1""",
                                  (station_id,r["target_id"],r["kind"],str(day))).fetchone()

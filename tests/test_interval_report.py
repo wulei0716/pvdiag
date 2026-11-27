@@ -35,7 +35,8 @@ def test_quality_uses_observed_denominators_and_three_completed_dates(tmp_path):
     assert result["maintenance"] == [{"station_id": "S", "string_id": "s1", "inverter_id": "inv",
                                       "last_day": "2026-11-03", "worst_rate": 0.9}]
     metrics = {m["name"]: m for m in result["metrics"]}
-    assert (metrics["采集完整率"]["numerator"], metrics["采集完整率"]["denominator"]) == (344, 384)
+    # 只统计 4 天里"已完成"的 3 天（第 4 天 through=当天 16:00，进行中的半天不进月报分母）
+    assert (metrics["采集完整率"]["numerator"], metrics["采集完整率"]["denominator"]) == (258, 288)
     assert metrics["查准率"]["value"] is None
     assert metrics["日终按时完成率"]["value"] == 0.5
     assert metrics["对时超差槽数"]["value"] is None
