@@ -85,7 +85,7 @@ def test_mobile_viewport_and_responsive_rules(tmp_path):
     _seed(settings)
     html = TestClient(create_app(settings)).get("/overview").text
     assert "width=device-width" in html
-    assert "@media (max-width:760px)" in html
+    assert "@media (max-width:720px)" in html
     assert "overflow-x:auto" in html
     assert 'name="theme-color"' in html
 

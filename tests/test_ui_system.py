@@ -1,0 +1,42 @@
+"""UI 设计系统：字号/间距/圆角刻度、断点、焦点可见性。
+
+这是给"界面看起来是同一套东西"立的契约——之前 12 种字号、7 种圆角、3 个断点混用，
+改一处样式要翻五个文件。
+"""
+import re
+
+from fastapi.testclient import TestClient
+
+from pvdiag.config import Settings
+from pvdiag.web.app import create_app
+
+
+def _css(tmp_path) -> str:
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    html = TestClient(create_app(settings)).get("/overview").text
+    return html.split("<style>")[1].split("</style>")[0]
+
+
+def test_design_tokens_are_defined(tmp_path):
+    css = _css(tmp_path)
+    for token in ("--fs-2xs", "--fs-xs", "--fs-sm", "--fs-md", "--fs-lg", "--fs-xl", "--fs-2xl", "--fs-3xl",
+                  "--sp-1", "--sp-5", "--sp-7", "--sp-11", "--r-sm", "--r-md", "--r-lg"):
+        assert f"{token}:" in css, token
+
+
+def test_every_css_variable_used_is_defined(tmp_path):
+    css = _css(tmp_path)
+    defined = set(re.findall(r"(--[a-z0-9-]+)\s*:", css))
+    used = set(re.findall(r"var\((--[a-z0-9-]+)\)", css))
+    assert not (used - defined), sorted(used - defined)
+
+
+def test_breakpoints_are_only_two(tmp_path):
+    css = _css(tmp_path)
+    widths = set(re.findall(r"max-width:(\d+)px", css))
+    assert widths <= {"1100", "720"}, widths
+
+
+def test_focus_visible_is_styled(tmp_path):
+    assert ":focus-visible" in _css(tmp_path)
