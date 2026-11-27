@@ -54,6 +54,21 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .grid{display:grid;gap:var(--sp-7)}
 .cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
 @media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+/* 打印：日报/总览直接打印给管理层看 */
+@media print{
+  nav.side,.no-print,.top .right{display:none!important}
+  .layout{display:block}
+  main{padding:0}
+  body{background:#fff;color:#000}
+  .panel,.kpi{border:1px solid #bbb;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+  .panel{margin-bottom:10px}
+  a{color:inherit;text-decoration:none}
+  th{position:static;background:#f2f2f2}
+  table{font-size:var(--fs-2xs)}
+  .chip{border-color:#bbb}
+  svg.chart{max-width:100%;page-break-inside:avoid}
+}
+
 /* 手机：表格横向滚动、KPI 两列、导航横排、面板紧凑 */
 @media (max-width:720px){
   main{padding:var(--sp-5)}
@@ -275,7 +290,7 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 
 STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title %}{{ st.name or st.station_id }}{% endblock %}{% block body %}
 <div class="top"><h1>{{ st.name or st.station_id }}</h1><span class="sub">{{ st.station_id }} · {{ st.platform }} · {{ st.region or '—' }} · 装机 {{ st.capacity_kwp or '—' }} kWp</span>
-  <div class="right"><a class="btn sm" href="/strings?station={{ st.station_id }}">组串热力图</a><a class="btn sm" href="/calendar?station={{ st.station_id }}">月度日历</a><a class="btn sm" href="/">← 看板</a></div></div>
+  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm" href="/strings?station={{ st.station_id }}">组串热力图</a><a class="btn sm" href="/calendar?station={{ st.station_id }}">月度日历</a><a class="btn sm" href="/">← 看板</a></div></div>
 <div class="kpis">
   <div class="kpi fault"><div class="v">{{ kpi.lost_yuan | num(0) }}<small>元</small></div><div class="l">待修复损失</div></div>
   <div class="kpi low"><div class="v">{{ kpi.open_cases }}</div><div class="l">在办案例</div></div>
@@ -424,7 +439,7 @@ WORKORDER = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}{
 
 REPORT = r"""{% extends "base.html" %}{% set active='report' %}{% block title %}每日报告{% endblock %}{% block body %}
 <div class="top"><h1>每日巡检报告</h1><span class="sub">{{ date or '—' }}</span>
- <div class="right"><form class="inline" method="get" action="/reports" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form></div></div>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><form class="inline no-print" method="get" action="/reports" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form></div></div>
 {% if not r %}<section class="panel"><p class="empty">还没有报告。运行 <code>pvdiag run</code> 后生成。</p></section>{% else %}
 <div class="grid cols-3-1">
 <div class="grid" style="gap:16px">

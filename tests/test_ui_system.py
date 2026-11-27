@@ -40,3 +40,16 @@ def test_breakpoints_are_only_two(tmp_path):
 
 def test_focus_visible_is_styled(tmp_path):
     assert ":focus-visible" in _css(tmp_path)
+
+
+def test_print_styles_and_buttons(tmp_path):
+    """日报/总览会被打印给管理层：打印时隐藏导航与按钮、单栏、面板不跨页断裂。"""
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    client = TestClient(create_app(settings))
+    html = client.get("/overview").text
+    assert "@media print" in html
+    assert ".no-print" in html and "window.print()" in html
+    css = html.split("<style>")[1].split("</style>")[0]
+    assert "nav.side,.no-print,.top .right{display:none" in css
+    assert "break-inside:avoid" in css

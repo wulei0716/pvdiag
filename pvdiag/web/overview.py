@@ -21,7 +21,8 @@ from ..station_admin import station_summary
 from .svgchart import calendar_heatmap, funnel_steps, hbar_chart, line_chart
 
 OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% block title %}运行总览{% endblock %}{% block body %}
-<div class="top"><h1>运行总览</h1><span class="sub">{{ latest or '—' }} · 3 秒读懂这套系统在干什么、值多少钱</span></div>
+<div class="top"><h1>运行总览</h1><span class="sub">{{ latest or '—' }} · 3 秒读懂这套系统在干什么、值多少钱</span>
+  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
 <div class="kpis">
   <div class="kpi fault"><div class="v">{{ (kpi.lost_yuan or 0) | num(0) }}<small>元</small></div><div class="l">待修复损失（累计）</div></div>
