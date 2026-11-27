@@ -124,6 +124,7 @@ class DispatchCfg(BaseModel):
     recheck_clear_days: int = 3          # 处理后 N 个晴好天复查
     site_visit_cost_yuan: float = 300.0  # 误派一次现场核查成本（用于优先级与门控）
     merge_same_roof: bool = True         # 同屋面多串合并区域工单
+    stale_alert_days: int = 7            # 工单超过 N 天没推进（草稿未确认/已派未完工/待复查）→ 每日提醒
 
 
 class LossCfg(BaseModel):

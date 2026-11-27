@@ -112,6 +112,12 @@ class WorkOrderAgent(Agent):
                 res.alerts.append(f"{len(failed)} 张工单发送失败，已保持草稿待重试")
         elif ctx.settings.dispatch.mode in ("auto", "gated") and legacy:
             res.alerts.append(f"派单门控未放开（{gate.get('reason')}），{len(legacy)} 张新工单保持草稿待人工确认")
+        days = ctx.settings.dispatch.stale_alert_days
+        stale = self.stale_workorders(ctx.store, days) if days > 0 else []
+        if stale:
+            worst = "、".join(f"{r['wo_id']}（{r['status']} {r['age_days']} 天）" for r in stale[:3])
+            res.alerts.append(f"{len(stale)} 张工单超过 {days} 天没推进：{worst}"
+                              + ("…" if len(stale) > 3 else ""))
         known_sent, route_pending = self._send_known(ctx, res)
         sent += known_sent
         rechecked = self.recheck(ctx)
@@ -121,6 +127,17 @@ class WorkOrderAgent(Agent):
         ctx.shared["dispatch_gate"] = gate
         res.summary = f"新建工单 {len(created)}（已发送 {sent}，模式 {effective}），草稿 {res.metrics['drafts_pending']}（等待负责人群 {route_pending}），复查 {rechecked}"
         return res
+
+    @staticmethod
+    def stale_workorders(store, days: int = 7, limit: int = 20):
+        """卡住的工单：草稿没确认、派了没完工、完工后一直没复查——按"最该催的"排序。"""
+        rows = store.query(
+            "SELECT wo_id, station_id, status, cause, "
+            "       CAST(julianday(?) - julianday(COALESCE(CASE status WHEN 'draft' THEN created_at "
+            "            WHEN 'sent' THEN sent_at WHEN 'done' THEN closed_at ELSE created_at END, created_at)) AS INTEGER) age_days "
+            "FROM workorders WHERE status IN ('draft','sent','done','reopened') "
+            "ORDER BY age_days DESC LIMIT ?", (__import__("datetime").date.today().isoformat(), limit))
+        return [r for r in rows.to_dict("records") if (r.get("age_days") or 0) >= days]
 
     def _send_known(self, ctx: AgentContext, res: AgentResult) -> Tuple[int, int]:
         cfg = ctx.settings.dispatch

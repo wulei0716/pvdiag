@@ -63,3 +63,21 @@ def test_workorder_without_any_evidence_is_not_autoverified(tmp_path):
     assert store.scalar("SELECT status FROM workorders WHERE wo_id='WO-1'") == "done"
     assert store.scalar("SELECT recheck_due FROM workorders WHERE wo_id='WO-1'") is None
     assert "转人工" in store.scalar("SELECT recheck_result FROM workorders WHERE wo_id='WO-1'")
+
+
+def test_stale_workorders_are_reported(tmp_path):
+    """卡住的工单要在每日巡检里被点名（草稿没确认/派了没完工/完工没复查）。"""
+    import json
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO stations (station_id,name,platform) VALUES ('S1','站','csv')")
+    store.execute("INSERT INTO workorders (wo_id,station_id,suspect_ids_json,string_ids_json,cause,status,created_at) "
+                  "VALUES ('WO-OLD','S1','[]','[]','遮挡','draft','2026-11-10T10:00:00')")
+    store.execute("INSERT INTO workorders (wo_id,station_id,suspect_ids_json,string_ids_json,cause,status,created_at,sent_at) "
+                  "VALUES ('WO-NEW','S1','[]','[]','遮挡','sent','2026-11-26T10:00:00','2026-11-26T10:00:00')")
+    stale = WorkOrderAgent.stale_workorders(store, days=7)
+    ids = [r["wo_id"] for r in stale]
+    assert "WO-OLD" in ids and "WO-NEW" not in ids
+    assert stale[0]["age_days"] >= 7
+    store.close()
