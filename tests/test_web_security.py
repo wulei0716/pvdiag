@@ -126,7 +126,8 @@ def test_browser_404_is_friendly_html_but_api_stays_json(tmp_path):
     c = TestClient(create_app(s))
     html = c.get("/nope", headers={"accept": "text/html"})
     assert html.status_code == 404 and html.headers["content-type"].startswith("text/html")
-    assert "返回看板" in html.text and "月度看板" in html.text
+    assert "返回看板" in html.text and "趋势看板" in html.text
+    assert "月度看板" not in html.text          # 月度已并入趋势，错误页链接不能再指向旧页面
     api = c.get("/api/nope")
     assert api.status_code == 404 and api.headers["content-type"].startswith("application/json")
     assert api.json() == {"detail": "Not Found"}
