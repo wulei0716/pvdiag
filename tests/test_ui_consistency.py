@@ -139,3 +139,12 @@ def test_calendar_and_funnel_support_drilldown():
     fun = funnel_steps([{"label": "发现", "n": 10, "href": "/review"},
                         {"label": "派单", "n": 5, "href": "/workorders?status=sent"}], href_key="href")
     assert '<a href="/review">' in fun and '<a href="/workorders?status=sent">' in fun
+
+
+def test_print_styles_handle_boards(client):
+    """打印：隐藏筛选/批量/分页与按钮，两列网格改单栏，表格回到 table 布局。"""
+    css = client.get("/trends").text.split("<style>")[1].split("</style>")[0]
+    assert ".filters,.bulkbar,.pager{display:none!important}" in css
+    assert ".grid,.kpis{display:block!important}" in css
+    assert "display:table" in css
+    assert ".vtl{display:none!important}" in css

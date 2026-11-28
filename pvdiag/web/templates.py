@@ -112,15 +112,21 @@ html.dense .top{margin-bottom:var(--sp-5)}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
-  nav.side,.no-print,.top .right{display:none!important}
+  nav.side,.no-print,.top .right,.filters,.bulkbar,.pager{display:none!important}
   .layout{display:block}
   main{padding:0}
   body{background:#fff;color:#000}
+  .top{margin-bottom:var(--sp-4)}
+  /* 打印用单栏：两列网格在半张 A4 上会被压扁，表格溢出 */
+  .grid,.kpis{display:block!important}
+  .kpi{display:inline-block;width:30%;vertical-align:top;margin:0 2% var(--sp-4) 0}
   .panel,.kpi{border:1px solid #bbb;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
-  .panel{margin-bottom:var(--sp-4)}
+  .panel{margin-bottom:var(--sp-4);padding:var(--sp-5)}
+  .panel.table-panel{padding:0;overflow:visible}
   a{color:inherit;text-decoration:none}
   th{position:static;background:#f2f2f2}
-  table{font-size:var(--fs-2xs)}
+  table{font-size:var(--fs-2xs);width:100%;table-layout:auto;display:table}
+  .vtl{display:none!important}
   .chip{border-color:#bbb}
   svg.chart{max-width:100%;height:auto;display:block;margin:0 auto;page-break-inside:avoid}
 }
