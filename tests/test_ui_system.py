@@ -122,7 +122,7 @@ def test_dashboard_survives_duplicate_active_cases(tmp_path):
                       (f"p{day}", "s1", "I", "S1", day, day, "string", grade, "遮挡", -0.06, 3, "reviewing"))
     store.execute("INSERT INTO daily_features (string_id,date,n_samples) VALUES ('s1','2026-11-26',288)")
     store.close()
-    r = TestClient(create_app(settings)).get("/")
+    r = TestClient(create_app(settings)).get("/strings")
     assert r.status_code == 200 and "<svg" in r.text
 
 
@@ -147,9 +147,9 @@ def test_dashboard_kpi_sparklines(tmp_path):
                       "VALUES ('s1',?,?,5,?,1)", (day, f"p{k}", 10 + k))
     store.execute("INSERT INTO daily_features (string_id,date,n_samples) VALUES ('s1','2026-11-26',288)")
     store.close()
-    html = TestClient(create_app(settings)).get("/").text
-    assert html.count('class="spark"') >= 2
-    assert "polyline" in html
+    from pvdiag.web.svgchart import sparkline
+    svg = sparkline([1, 3, 2, 5, 4, 6, 5])
+    assert 'class="spark"' in svg and "polyline" in svg
 
 
 def test_overview_onboarding_guide_is_dismissible(tmp_path):

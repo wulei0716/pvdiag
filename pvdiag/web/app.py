@@ -417,63 +417,122 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
     # ------------------------------------------------------------------ 看板
     @app.get("/", response_class=HTMLResponse)
-    def index(station: Optional[str] = None, only: str = ""):
-        only_bad = only == "bad"
+    def index():
+        """首页 = 看板目录 + 6 个摘要数字：不重复各看板的明细，只告诉人"去哪看"。"""
         d = latest_date()
         rep = report_json(d) if d else {}
-        sids = [station] if station else store.stations()["station_id"].tolist()
-        heat = [station_heatmap(store, s, station_latest(s), settings.thresholds.zero_current_a, only_bad=only_bad)
-                for s in sids] if d else []
-        q = review_queue(station or None)
+        q = review_queue()
         by_grade = q["grade"].value_counts().to_dict() if not q.empty else {}
-        todo = q.head(8).pipe(recs)
-        wos = store.query("SELECT wo_id, station_id, roof_area, cause, priority, loss_kwh_per_day, status FROM workorders "
-                          "WHERE status IN ('draft','reopened','sent') ORDER BY priority DESC LIMIT 6")
-        alerts = alert_groups(store, limit=8)
-        loss = LossAgent.ledger_summary(store, zero_current_a=settings.thresholds.zero_current_a)
-        loss_rows = [{"label": k, "value": v["lost_yuan"], "color": "var(--c-low)"} for k, v in (loss.get("by_station") or {}).items()]
-        case_rows = [{"label": (c["string_id"] or "").replace("inv:", "整机 "), "value": c["lost_yuan"],
-                      "color": "var(--c-fault)" if c["grade"] == "A" else "var(--c-low)"} for c in (loss.get("by_case") or [])[:8]]
-        weather = store.query("SELECT station_id, weather_tag, noon_power, peak_ref FROM station_daily WHERE date=?", (d,)) if d else pd.DataFrame()
-        stats = ReviewAgent.stats(store)
-        # 环比：管理者先看"比昨天好还是差"，再看绝对值
-        delta = {}
+        pending = int(len(q))
+        today_new = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date=?", (d,)) or 0) if d else 0
+        prev_new = 0
         if d:
-            prev = (date.fromisoformat(d) - timedelta(days=1)).isoformat()
-            delta["cases"] = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date=?", (d,)) or 0) - \
-                int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date=?", (prev,)) or 0)
-            today_loss = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE date=?", (d,)) or 0)
-            prev_loss = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE date=?", (prev,)) or 0)
-            delta["loss"] = round(today_loss, 1)
-            delta["loss_change"] = round(today_loss - prev_loss, 1)
-        spark_cases = spark_loss = ""
-        if d:
-            days = [(date.fromisoformat(d) - timedelta(days=k)).isoformat() for k in range(6, -1, -1)]
-            case_counts = {r.run_date: int(r.n) for r in store.query(
-                "SELECT date AS run_date, COUNT(*) n FROM suspects WHERE date>=? GROUP BY date",
-                (days[0],)).itertuples()}
-            loss_by_day = {r.run_date: float(r.v or 0) for r in store.query(
-                "SELECT date AS run_date, SUM(lost_yuan) v FROM loss_ledger WHERE date>=? GROUP BY date",
-                (days[0],)).itertuples()}
-            from .svgchart import sparkline
-            spark_cases = sparkline([case_counts.get(x, 0) for x in days], color="var(--c-low)")
-            spark_loss = sparkline([loss_by_day.get(x, 0) for x in days], color="var(--c-fault)")
-        return render("index.html", date=d, report=rep, heat=heat, delta=delta, only=only or "", spark_cases=spark_cases, spark_loss=spark_loss, by_grade=by_grade, todo=todo, wos=wos.pipe(recs),
-                      alerts=alerts.pipe(recs), loss=loss, loss_svg=hbar_chart(loss_rows, unit=" 元"),
-                      case_svg=hbar_chart(case_rows, unit=" 元"), weather=weather.pipe(recs),
-                      board=rep.get("board", {}), stats=stats, station=station or "")
+            prev_new = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE date=?",
+                                        ((date.fromisoformat(d) - timedelta(days=1)).isoformat(),)) or 0)
+        open_cases = int(store.scalar(
+            "SELECT COUNT(*) FROM suspects WHERE status IN ('open','reviewing','confirmed','dispatched')") or 0)
+        lost_yuan = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE quantified=1") or 0)
+        draft_wo = int(store.scalar("SELECT COUNT(*) FROM workorders WHERE status IN ('draft','reopened')") or 0)
+        open_alerts = int(store.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") or 0)
+        jobs = store.job_counts()
+        health_last = store.scalar("SELECT MAX(run_date) FROM health_checks")
+        doctor = {"ok": 0, "warn": 0, "fail": 0}
+        if health_last:
+            for r in store.query("SELECT status, COUNT(*) n FROM health_checks WHERE run_date=? GROUP BY status",
+                                 (health_last,)).itertuples():
+                doctor[str(r.status)] = int(r.n)
+        n_stations = int(len(store.stations()))
+        n_strings = int(store.scalar("SELECT COUNT(*) FROM strings") or 0)
+        month = (d or date.today().isoformat())[:7]
+        month_cases = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE substr(date,1,7)=?", (month,)) or 0)
+        month_loss = float(store.scalar(
+            "SELECT SUM(l.lost_yuan) FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+            "WHERE l.quantified=1 AND substr(l.date,1,7)=?", (month,)) or 0)
+        events_today = int(store.scalar(
+            "SELECT COUNT(*) FROM interval_events WHERE withdrawn=0 AND substr(opened_at,1,10)=?", (d,)) or 0) if d else 0
+        interval_open = int(store.scalar(
+            "SELECT COUNT(*) FROM interval_events WHERE withdrawn=0 AND state IN ('alarm','warning')") or 0)
+        try:
+            from ..health import _slo_check
+            slo_status, slo_detail = _slo_check(settings, store)
+        except Exception:
+            slo_status, slo_detail = "ok", "未启用"
+        audits_7d = int(store.scalar("SELECT COUNT(*) FROM audit_log WHERE at>=?",
+                                     ((date.today() - timedelta(days=7)).isoformat(),)) or 0)
+        report_dates = sorted((x.name for x in settings.reports_dir.iterdir() if (x / "report.json").exists()),
+                              reverse=True) if settings.reports_dir.exists() else []
+        gate = store.get_state("dispatch:gate") or {}
+        import datetime as _dt
+        from ..clock import now as _now
+
+        def _active_jobs():
+            rows = store.query("SELECT COUNT(*) n FROM jobs WHERE status IN ('pending','running')")
+            return int(rows.iloc[0]["n"] or 0) if not rows.empty else 0
+
+        boards = [
+            {"title": "运行总览", "href": "/overview", "desc": "待修复/已挽回损失、在办案例、确认率、数据新鲜度",
+             "value": open_cases, "unit": " 在办"},
+            {"title": "组串热力图", "href": "/strings", "desc": "每格一串，颜色=当日偏差；可只看异常",
+             "value": n_strings, "unit": " 串", "tone": "info"},
+            {"title": "趋势看板", "href": "/trends", "desc": "近 30 天新增 vs 关闭、损失走势、6 个月案例",
+             "value": today_new, "unit": " 今日"},
+            {"title": "月度看板", "href": "/monthly", "desc": f"{month} 新增/关闭/损失/挽回与各站对比",
+             "value": month_cases, "unit": " 本月"},
+            {"title": "站点矩阵", "href": "/stations", "desc": "各站数据新鲜度、欠损、采集到位、卡单、确认率",
+             "value": n_stations, "unit": " 站"},
+            {"title": "闭环漏斗", "href": "/funnel", "desc": "发现→复核→派单→完工→复查，卡在哪一层",
+             "value": pending, "unit": " 待复核"},
+            {"title": "处置效率", "href": "/workload", "desc": "派发/修复时长、复查通过率、SLA 超时与自动升级",
+             "value": draft_wo, "unit": " 待派"},
+            {"title": "月度日历", "href": "/calendar", "desc": "哪几天在漏钱、哪几天案例集中",
+             "value": round(month_loss), "unit": " 元"},
+            {"title": "事件时间轴", "href": "/timeline", "desc": "当天 24h 周期事件的起止与持续时长",
+             "value": events_today, "unit": " 件"},
+            {"title": "周期事件", "href": "/intervals", "desc": "15 分钟事件明细、派发、回执与复测",
+             "value": interval_open, "unit": " 在办"},
+            {"title": "数据质量", "href": "/interval-quality", "desc": "采集完整率/冻结/多源不一致，附 14 天事件趋势",
+             "value": {"ok": "OK", "warn": "注意", "fail": "差"}.get(slo_status, slo_status), "unit": ""},
+            {"title": "复核队列", "href": "/review", "desc": "异常待人工确认/驳回，支持批量与搜索",
+             "value": pending, "unit": " 条"},
+            {"title": "工单", "href": "/workorders", "desc": "草稿→派发→完工→复查，超期自动升级",
+             "value": draft_wo, "unit": " 待确认"},
+            {"title": "系统自检", "href": "/health", "desc": "每天 25 项检查、连续无失败天数、失败排名",
+             "value": f"{doctor['ok']}✓{doctor['warn']}⚠{doctor['fail']}✖"},
+            {"title": "运维看板", "href": "/ops", "desc": "作业队列、告警、操作、自检、最近巡检一屏",
+             "value": f"{jobs.get('pending', 0)} 待跑", "unit": "",
+             "tone": "bad" if jobs.get("failed") else ""},
+            {"title": "自主运行", "href": "/autonomy", "desc": "派单门控、模型、调参、冷启动、置信校准",
+             "value": gate.get("effective", "—")},
+            {"title": "每日报告", "href": f"/report/{report_dates[0]}" if report_dates else "#",
+             "desc": "当日巡检报告：嫌疑/损失/工单/交叉对比，可导出 Excel",
+             "value": report_dates[0][5:] if report_dates else "—"},
+            {"title": "操作审计", "href": "/audit", "desc": "谁在什么时候确认/派单/改开关，可按人查",
+             "value": audits_7d, "unit": " 条/7天"},
+        ]
+        summary = {"new_today": today_new, "delta": today_new - prev_new,
+                   "pending_review": pending, "open_cases": open_cases,
+                   "lost_yuan": round(lost_yuan, 1), "draft_workorders": draft_wo,
+                   "alerts": open_alerts, "grade_a": by_grade.get("A", 0)}
+        status = (f"巡检日 {d or '—'} · 自检 {doctor['ok']}✓/{doctor['warn']}⚠/{doctor['fail']}✖ · "
+                  f"作业 {_active_jobs()} 待跑 · 未处理告警 {open_alerts} · 采集 {slo_detail[:40]}")
+        return render("index.html", date=d, summary=summary, boards=boards, status=status)
 
     # ------------------------------------------------------------------ 热力图 / 组串
     @app.get("/strings", response_class=HTMLResponse)
-    def strings(station: Optional[str] = None, d: Optional[str] = None):
+    def strings(station: Optional[str] = None, d: Optional[str] = None, only: str = ""):
+        only_bad = only == "bad"
         explicit_date = d
         d = d or (station_latest(station) if station else latest_date())
+        stations = store.stations().to_dict("records")
         if not d:
-            return render("strings.html", heat=[], date=None, station=station or "", dates=[])
-        sids = [station] if station else store.stations()["station_id"].tolist()
-        heat = [station_heatmap(store, s, explicit_date or station_latest(s), settings.thresholds.zero_current_a) for s in sids]
+            return render("strings.html", heat=[], date=None, station=station or "", dates=[], only=only,
+                          stations=stations)
+        sids = [station] if station else [x["station_id"] for x in stations]
+        heat = [station_heatmap(store, s, explicit_date or station_latest(s),
+                                settings.thresholds.zero_current_a, only_bad=only_bad) for s in sids]
         dates = store.query("SELECT DISTINCT date FROM daily_features ORDER BY date DESC LIMIT 14")["date"].tolist()
-        return render("strings.html", heat=heat, date=d, station=station or "", dates=dates)
+        return render("strings.html", heat=heat, date=d, station=station or "", dates=dates, only=only,
+                      stations=stations)
 
     @app.get("/string/{string_id}", response_class=HTMLResponse)
     def string_detail(string_id: str, d: Optional[str] = None):

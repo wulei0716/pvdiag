@@ -75,6 +75,13 @@ html.onb-off .onb{display:none}
 .align-start{align-items:start;align-content:start}
 .mb-2{margin-bottom:var(--sp-2)}.mt-9{margin-top:var(--sp-9)}
 .list-indent{margin:var(--sp-3) 0 0 var(--sp-5)}
+.boothub{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--sp-4)}
+.boothub-item{display:block;border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-4) var(--sp-5);
+  background:var(--panel);text-decoration:none;transition:border-color .12s}
+.boothub-item:hover{border-color:var(--acc);text-decoration:none}
+.boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
+.boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.tight{margin:0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -223,7 +230,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
   <a class="item {% if active=='overview' %}on{% endif %}"{% if active=='overview' %} aria-current="page"{% endif %} href="/overview">运行总览</a>
-  <a class="item {% if active=='index' %}on{% endif %}"{% if active=='index' %} aria-current="page"{% endif %} href="/">今日看板</a>
+  <a class="item {% if active=='index' %}on{% endif %}"{% if active=='index' %} aria-current="page"{% endif %} href="/">看板总览</a>
   <a class="item {% if active=='strings' %}on{% endif %}"{% if active=='strings' %} aria-current="page"{% endif %} href="/strings">组串热力图</a>
   <a class="item {% if active=='calendar' %}on{% endif %}"{% if active=='calendar' %} aria-current="page"{% endif %} href="/calendar">月度日历</a>
   <a class="item {% if active=='timeline' %}on{% endif %}"{% if active=='timeline' %} aria-current="page"{% endif %} href="/timeline">事件时间轴</a>
@@ -257,61 +264,31 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
 </div>
 </body></html>"""
 
-INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}看板{% endblock %}{% block body %}
-<div class="top"><h1>看板</h1><span class="sub">巡检日 {{ date or '—' }}</span>
- <div class="right"></div></div>
-<form class="filters" method="get" action="/">
- <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部电站</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{ s.name or s.station_id }}</option>{% endfor %}</select></label>
- <label class="field">显示<select name="only" onchange="this.form.submit()"><option value="" {% if not only %}selected{% endif %}>全部组串</option><option value="bad" {% if only=='bad' %}selected{% endif %}>只看异常</option></select></label>
-</form>
+INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}看板总览{% endblock %}{% block body %}
+<div class="top"><h1>看板总览</h1><span class="sub">数据日期 {{ date or '—' }} · 首页只放摘要，细节点进对应看板</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
 <div class="kpis">
- <div class="kpi {% if by_grade.get('A') %}fault{% endif %}">{% if spark_cases %}{{ spark_cases|safe }}{% endif %}<div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">日巡检候选{% if delta %}<span class="{% if delta.cases > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(delta.cases) }}</span>{% endif %}</div></div>
- <div class="kpi {% if by_grade.get('B') %}low{% endif %}"><div class="v">{{ by_grade.get('B',0) }}<small>B 持续低发</small></div><div class="l">≤-5% 连续 ≥2 晴好天</div></div>
- <div class="kpi"><div class="v">{{ (by_grade.get('C',0)+by_grade.get('D',0)+by_grade.get('E',0)) }}<small>C/D/E</small></div><div class="l">档案核对 / 观察</div></div>
- <div class="kpi low">{% if spark_loss %}{{ spark_loss|safe }}{% endif %}<div class="v">{{ loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复损失 ≈ {{ loss.totals.lost_kwh|num(0) }} kWh{% if delta %} · 今日新增 {{ delta.loss|num(1) }} 元{% endif %}</div></div>
- <div class="kpi {% if stats.false_alarm_rate is not none and stats.false_alarm_rate <= 0.1 %}ok{% endif %}"><div class="v">{% if stats.false_alarm_rate is not none %}{{ (stats.false_alarm_rate*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">近 30 天误报率（复核 {{ stats.n_reviewed }} 条）</div></div>
- <div class="kpi"><div class="v">{{ board.get('kpi',{}).get('detection_latency_days') if board.get('kpi',{}).get('detection_latency_days') is not none else '—' }}<small>天</small></div><div class="l">平均发现时延</div></div>
+ <div class="kpi {% if summary.grade_a %}fault{% endif %}"><div class="v">{{ summary.new_today }}</div><div class="l">今日新增案例<span class="{% if summary.delta > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(summary.delta) }}</span></div></div>
+ <div class="kpi {% if summary.pending_review %}low{% endif %}"><div class="v">{{ summary.pending_review }}</div><div class="l">待复核</div></div>
+ <div class="kpi"><div class="v">{{ summary.open_cases }}</div><div class="l">在办案例</div></div>
+ <div class="kpi fault"><div class="v">{{ summary.lost_yuan|num(0) }}<small>元</small></div><div class="l">未修复损失</div></div>
+ <div class="kpi low"><div class="v">{{ summary.draft_workorders }}</div><div class="l">待确认工单</div></div>
+ <div class="kpi {% if summary.alerts %}low{% endif %}"><div class="v">{{ summary.alerts }}</div><div class="l">未处理告警</div></div>
 </div>
 
-<div class="grid cols-3-1 align-start">
-<div class="grid gap-7 align-start">
- {% for h in heat %}
- <section class="panel">
-  <div class="station-head"><h3><a href="/station/{{ h.station_id }}">{{ h.name }}</a></h3>
-   <span class="chip {% if h.weather.get('weather_tag')=='clear' %}ok{% elif h.weather.get('weather_tag')=='cloudy' %}warn{% endif %}">{{ h.weather.get('weather_tag')|wcn }}{% if h.weather.get('noon_power') %} · 中午 {{ h.weather.noon_power|num(0) }} kW / 峰值参考 {{ h.weather.peak_ref|num(0) }} kW{% endif %}</span>
-   <span class="muted small">{% if h.sample_date %}{{ h.sample_date }} · {% endif %}{{ h.n_sampled }}/{{ h.n_strings }} 路有采样{% if h.n_cold %} · 冷启动 {{ h.n_cold }} 路{% elif h.n_sampled and not h.n_baselined %} · 待建立基线{% endif %}{% if h.n_unused %} · 空端口 {{ h.n_unused }}{% endif %} · 在办案例 {{ h.n_cases }}{% if h.n_dead %} · 0 电流 {{ h.n_dead }}{% endif %}</span>
-   <a class="small" style="margin-left:auto" href="/strings?station={{h.station_id}}">放大 →</a></div>
-  {{ h.svg|safe }}
- </section>
- {% else %}<section class="panel"><p class="empty">还没有巡检数据。导入档案并运行 <code>pvdiag run</code> 后这里会显示每个电站的组串热力图。</p></section>{% endfor %}
-{% include "heatmap_legend.html" %}
+<section class="panel"><h2>看板目录<span class="hint">每张卡是一个问题，点进去看全部细节</span></h2>
+ <div class="boothub">
+ {% for b in boards %}
+ <a class="boothub-item" href="{{ b.href }}">
+  <div class="boothub-title">{{ b.title }}{% if b.value is not none %}<span class="chip {% if b.tone %}{{ b.tone }}{% endif %}">{{ b.value }}{{ b.unit or '' }}</span>{% endif %}</div>
+  <div class="boothub-desc">{{ b.desc }}</div>
+ </a>
+ {% endfor %}
+ </div>
+</section>
 
- <section class="panel"><h2>损失台账 <span class="hint">未修复案例累计电费，驱动派单优先级</span></h2>
-  <div class="grid cols-2"><div><div class="small muted" class="mb-2">按电站</div>{{ loss_svg|safe }}</div><div><div class="small muted" class="mb-2">按案例（前 8）</div>{{ case_svg|safe }}</div></div>
- </section>
-</div>
-
-<div class="grid gap-7 align-start">
- <section class="panel"><h2>待复核 <span class="hint">按严重度排序</span></h2>
-  {% if todo %}<table><tbody>{% for r in todo %}<tr class="sev-{{r.grade}}"><td><span class="grade g{{r.grade}}">{{r.grade}}</span></td>
-  <td><a class="id" href="/suspect/{{r.suspect_id}}">{{ r.string_id or r.inverter_id ~ '（整机）' }}</a><div class="small muted">{{ r.ai_cause or r.rule_cause }}</div></td>
-  <td class="num {% if r.dev_today is not none and r.dev_today < -0.05 %}neg{% endif %}">{{ r.dev_today|pct }}</td></tr>{% endfor %}</tbody></table>
-  <p style="margin:var(--sp-4) 0 0"><a class="btn sm" href="/review">进入复核队列</a></p>
-  {% else %}<p class="empty">队列为空</p>{% endif %}
- </section>
- <section class="panel"><h2>工单 <span class="hint">草稿需人工确认发送</span></h2>
-  {% if wos %}<table><tbody>{% for w in wos %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{w.station_id}} · {{w.roof_area}} · {{w.cause}}</div></td>
-  <td class="num"><span class="chip {% if w.status=='draft' %}warn{% elif w.status=='sent' %}info{% endif %}">{{ w.status|cn }}</span></td></tr>{% endfor %}</tbody></table>
-  {% else %}<p class="empty">无待办工单</p>{% endif %}
- </section>
- <section class="panel"><h2>系统状态</h2>
-  {% if report.agents %}<table><tbody>{% for k,v in report.agents.items() %}<tr><td class="id">{{k}}</td><td><span class="chip {% if v.status=='ok' %}ok{% elif v.status=='fail' %}bad{% else %}warn{% endif %}">{{v.status}}</span></td><td class="small muted">{{v.summary}}</td></tr>{% endfor %}</tbody></table>{% endif %}
-  {% if board.get('model') %}<p class="small muted" style="margin:var(--sp-4) 0 0">判定模型 {{ board.model.active }} · 标注 {{ board.model.n_labels }}/{{ board.model.min_labels_for_ml }} 条 · 自动派单门控 {{ '已通过' if board.get('auto_dispatch_gate',{}).get('passed') else '未通过（' ~ board.get('auto_dispatch_gate',{}).get('reason','') ~ '）' }}</p>{% endif %}
-  {% for a in alerts %}<div class="alert"><b>{{a.source}}</b> {{a.message}}{% if a.count and a.count > 1 %} <span class="chip">{{a.count}} 次 · 自 {{a.oldest}}</span>{% endif %}</div>{% endfor %}
- </section>
-</div>
-</div>
+<section class="panel"><h2>系统状态</h2><p class="small muted tight">{{ status }}</p></section>
 {% endblock %}"""
 
 STRINGS = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %}组串热力图{% endblock %}{% block body %}
@@ -320,6 +297,7 @@ STRINGS = r"""{% extends "base.html" %}{% set active='strings' %}{% block title 
 <form class="filters" method="get" action="/strings">
  <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部电站</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{ s.name or s.station_id }}</option>{% endfor %}</select></label>
  <label class="field">日期<select name="d" onchange="this.form.submit()">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></label>
+ <label class="field">显示<select name="only" onchange="this.form.submit()"><option value="" {% if not only %}selected{% endif %}>全部组串</option><option value="bad" {% if only=='bad' %}selected{% endif %}>只看异常</option></select></label>
 </form>
 {% for h in heat %}<section class="panel" style="margin-bottom:var(--sp-7)">
  <div class="station-head"><h3><a href="/station/{{ h.station_id }}">{{ h.name }}</a></h3><span class="chip {% if h.weather.get('weather_tag')=='clear' %}ok{% elif h.weather.get('weather_tag')=='cloudy' %}warn{% endif %}">{{ h.weather.get('weather_tag')|wcn }}</span><span class="muted small">{% if h.sample_date %}{{ h.sample_date }} · {% endif %}{{ h.n_sampled }}/{{ h.n_strings }} 路有采样{% if h.n_cold %} · 冷启动 {{ h.n_cold }} 路{% elif h.n_sampled and not h.n_baselined %} · 待建立基线{% endif %}{% if h.n_unused %} · 空端口 {{ h.n_unused }}{% endif %} · {{ h.inverters|length }} 台逆变器 · 在办案例 {{ h.n_cases }}</span></div>

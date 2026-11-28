@@ -14,7 +14,7 @@ from pvdiag.web.app import create_app
 PAGES = ["/", "/strings", "/review", "/workorders", "/calendar", "/timeline", "/intervals",
          "/interval-quality", "/overview", "/funnel", "/health", "/audit", "/ops", "/admin/users", "/stations", "/monthly",
          "/trends", "/workload"]
-FILTER_PAGES = ["/", "/strings", "/review", "/workorders", "/calendar", "/timeline", "/intervals",
+FILTER_PAGES = ["/strings", "/review", "/workorders", "/calendar", "/timeline", "/intervals",
                 "/interval-quality", "/monthly", "/trends"]
 
 

@@ -269,5 +269,5 @@ def test_heatmap_only_bad_mode(tmp_path):
 
     settings = Settings(data_dir=tmp_path / "data")
     settings.ensure_dirs()
-    html = TestClient(create_app(settings)).get("/").text
+    html = TestClient(create_app(settings)).get("/strings").text
     assert "只看异常" in html and 'name="only"' in html
