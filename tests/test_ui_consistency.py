@@ -202,3 +202,41 @@ def test_line_chart_includes_last_x_label():
     labels = [f"11-{d:02d}" for d in range(1, 31)]
     svg = line_chart(labels, [{"label": "x", "data": list(range(30))}], "t", label_every=3)
     assert "11-30" in svg
+
+
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+             "param", "source", "track", "wbr"}
+
+
+def _tag_balance(html_text: str) -> int:
+    """粗略检查标签闭合：返回 0 表示平衡；用于抓模板里多余的 </div> 之类结构错误。"""
+    from html.parser import HTMLParser
+
+    class Balancer(HTMLParser):
+        depth = 0
+        min_depth = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag not in VOID_TAGS:
+                self.depth += 1
+
+        def handle_endtag(self, tag):
+            if tag in VOID_TAGS:
+                return
+            self.depth -= 1
+            self.min_depth = min(self.min_depth, self.depth)
+
+    b = Balancer()
+    b.feed(html_text)
+    return b.depth if b.min_depth >= 0 else -1
+
+
+def test_all_pages_have_balanced_tags():
+    """模板结构必须闭合平衡——工单页曾因多余的 </div> 把表格挤出 main（页面看起来空白）。"""
+    c = TestClient(create_app(Settings.load()))
+    for path in PAGES:
+        html_text = c.get(path).text
+        assert _tag_balance(html_text) == 0, f"{path} 标签未闭合平衡"
+        # 表格必须在 main 内：工单页曾把 table 落在 main 外，截图一片空白
+        if "<table" in html_text:
+            assert html_text.rfind("<table") < html_text.index("</main>"), f"{path} 表格落在 main 之外"

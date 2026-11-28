@@ -512,7 +512,7 @@ WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}
  <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部 {{ counts.values()|sum }}</option>{% for x in ['draft','sent','done','verified','reopened'] %}<option value="{{x}}" {% if x==status %}selected{% endif %}>{{ x|cn }} {{ counts.get(x,0) }}</option>{% endfor %}</select></label>
  <label class="field grow">搜索<input type="text" name="q" value="{{ q or '' }}" placeholder="工单 / 电站 / 区域 / 原因" aria-label="搜索工单"></label>
  <button class="sm">查询</button>
-</form></div>
+</form>
 <section class="panel table-panel">
 <table><thead><tr><th>工单</th><th>电站 / 区域</th><th>原因</th><th class="num">优先级</th><th class="num">损失/天</th><th class="num">累计损失</th><th>状态</th><th>操作</th></tr></thead><tbody>
 {% for w in rows %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{ (w.created_at or "")[:10] }}</div></td><td>{{w.station_id}}<div class="small muted">{{w.roof_area}}</div></td><td>{{w.cause}}</td>
