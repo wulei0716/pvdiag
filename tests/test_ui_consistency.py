@@ -95,3 +95,15 @@ def test_charts_keep_declared_text_size():
         vb = re.search(r'viewBox="0 0 ([\d.]+)', svg)
         w = re.search(r'\bwidth="([\d.]+)"', svg)
         assert vb and w and abs(float(vb.group(1)) - float(w.group(1))) < 1, (name, svg[:120])
+
+
+def test_sidebar_scrolls_when_items_overflow(client):
+    """窗口矮的时候，14 个入口 + 5 个分组标题会超出 100vh；侧栏必须能自己滚，否则底部入口永远点不到。"""
+    css = client.get("/overview").text.split("<style>")[1].split("</style>")[0]
+    nav = next((x for x in css.split("}") if x.strip().startswith("nav.side{")), "")
+    assert nav, "缺少侧栏样式"
+    assert "overflow-y:auto" in nav, "侧栏没有纵向滚动，底部入口会被裁掉"
+    assert "100dvh" in nav, "移动端视口高度要用 dvh，否则地址栏吃掉高度"
+    # 窄屏（≤720px）切横排时不应再有固定高度
+    mobile = css.split("@media (max-width:720px)")[1]
+    assert "nav.side{position:static;height:auto" in mobile

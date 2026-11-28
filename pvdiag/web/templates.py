@@ -78,8 +78,8 @@ html.onb-off .onb{display:none}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
-.layout{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
-nav.side{background:var(--panel);border-right:1px solid var(--line);padding:var(--sp-8) var(--sp-6);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:var(--sp-2)}
+.layout{display:grid;grid-template-columns:216px 1fr;min-height:100vh;min-height:100dvh}
+nav.side{background:var(--panel);border-right:1px solid var(--line);padding:var(--sp-8) var(--sp-6);position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:var(--sp-2);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
 .brand{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-1) var(--sp-3) var(--sp-6);font-weight:700;font-size:var(--fs-md);letter-spacing:.2px}
 .brand .logo{width:28px;height:28px;border-radius:var(--r-md);background:linear-gradient(135deg,var(--c-low),var(--acc));display:grid;place-items:center;color:#fff;font-size:var(--fs-md)}
 nav.side a.item{display:flex;justify-content:space-between;align-items:center;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-md);color:var(--muted);font-weight:500}
@@ -87,7 +87,7 @@ nav.side a.item:hover{background:var(--panel2);text-decoration:none;color:var(--
 nav.side a.item.on{background:var(--panel2);color:var(--ink);box-shadow:inset 3px 0 0 var(--acc)}
 nav.side .cnt{font-size:var(--fs-xs);background:var(--line);border-radius:999px;padding:0 7px;font-variant-numeric:tabular-nums}
 nav.side .cnt.hot{background:var(--c-fault);color:#fff}
-nav.side .navcap{font-size:var(--fs-2xs);color:var(--dim);letter-spacing:.08em;padding:var(--sp-5) var(--sp-4) var(--sp-1);text-transform:none}
+nav.side .navcap{font-size:var(--fs-2xs);color:var(--dim);letter-spacing:.08em;padding:var(--sp-4) var(--sp-4) var(--sp-1);text-transform:none}
 nav.side .navcap:first-of-type{padding-top:var(--sp-2)}
 .linklike{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:var(--fs-xs);text-decoration:underline;cursor:pointer}
 nav.side .foot{margin-top:auto;color:var(--dim);font-size:var(--fs-xs);padding:var(--sp-3) var(--sp-4);line-height:1.5}
