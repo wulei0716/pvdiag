@@ -36,7 +36,8 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
     n = max(len(labels), 2)
     sx = lambda i: ml + i * W / (n - 1)
     sy = lambda v: mt + H - (v - lo) / (hi - lo) * H
-    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label={quoteattr(str(title))}>']
+    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+         f'width="{width}" height="{height}" role="img" aria-label={quoteattr(str(title))}>']
     if title:
         p.append(f'<text x="{ml}" y="15" class="t">{escape(title)}</text>')
     for t in ticks:
@@ -89,7 +90,8 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
     bw = max(2.0, W / n * 0.68)
     sx = lambda i: ml + (i + 0.5) * W / n
     wcolor = {"clear": "var(--c-clear)", "cloudy": "var(--c-cloudy)"}
-    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label={quoteattr(str(title))}>']
+    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+         f'width="{width}" height="{height}" role="img" aria-label={quoteattr(str(title))}>']
     if title:
         p.append(f'<text x="{ml}" y="15" class="t">{escape(title)}</text>')
     for t in _nice_ticks(lo, hi, 6):
@@ -195,7 +197,7 @@ def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, la
 
 
 def calendar_heatmap(values: Dict[str, float], year: int, month: int, *, title: str = "", unit: str = "",
-                     cell: int = 30, gap: int = 5, label_w: int = 46) -> str:
+                     cell: int = 38, gap: int = 6, label_w: int = 44) -> str:
     """月度日历热力图：每个格子是一天，颜色深浅 = 当天的值（例如损失元/案例数）。
 
     管理者看"这个月哪几天在漏钱"最直观；数值按分位数分 5 档，避免个别极端值把整月压平。
@@ -228,7 +230,7 @@ def calendar_heatmap(values: Dict[str, float], year: int, month: int, *, title: 
     width = label_w + 7 * (cell + gap)
     height = 26 + weeks * (cell + gap)
     p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-         f'width="100%" role="img" aria-label={quoteattr(title or f"{year}-{month:02d}")}>']
+         f'width="{width}" height="{height}" role="img" aria-label={quoteattr(title or f"{year}-{month:02d}")}>']
     if title:
         p.append(f'<text x="0" y="12" class="t">{escape(title)}</text>')
     for c, name in enumerate(("一", "二", "三", "四", "五", "六", "日")):
@@ -244,13 +246,12 @@ def calendar_heatmap(values: Dict[str, float], year: int, month: int, *, title: 
         tip = f"{year}-{month:02d}-{d:02d}：{v:,.0f}{unit}"
         p.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="4" fill="{colors[bucket(v)]}" '
                  f'stroke="var(--line)" stroke-width="0.5"><title>{escape(tip)}</title></rect>')
-        p.append(f'<text x="{x + cell / 2:.1f}" y="{y + cell - 8}" text-anchor="middle" class="ax" '
-                 f'class="ax">{d}</text>')
+        p.append(f'<text x="{x + cell / 2:.1f}" y="{y + cell - 8}" text-anchor="middle" class="ax">{d}</text>')
     p.append("</svg>")
     return "".join(p)
 
 
-def funnel_steps(steps: List[Dict], *, width: int = 640) -> str:
+def funnel_steps(steps: List[Dict], *, width: int = 760) -> str:
     """闭环漏斗：每层一个横条，宽度 ∝ 数量，右侧标数量与转化率，下方标中位停留天数。"""
     if not steps:
         return '<p class="empty">暂无数据</p>'
@@ -258,7 +259,7 @@ def funnel_steps(steps: List[Dict], *, width: int = 640) -> str:
     rh, gap, ml, mr = 30, 8, 92, 150
     height = len(steps) * (rh + gap) + 6
     p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-         f'width="100%" role="img" aria-label={quoteattr("闭环漏斗")}>']
+         f'width="{width}" height="{height}" role="img" aria-label={quoteattr("闭环漏斗")}>']
     for i, s in enumerate(steps):
         y = 3 + i * (rh + gap)
         w = max(3.0, (s["n"] / top) * (width - ml - mr))
@@ -289,8 +290,8 @@ def event_timeline(rows: List[Dict], day: str, *, width: int = 780, lane: int = 
     W = width - ml - mr
     height = mt + len(rows) * (lane + 4) + 18
     x = lambda t: ml + max(0.0, min(1.0, (t - base).total_seconds() / span)) * W
-    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" '
-         f'role="img" aria-label={quoteattr("事件时间轴 " + day)}>']
+    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+         f'width="{width}" height="{height}" role="img" aria-label={quoteattr("事件时间轴 " + day)}>']
     for h in range(0, 25, 2):
         gx = ml + h / 24 * W
         p.append(f'<line x1="{gx:.1f}" y1="{mt - 6}" x2="{gx:.1f}" y2="{height - 14}" stroke="var(--line)" stroke-width="1"/>')

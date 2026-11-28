@@ -122,7 +122,7 @@ html.dense .top{margin-bottom:var(--sp-5)}
   th{position:static;background:#f2f2f2}
   table{font-size:var(--fs-2xs)}
   .chip{border-color:#bbb}
-  svg.chart{max-width:100%;page-break-inside:avoid}
+  svg.chart{max-width:100%;height:auto;display:block;margin:0 auto;page-break-inside:avoid}
 }
 
 /* 手机：表格横向滚动、KPI 两列、导航横排、面板紧凑 */

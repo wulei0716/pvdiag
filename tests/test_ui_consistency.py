@@ -72,3 +72,26 @@ def test_layout_styles_are_classes_not_inline(client, path):
     offenders = [s for s in re.findall(r'style="([^"]*)"', html)
                  if any(prop in s for prop in LAYOUT_PROPS)]
     assert not offenders, f"{path} 仍有内联布局样式：{offenders[:4]}"
+
+
+def test_charts_keep_declared_text_size():
+    """图表不拉伸：SVG 按自然尺寸渲染，宽屏不放大文字，窄屏由 CSS 等比缩小。
+
+    之前 width="100%" + 小 viewBox（日历 291、漏斗 640）把 12px 的坐标文字放大到 18–22px，
+    三个页面看起来"字体和图例偏大"，就是这个原因。
+    """
+    from pvdiag.web.svgchart import bar_chart, calendar_heatmap, event_timeline, funnel_steps, line_chart
+
+    samples = {
+        "line": line_chart(["1", "2", "3"], [{"label": "x", "data": [1.0, 2.0, 3.0]}], "t"),
+        "bar": bar_chart(["1", "2"], [-1.0, -6.0], ["clear", "clear"], "t"),
+        "calendar": calendar_heatmap({"2026-11-03": 10.0, "2026-11-20": 39.0}, 2026, 11, title="t"),
+        "funnel": funnel_steps([{"label": "发现", "n": 10}, {"label": "复核", "n": 6}]),
+        "timeline": event_timeline([{"target_id": "S1-pv1", "kind": "zero_output", "opened_at": "2026-11-26T09:00:00",
+                                     "last_at": "2026-11-26T11:00:00"}], "2026-11-26"),
+    }
+    for name, svg in samples.items():
+        assert 'width="100%"' not in svg, f"{name} 仍在拉伸"
+        vb = re.search(r'viewBox="0 0 ([\d.]+)', svg)
+        w = re.search(r'\bwidth="([\d.]+)"', svg)
+        assert vb and w and abs(float(vb.group(1)) - float(w.group(1))) < 1, (name, svg[:120])
