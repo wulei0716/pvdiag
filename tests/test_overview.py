@@ -260,12 +260,12 @@ def test_doctor_flags_duplicate_active_cases(tmp_path):
 def test_heatmap_only_bad_mode(tmp_path):
     """手机端"只看异常"：正常串与空洞格子都不画，异常串才看得清。"""
     from pvdiag.web.svgchart import heatmap
-    rows = [{"inverter_id": "I1", "name": "I1", "cells": {1: {"string_id": "s1", "dev": -0.06, "grade": None},
-                                                          2: {"string_id": "s2", "dev": -0.001, "grade": None}}}]
+    # 与 station_heatmap 的 only_bad 一致：正常串已被上游过滤掉，只剩异常串
+    rows = [{"inverter_id": "I1", "name": "I1", "cells": {1: {"string_id": "s1", "dev": -0.06, "grade": None}}}]
     dense = heatmap(rows, 4)
     sparse = heatmap(rows, 4, sparse=True)
-    assert sparse.count("<rect") < dense.count("<rect")
-    assert sparse.count("<rect") == 1          # 只剩异常串那一个格子
+    assert dense.count("<rect") == 4           # 3 个空洞占位 + 1 个异常格子
+    assert sparse.count("<rect") == 1          # 只看异常：空洞也不画
 
     settings = Settings(data_dir=tmp_path / "data")
     settings.ensure_dirs()
