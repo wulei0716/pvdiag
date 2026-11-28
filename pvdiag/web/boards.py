@@ -86,6 +86,27 @@ def _daily_counts(store, column: str, days: int) -> Dict[str, int]:
 def boards_router(store, settings, render):
     router = APIRouter()
 
+    @router.get("/ops", response_class=HTMLResponse)
+    def ops_board():
+        """运维看板：作业队列、未处理告警、最近操作一屏看完。"""
+        from datetime import datetime as _dt, timedelta as _td
+        counts = store.job_counts()
+        jobs = store.recent_jobs(limit=12).to_dict("records") if not store.recent_jobs(limit=1).empty else []
+        alerts = store.query("SELECT run_date, level, source, message FROM alerts WHERE resolved=0 "
+                             "ORDER BY alert_id DESC LIMIT 12").to_dict("records")
+        audits = store.recent_audit(limit=12).to_dict("records")
+        since = (_dt.now() - _td(days=7)).isoformat()
+        audits_7d = int(store.scalar("SELECT COUNT(*) FROM audit_log WHERE at>=?", (since,)) or 0)
+        try:
+            muted = int(store.scalar(
+                "SELECT COUNT(*) FROM interval_switches WHERE (mute=1 OR pause_cases=1) "
+                "AND (expires_at IS NULL OR expires_at > ?)", (_dt.now().isoformat(timespec='seconds'),)) or 0)
+        except Exception:
+            muted = 0
+        kpi = {"failed_jobs": int(counts.get("failed", 0)), "pending_jobs": int(counts.get("pending", 0)),
+               "open_alerts": int(len(alerts)), "audits_7d": audits_7d, "muted": muted}
+        return render("ops.html", kpi=kpi, jobs=jobs, alerts=alerts, audits=audits)
+
     @router.get("/stations", response_class=HTMLResponse)
     def stations_matrix():
         """站点矩阵：把"每站现在什么状态"压成一张表，管理者按列横向比。"""
@@ -426,3 +447,47 @@ STATIONS_TEMPLATE = r"""{% extends "base.html" %}{% set active='stations' %}{% b
 {% endblock %}"""
 
 BOARDS_TEMPLATES["stations.html"] = STATIONS_TEMPLATE
+
+
+OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title %}运维看板{% endblock %}{% block body %}
+<div class="top"><h1>运维看板</h1><span class="sub">系统本身在不在干活：队列有没有卡住、告警有没有冒出来、谁在动配置</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+
+<div class="kpis">
+ <div class="kpi {% if kpi.failed_jobs %}fault{% endif %}"><div class="v">{{ kpi.failed_jobs }}</div><div class="l">失败作业</div></div>
+ <div class="kpi {% if kpi.pending_jobs %}low{% endif %}"><div class="v">{{ kpi.pending_jobs }}</div><div class="l">待处理作业</div></div>
+ <div class="kpi {% if kpi.open_alerts %}fault{% endif %}"><div class="v">{{ kpi.open_alerts }}</div><div class="l">未处理告警</div></div>
+ <div class="kpi"><div class="v">{{ kpi.audits_7d }}</div><div class="l">近 7 天操作</div></div>
+ <div class="kpi {% if kpi.muted %}low{% endif %}"><div class="v">{{ kpi.muted }}</div><div class="l">生效中的静默开关</div></div>
+</div>
+
+<section class="grid cols-2">
+ <div class="panel table-panel"><h2>作业队列<span class="hint">失败会按退避重排，pvdiag jobs run 执行</span></h2>
+  <table><thead><tr><th>#</th><th>类型</th><th>状态</th><th class="num">尝试</th><th>到点时间</th><th>最近错误</th></tr></thead><tbody>
+  {% for j in jobs %}<tr><td class="num">{{ j.job_id }}</td><td>{{ j.kind }}</td>
+   <td><span class="chip {% if j.status=='failed' %}bad{% elif j.status=='done' %}ok{% elif j.status=='running' %}info{% else %}warn{% endif %}">{{ j.status }}</span></td>
+   <td class="num">{{ j.attempts }}/{{ j.max_attempts }}</td><td class="small">{{ j.run_after }}</td>
+   <td class="small muted">{{ j.last_error or '' }}</td></tr>
+  {% else %}<tr><td colspan="6"><p class="empty">队列为空</p></td></tr>{% endfor %}
+  </tbody></table>
+ </div>
+ <div class="panel table-panel"><h2>未处理告警<span class="hint">同类只在看板折叠，这里按时间列最近 12 条</span></h2>
+  <table><thead><tr><th>日期</th><th>来源</th><th>级别</th><th>消息</th></tr></thead><tbody>
+  {% for a in alerts %}<tr><td class="small">{{ a.run_date }}</td><td>{{ a.source }}</td>
+   <td><span class="chip {% if a.level=='error' %}bad{% elif a.level=='warn' %}warn{% else %}info{% endif %}">{{ a.level }}</span></td>
+   <td class="small">{{ a.message }}</td></tr>
+  {% else %}<tr><td colspan="4"><p class="empty">没有未处理告警</p></td></tr>{% endfor %}
+  </tbody></table>
+ </div>
+</section>
+
+<section class="panel table-panel section-gap"><h2>最近操作<span class="hint">/audit 可筛选查看全部</span></h2>
+ <table><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th></tr></thead><tbody>
+ {% for r in audits %}<tr><td class="small">{{ r.at }}</td><td>{{ r.actor }}</td><td>{{ r.action }}</td>
+  <td class="small">{{ r.target }}</td><td class="small muted">{{ r.detail }}</td></tr>
+ {% else %}<tr><td colspan="5"><p class="empty">还没有操作记录</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+{% endblock %}"""
+
+BOARDS_TEMPLATES["ops.html"] = OPS_TEMPLATE

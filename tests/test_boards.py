@@ -111,3 +111,24 @@ def test_station_bars_are_clickable(tmp_path):
         assert "<a href=" in html and "svg" in html
     assert "/station/" in trends
     assert "month=" in monthly and "station=" in monthly
+
+
+def test_ops_board_shows_jobs_alerts_audit(tmp_path):
+    """运维看板：失败作业、未处理告警、最近操作都要出现在同一屏。"""
+    s = _env(tmp_path)
+    store = Store(s.db_path, s.samples_dir)
+    store.alert("2026-11-27", "error", "ingest", "拉取失败：HTTP 503")
+    store.audit("张三", "review.confirm", "p1", "原因=遮挡")
+    store.enqueue_job("nope")                      # 未知类型 → 跑一次会判失败
+    store.close()
+    from pvdiag import jobs
+    from pvdiag.config import Settings as _S
+    store = Store(s.db_path, s.samples_dir)
+    jobs.run_jobs(_S(data_dir=tmp_path / "data"), store, limit=5)
+    store.close()
+
+    html = TestClient(create_app(s)).get("/ops").text
+    assert "运维看板" in html
+    assert "拉取失败：HTTP 503" in html
+    assert "张三" in html and "review.confirm" in html
+    assert "failed" in html

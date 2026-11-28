@@ -237,6 +237,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <a class="item {% if active=='interval_reports' %}on{% endif %}"{% if active=='interval_reports' %} aria-current="page"{% endif %} href="/interval-reports">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item {% if active=='autonomy' %}on{% endif %}"{% if active=='autonomy' %} aria-current="page"{% endif %} href="/autonomy">自主运行</a>
+  <a class="item {% if active=='ops' %}on{% endif %}"{% if active=='ops' %} aria-current="page"{% endif %} href="/ops">运维看板</a>
   <a class="item {% if active=='audit' %}on{% endif %}"{% if active=='audit' %} aria-current="page"{% endif %} href="/audit">操作审计</a>
   <a class="item {% if active=='health' %}on{% endif %}"{% if active=='health' %} aria-current="page"{% endif %} href="/health">系统自检</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}
