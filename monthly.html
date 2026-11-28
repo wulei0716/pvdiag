@@ -73,6 +73,13 @@ html.onb-off .onb{display:none}
 .align-start{align-items:start;align-content:start}
 .mb-2{margin-bottom:var(--sp-2)}.mt-9{margin-top:var(--sp-9)}
 .list-indent{margin:var(--sp-3) 0 0 var(--sp-5)}
+.boothub{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--sp-4)}
+.boothub-item{display:block;border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-4) var(--sp-5);
+  background:var(--panel);text-decoration:none;transition:border-color .12s}
+.boothub-item:hover{border-color:var(--acc);text-decoration:none}
+.boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
+.boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.tight{margin:0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -224,7 +231,7 @@ form{display:none!important}
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
   <a class="item " href="overview.html">运行总览</a>
-  <a class="item " href="index.html">今日看板</a>
+  <a class="item " href="index.html">看板总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
@@ -248,11 +255,11 @@ form{display:none!important}
   <a class="item " href="#">账户管理</a>
   <a class="item " href="#">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:11
+  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:20
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用 · 生成于 2026-11-28 11:11</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用 · 生成于 2026-11-28 11:20</div>
 
 
 <div class="top"><h1>月度看板</h1><span class="sub">2026-11 · 这个月发现了多少、修好多少、还剩多少钱没回来</span>
