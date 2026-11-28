@@ -132,7 +132,8 @@ def test_calendar_and_funnel_support_drilldown():
     from pvdiag.web.svgchart import calendar_heatmap, funnel_steps
     cal = calendar_heatmap({"2026-11-03": 10.0}, 2026, 11,
                            href_template="/timeline?station=S1&day={date}")
-    assert '<a href="/timeline?station=S1&day=2026-11-03">' in cal
+    # SVG 里属性值会被 html escape（& → &amp;），浏览器解析后仍是同一个 URL
+    assert '<a href="/timeline?station=S1&amp;day=2026-11-03">' in cal
     assert '<a href=' not in calendar_heatmap({"2026-11-03": 1.0}, 2026, 11)   # 不传模板则不可点
     fun = funnel_steps([{"label": "发现", "n": 10, "href": "/review"},
                         {"label": "派单", "n": 5, "href": "/workorders?status=sent"}], href_key="href")
