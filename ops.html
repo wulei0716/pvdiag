@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,42 +265,39 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item on" aria-current="page" href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-12 20:43
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-12 20:43</div>
 
 
 <div class="top"><h1>运维看板</h1><span class="sub">系统本身在不在干活：队列有没有卡住、告警有没有冒出来、谁在动配置</span>
- <div class="right"><form class="inline no-print" method="post" action="#"><button class="btn sm">立即处理作业</button></form><a class="btn sm no-print" href="#">Prometheus 指标</a><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+ <div class="right"><form class="inline no-print" method="post" action="#"><button class="btn sm">立即处理作业</button></form><a class="btn sm no-print" href="audit.html">操作审计</a><a class="btn sm no-print" href="users.html">账户管理</a><a class="btn sm no-print" href="#">指标</a><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
 <div class="kpis">
  <div class="kpi "><div class="v">0</div><div class="l">失败作业</div></div>
  <div class="kpi "><div class="v">0</div><div class="l">待处理作业</div></div>
- <div class="kpi fault"><div class="v">12</div><div class="l">未处理告警</div></div>
- <div class="kpi"><div class="v">5</div><div class="l">近 7 天操作</div></div>
+ <div class="kpi fault"><div class="v">22</div><div class="l">未处理告警</div></div>
+ <div class="kpi"><div class="v">8</div><div class="l">近 7 天操作</div></div>
  <div class="kpi "><div class="v">0</div><div class="l">生效中的静默开关</div></div>
- <div class="kpi "><div class="v">25/0/0</div><div class="l">自检 正常/提醒/失败</div></div>
- <div class="kpi "><div class="v">3<small>分</small></div><div class="l">公网快照：commit 67e62a8</div></div>
+ <div class="kpi fault"><div class="v">21/5/1</div><div class="l">自检 正常/提醒/失败</div></div>
 </div>
 
 <section class="panel"><h2>最近巡检</h2>
  <table><thead><tr><th>日期</th><th class="num">智能体</th><th class="num">失败</th><th>状态</th></tr></thead><tbody>
- <tr><td>2026-11-27</td><td class="num">61</td><td class="num">0</td>
+ <tr><td>2026-12-11</td><td class="num">12</td><td class="num">0</td>
   <td><span class="chip ok">正常</span></td></tr>
- <tr><td>2026-11-26</td><td class="num">102</td><td class="num">0</td>
+ <tr><td>2026-12-10</td><td class="num">12</td><td class="num">0</td>
   <td><span class="chip ok">正常</span></td></tr>
- <tr><td>2026-11-25</td><td class="num">11</td><td class="num">0</td>
+ <tr><td>2026-12-09</td><td class="num">12</td><td class="num">0</td>
   <td><span class="chip ok">正常</span></td></tr>
  
  </tbody></table>
@@ -290,101 +306,125 @@ form{display:none!important}
 <section class="grid cols-2">
  <div class="panel table-panel"><h2>作业队列<span class="hint">失败会按退避重排，pvdiag jobs run 执行</span></h2>
   <table><thead><tr><th>#</th><th>类型</th><th>状态</th><th class="num">尝试</th><th>到点时间</th><th>最近错误</th></tr></thead><tbody>
-  <tr><td class="num">9</td><td>maintain</td>
+  <tr><td class="num">37</td><td>maintain</td>
    <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T00:00:00</td>
+   <td class="num">0/3</td><td class="small">2026-12-12T00:00:00</td>
    <td class="small muted">快照保留 7 份、轮转日志 0 个、告警去重 0 条</td></tr>
-  <tr><td class="num">8</td><td>backup</td>
+  <tr><td class="num">36</td><td>backup</td>
    <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T00:00:00</td>
-   <td class="small muted">快照 data/backups/db-20261128-104242.sqlite（11.4 MB，保留 7 份）</td></tr>
-  <tr><td class="num">7</td><td>maintain</td>
+   <td class="num">0/3</td><td class="small">2026-12-12T00:00:00</td>
+   <td class="small muted">快照...</td></tr>
+  <tr><td class="num">35</td><td>maintain</td>
    <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T00:00:00</td>
+   <td class="num">0/3</td><td class="small">2026-12-11T00:00:00</td>
    <td class="small muted">快照保留 7 份、轮转日志 0 个、告警去重 0 条</td></tr>
-  <tr><td class="num">6</td><td>backup</td>
+  <tr><td class="num">34</td><td>backup</td>
    <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T00:00:00</td>
-   <td class="small muted">快照 data/backups/db-20261128-095430.sqlite（11.4 MB，保留 7 份）</td></tr>
-  <tr><td class="num">5</td><td>maintain</td>
+   <td class="num">0/3</td><td class="small">2026-12-11T00:00:00</td>
+   <td class="small muted">快照...</td></tr>
+  <tr><td class="num">33</td><td>maintain</td>
    <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T00:00:00</td>
+   <td class="num">0/3</td><td class="small">2026-12-10T00:00:00</td>
+   <td class="small muted">快照保留 7 份、轮转日志 0 个、告警去重 2 条</td></tr>
+  <tr><td class="num">32</td><td>backup</td>
+   <td><span class="chip ok">done</span></td>
+   <td class="num">0/3</td><td class="small">2026-12-10T00:00:00</td>
+   <td class="small muted">快照...</td></tr>
+  <tr><td class="num">31</td><td>maintain</td>
+   <td><span class="chip ok">done</span></td>
+   <td class="num">0/3</td><td class="small">2026-12-09T00:00:00</td>
+   <td class="small muted">快照保留 7 份、轮转日志 0 个、告警去重 2 条</td></tr>
+  <tr><td class="num">30</td><td>backup</td>
+   <td><span class="chip ok">done</span></td>
+   <td class="num">0/3</td><td class="small">2026-12-09T00:00:00</td>
+   <td class="small muted">快照...</td></tr>
+  <tr><td class="num">29</td><td>maintain</td>
+   <td><span class="chip ok">done</span></td>
+   <td class="num">0/3</td><td class="small">2026-12-08T00:00:00</td>
+   <td class="small muted">快照保留 7 份、轮转日志 0 个、告警去重 3 条</td></tr>
+  <tr><td class="num">28</td><td>backup</td>
+   <td><span class="chip ok">done</span></td>
+   <td class="num">0/3</td><td class="small">2026-12-08T00:00:00</td>
+   <td class="small muted">快照...</td></tr>
+  <tr><td class="num">27</td><td>maintain</td>
+   <td><span class="chip ok">done</span></td>
+   <td class="num">0/3</td><td class="small">2026-12-07T00:00:00</td>
    <td class="small muted">快照保留 7 份、轮转日志 0 个、告警去重 0 条</td></tr>
-  <tr><td class="num">4</td><td>backup</td>
+  <tr><td class="num">26</td><td>backup</td>
    <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T00:00:00</td>
-   <td class="small muted">快照 data/backups/db-20261128-094245.sqlite（11.4 MB，保留 7 份）</td></tr>
-  <tr><td class="num">3</td><td>maintain</td>
-   <td><span class="chip ok">done</span></td>
-   <td class="num">1/3</td><td class="small">2026-11-28T09:42:26.628247</td>
-   <td class="small muted">快照保留 7 份、轮转日志 0 个、告警去重 0 条</td></tr>
-  <tr><td class="num">2</td><td>backup</td>
-   <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T00:00:00</td>
-   <td class="small muted">快照 data/backups/db-20261128-093726.sqlite（11.4 MB，保留 6 份）</td></tr>
-  <tr><td class="num">1</td><td>backup</td>
-   <td><span class="chip ok">done</span></td>
-   <td class="num">0/3</td><td class="small">2026-11-28T09:36:36.139166</td>
-   <td class="small muted">快照 data/backups/db-20261128-093649.sqlite（11.4 MB，保留 5 份）</td></tr>
+   <td class="num">0/3</td><td class="small">2026-12-07T00:00:00</td>
+   <td class="small muted">快照...</td></tr>
   
   </tbody></table>
  </div>
- <div class="panel table-panel"><h2>未处理告警<span class="hint">同类只在看板折叠，这里按时间列最近 12 条</span></h2>
+ <div class="panel table-panel"><h2>未处理告警<span class="hint">最近 12 条</span></h2>
   <table><thead><tr><th>日期</th><th>来源</th><th>级别</th><th>消息</th></tr></thead><tbody>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 7 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 7 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 7 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 6 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 6 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 6 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 5 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 5 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 5 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 4 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 4 次），已升级告警：检查授权/配额/网络</td></tr>
-  <tr><td class="small">2026-11-27</td><td>ingest</td>
-   <td><span class="chip bad">error</span></td>
-   <td class="small">SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 4 次），已升级告警：检查授权/配额/网络</td></tr>
+  <tr><td class="small">2026-12-12</td><td>interval_dispatch</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">SG-2126961 周期事件通知缺少可用的责任人路由</td></tr>
+  <tr><td class="small">2026-12-12</td><td>interval_dispatch</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">SG-2082240 周期事件通知缺少可用的责任人路由</td></tr>
+  <tr><td class="small">2026-12-12</td><td>interval_dispatch</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">SG-2081843 周期事件通知缺少可用的责任人路由</td></tr>
+  <tr><td class="small">2026-12-11</td><td>monitor</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">公网快照 最近成功推送 4766 分钟前（commit 1d4d631，22 页；每 30 分钟一次）：同步任务可能停了或推送失败</td></tr>
+  <tr><td class="small">2026-12-11</td><td>monitor</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">健康自检失败 · 间隔调度心跳：最近心跳 26665523 分钟前（槽...</td></tr>
+  <tr><td class="small">2026-12-11</td><td>monitor</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">SG-2126961 数据时延 3 天（最后数据 2026-12-08）—— 检查拉数任务/授权/配额</td></tr>
+  <tr><td class="small">2026-12-11</td><td>monitor</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">SG-2082240 数据时延 3 天（最后数据 2026-12-08）—— 检查拉数任务/授权/配额</td></tr>
+  <tr><td class="small">2026-12-11</td><td>monitor</td>
+   <td><span class="chip warn">warn</span></td>
+   <td class="small">SG-2081843 数据时延 3 天（最后数据 2026-12-08）—— 检查拉数任务/授权/配额</td></tr>
   
   </tbody></table>
+  
  </div>
 </section>
 
 <section class="panel table-panel section-gap"><h2>最近操作<span class="hint">/audit 可筛选查看全部</span></h2>
  <table><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th></tr></thead><tbody>
- <tr><td class="small">2026-11-28T10:34:18.614270</td><td>admin</td><td>jobs.run</td>
-  <td class="small"></td><td class="small muted">领取 0，成功 0，重排 0，失败 0</td></tr>
- <tr><td class="small">2026-11-28T09:45:16.628132</td><td>system</td><td>workorder.escalate</td>
-  <td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 1 天，优先级 18.0→23.4</td></tr>
- <tr><td class="small">2026-11-28T09:45:16.628095</td><td>system</td><td>workorder.escalate</td>
-  <td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 1 天，优先级 21.0→27.3</td></tr>
- <tr><td class="small">2026-11-28T09:45:16.628055</td><td>system</td><td>workorder.escalate</td>
-  <td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 1 天，优先级 28.0→36.4</td></tr>
- <tr><td class="small">2026-11-28T09:45:16.627996</td><td>system</td><td>workorder.escalate</td>
-  <td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 1 天，优先级 29.0→37.7</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.460439</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 13 天，优先级 51.41→66.83</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.460277</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 13 天，优先级 59.98→77.97</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.459984</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 13 天，优先级 79.98→103.97</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.459742</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 13 天，优先级 82.82→107.67</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032971</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 10 天，优先级 39.55→51.41</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032938</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 10 天，优先级 46.14→59.98</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032880</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 10 天，优先级 61.52→79.98</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032819</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 10 天，优先级 63.71→82.82</td></tr>
+ <tr><td class="small">2026-12-04T00:22:33.142049</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 7 天，优先级 30.42→39.55</td></tr>
+ <tr><td class="small">2026-12-04T00:22:33.142014</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 7 天，优先级 35.49→46.14</td></tr>
+ <tr><td class="small">2026-12-04T00:22:33.141977</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 7 天，优先级 47.32→61.52</td></tr>
+ <tr><td class="small">2026-12-04T00:22:33.141923</td><td>system</td><td>workorder.escalate</td>
+  <td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 7 天，优先级 49.01→63.71</td></tr>
  
+ </tbody></table>
+</section>
+
+<section class="panel section-gap"><h2>公网快照<span class="hint">真实电站数据、每 30 分钟自动同步；静态页交互不可用</span></h2>
+ <table><tbody>
+  <tr><th>地址</th><td><a href="https://wulei0716.github.io/pvdiag/" target="_blank" rel="noopener">wulei0716.github.io/pvdiag</a></td></tr>
+  <tr><th>最近成功推送</th><td>30 分钟前</td></tr>
+  <tr><th>快照</th><td>commit 5f3e15f · 22 页</td></tr>
+  
  </tbody></table>
 </section>
 </main>

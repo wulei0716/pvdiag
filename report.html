@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,30 +265,24 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item on" aria-current="page" href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-12 20:43
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-12 20:43</div>
 
 
-<div class="top"><h1>每日巡检报告</h1><span class="sub">2026-11-27</span>
- <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="#">导出 Excel</a><form class="inline no-print" method="get" action="report.html" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value"><option selected>2026-11-27</option><option >2026-11-26</option><option >2026-11-25</option><option >2026-11-24</option><option >2026-11-23</option><option >2026-11-22</option><option >2026-11-21</option><option >2026-11-20</option><option >2026-11-19</option><option >2026-11-18</option><option >2026-11-17</option><option >2026-11-16</option><option >2026-11-15</option><option >2026-11-14</option><option >2026-11-13</option><option >2026-11-12</option><option >2026-11-11</option><option >2026-11-10</option><option >2026-11-09</option><option >2026-11-08</option></select></form></div></div>
+<div class="top"><h1>每日巡检报告</h1><span class="sub">2026-12-11</span>
+ <div class="right"><a class="btn sm no-print" href="#">周期简报</a><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="#">导出 Excel</a><form class="inline no-print" method="get" action="report.html" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value"><option selected>2026-12-11</option><option >2026-12-10</option><option >2026-12-09</option><option >2026-12-08</option><option >2026-12-07</option><option >2026-12-06</option><option >2026-12-05</option><option >2026-12-04</option><option >2026-12-03</option><option >2026-12-02</option><option >2026-12-01</option><option >2026-11-30</option><option >2026-11-29</option><option >2026-11-28</option><option >2026-11-27</option><option >2026-11-26</option><option >2026-11-25</option><option >2026-11-24</option><option >2026-11-23</option><option >2026-11-22</option><option >2026-11-21</option><option >2026-11-20</option><option >2026-11-19</option><option >2026-11-18</option><option >2026-11-17</option><option >2026-11-16</option><option >2026-11-15</option><option >2026-11-14</option><option >2026-11-13</option><option >2026-11-12</option></select></form></div></div>
 
-<section class="panel no-print" style="margin-bottom:var(--sp-7)"><h2>与上一份报告（2026-11-26）相比</h2>
- <table><thead><tr><th>指标</th><th class="num">本份</th><th class="num">上一份</th><th class="num">变化</th></tr></thead><tbody>
- <tr><td>嫌疑总数</td><td class="num">0.0</td><td class="num">42.0</td>
-   <td class="num ">-42.0</td></tr>
- </tbody></table></section>
+
 <div class="grid cols-3-1">
 <div class="grid gap-7">
  <section class="panel"><h2>嫌疑清单 <span class="hint">0 条</span></h2>
@@ -282,11 +295,12 @@ form{display:none!important}
  
 </div>
 <div class="grid gap-7 align-start">
- <section class="panel"><h2>天气 / 晴好天判定</h2></section>
- <section class="panel"><h2>智能体运行</h2><table><tbody><tr><td class="id">ingest</td><td><span class="chip warn">warn</span></td><td class="small muted">写入 0 行明细，覆盖 0 站·日</td></tr><tr><td class="id">profile</td><td><span class="chip ok">ok</span></td><td class="small muted">200 串 / 25 个互比群组；电压异位 0；缺参 200</td></tr><tr><td class="id">intervals</td><td><span class="chip ok">ok</span></td><td class="small muted">3/3 站完成历史周期判定，0 站运行失败</td></tr><tr><td class="id">baseline</td><td><span class="chip warn">skipped</span></td><td class="small muted">巡检日期没有可建立互比基线的采样</td></tr><tr><td class="id">detect</td><td><span class="chip ok">ok</span></td><td class="small muted">嫌疑 0 条（新案例 0）：</td></tr><tr><td class="id">classify</td><td><span class="chip ok">ok</span></td><td class="small muted">判定 0 条（模型 rule-proxy-v1）：</td></tr><tr><td class="id">loss</td><td><span class="chip ok">ok</span></td><td class="small muted">累计未修复损失 4302 kWh ≈ 2828 元（51 个案例）</td></tr><tr><td class="id">review</td><td><span class="chip ok">ok</span></td><td class="small muted">今日入复核队列 0，待复核累计 51；近 30 天确认率 None</td></tr><tr><td class="id">tuning</td><td><span class="chip ok">ok</span></td><td class="small muted">复核样本不足（纯偏差型 0 条，正例 0），不调参</td></tr><tr><td class="id">workorder</td><td><span class="chip ok">ok</span></td><td class="small muted">新建工单 0（已发送 0，模式 draft），草稿 4（等待负责人群 0），复查 0</td></tr><tr><td class="id">region</td><td><span class="chip ok">ok</span></td><td class="small muted">区域任务包 2，积灰疑点 0，清洗效果验证 0</td></tr><tr><td class="id">monitor</td><td><span class="chip ok">ok</span></td><td class="small muted">误报率 None，发现时延 0.0 天，待修复损失 2828.1 元，告警 0，自检 23✓/1⚠/0✖；采集：2026-11-27 采集到位 99.8%（相对在线窗口）</td></tr></tbody></table></section>
- <section class="panel"><h2>损失台账</h2><div class="kpi low" style="border:0;padding:0"><div class="v">2,828<small>元</small></div><div class="l">累计未修复 ≈ 4,302 kWh</div></div></section>
  
- <section class="panel"><h2>告警</h2><div class="alert"><b>profile</b> 缺组件参数组串: {&#39;SG-2081843&#39;: 18, &#39;SG-2082240&#39;: 20, &#39;SG-2126961&#39;: 162}（这些串只判异常不量化金额）</div><div class="alert"><b>interval_watchdog</b> 周期心跳中断超过 15 分钟，调度已恢复</div><div class="alert"><b>ingest</b> SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量</div><div class="alert"><b>ingest</b> SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量</div><div class="alert"><b>ingest</b> SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量</div><div class="alert"><b>t</b> x</div><div class="alert"><b>interval_dispatch</b> SG-2081843 周期事件通知缺少可用的责任人路由</div><div class="alert"><b>interval_dispatch</b> SG-2082240 周期事件通知缺少可用的责任人路由</div><div class="alert"><b>interval_dispatch</b> SG-2126961 周期事件通知缺少可用的责任人路由</div><div class="alert"><b>ingest</b> SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 3 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 3 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 3 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>notify</b> 已推送「关键事件」→ outbox:data/outbox/alerts/2026-11-27.md</div><div class="alert"><b>ingest</b> SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 4 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 4 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 4 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>notify</b> 已推送「关键事件」→ outbox:data/outbox/alerts/2026-11-27.md</div><div class="alert"><b>ingest</b> SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 5 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 5 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 5 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>notify</b> 已推送「关键事件」→ outbox:data/outbox/alerts/2026-11-27.md</div><div class="alert"><b>ingest</b> SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 6 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 6 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 6 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>notify</b> 已推送「关键事件」→ outbox:data/outbox/alerts/2026-11-27.md</div><div class="alert"><b>ingest</b> SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 7 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2082240 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 7 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>ingest</b> SG-2126961 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量（连续第 7 次），已升级告警：检查授权/配额/网络</div><div class="alert"><b>notify</b> 已推送「关键事件」→ outbox:data/outbox/alerts/2026-11-27.md</div></section>
+ <section class="panel"><h2>损失台账</h2><div class="kpi low" style="border:0;padding:0"><div class="v">2,828<small>元</small></div><div class="l">累计未修复 ≈ 4,302 kWh</div></div></section>
+ <section class="panel"><h2>告警<span class="hint">按来源归并（共 14 条）</span></h2>
+  <table><thead><tr><th>来源</th><th class="num">条数</th><th>最近一条</th></tr></thead><tbody>
+  <tr><td><b>ingest</b></td><td class="num">6</td><td class="small">SG-2081843 适配器初始化失败: 阳光云凭证缺失：platform_config 需要 appkey / secret_key，或改用 appkey_env / secret_key_env 指向环境变量</td></tr><tr><td><b>monitor</b></td><td class="num">5</td><td class="small">SG-2081843 数据时延 3 天（最后数据 2026-12-08）—— 检查拉数任务/授权/配额</td></tr><tr><td><b>profile</b></td><td class="num">1</td><td class="small">缺组件参数组串: {&#39;SG-2081843&#39;: 18, &#39;SG-2082240&#39;: 20, &#39;SG-2126961&#39;: 162}（这些串只判异常不量化金额）</td></tr><tr><td><b>workorder</b></td><td class="num">1</td><td class="small">4 张工单超过 7 天没推进：WO-P-598679475887（draft 14 天）、WO-P-158263428856（draft 14 天）、WO-P-924653510953（draft 14 天）…</td></tr><tr><td><b>notify</b></td><td class="num">1</td><td class="small">已推送「关键事件」→ outbox:data/outbox/alerts/2026-12-11.md</td></tr>
+  </tbody></table></section>
 </div></div>
 </main>
 </div>

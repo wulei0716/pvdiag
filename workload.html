@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item on" aria-current="page" href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,20 +265,18 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item on" aria-current="page" href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-12 20:43
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-12 20:43</div>
 
 
 <div class="top"><h1>处置效率</h1><span class="sub">派单快不快、修得慢不慢、修完复查过不过——按环节问责</span>
@@ -269,29 +286,33 @@ form{display:none!important}
  <div class="kpi "><div class="v">—<small>天</small></div><div class="l">派发时延（创建→派发，中位）</div></div>
  <div class="kpi low"><div class="v">—<small>天</small></div><div class="l">修复周期（派发→完工，中位）</div></div>
  <div class="kpi "><div class="v">—</div><div class="l">复查通过率</div></div>
- <div class="kpi "><div class="v">0</div><div class="l">超 7 天未推进</div></div>
- <div class="kpi "><div class="v">0<small>张</small></div><div class="l">SLA 超时（派发 1d / 修复 3d / 复查 2d）</div></div>
+ <div class="kpi fault"><div class="v">4</div><div class="l">超 7 天未推进</div></div>
+ <div class="kpi low"><div class="v">4<small>张</small></div><div class="l">SLA 超时（派发 1d / 修复 3d / 复查 2d）</div></div>
  <div class="kpi low"><div class="v">4<small>张</small></div><div class="l">近 30 天已自动升级</div></div>
 </div>
 
 <section class="panel section-gap"><h2>SLA 在各阶段超时的工单<span class="hint">草稿超 1 天、派发超 3 天、完工待复查超 2 天</span></h2>
  <table><thead><tr><th>阶段</th><th class="num">超时张数</th><th class="num">最久</th></tr></thead><tbody>
- 
- <tr><td colspan="3"><p class="empty">所有工单都在 SLA 内</p></td></tr>
+ <tr><td>草稿未派发</td><td class="num">4</td><td class="num">15 天</td></tr>
  </tbody></table>
 </section>
 
 <section class="grid cols-2">
- <div class="panel"><h2>工单状态分布</h2><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 35" width="420" height="35" role="img"><text x="110" y="18" text-anchor="end" class="lb">草稿</text><rect x="120" y="4" width="210.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="18" class="lb">4 张</text></svg></div>
  <div class="panel"><h2>近 8 周修复周期（中位天数）</h2><p class="empty">样本不足</p></div>
 </section>
 
 <section class="panel table-panel section-gap"><h2>最近自动升级<span class="hint">超 SLA 自动提优先级，每张单 3 天内最多升一次</span></h2>
  <table><thead><tr><th>时间</th><th>工单</th><th>说明</th></tr></thead><tbody>
- <tr><td class="small">2026-11-28T09:45:16.628132</td><td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 1 天，优先级 18.0→23.4</td></tr>
- <tr><td class="small">2026-11-28T09:45:16.628095</td><td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 1 天，优先级 21.0→27.3</td></tr>
- <tr><td class="small">2026-11-28T09:45:16.628055</td><td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 1 天，优先级 28.0→36.4</td></tr>
- <tr><td class="small">2026-11-28T09:45:16.627996</td><td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 1 天，优先级 29.0→37.7</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.460439</td><td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 13 天，优先级 51.41→66.83</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.460277</td><td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 13 天，优先级 59.98→77.97</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.459984</td><td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 13 天，优先级 79.98→103.97</td></tr>
+ <tr><td class="small">2026-12-10T00:49:59.459742</td><td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 13 天，优先级 82.82→107.67</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032971</td><td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 10 天，优先级 39.55→51.41</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032938</td><td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 10 天，优先级 46.14→59.98</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032880</td><td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 10 天，优先级 61.52→79.98</td></tr>
+ <tr><td class="small">2026-12-07T00:10:48.032819</td><td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 10 天，优先级 63.71→82.82</td></tr>
+ <tr><td class="small">2026-12-04T00:22:33.142049</td><td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 7 天，优先级 30.42→39.55</td></tr>
+ <tr><td class="small">2026-12-04T00:22:33.142014</td><td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 7 天，优先级 35.49→46.14</td></tr>
  
  </tbody></table>
 </section>
@@ -299,16 +320,16 @@ form{display:none!important}
 <section class="panel table-panel section-gap"><h2>停留最久的在办工单</h2>
  <table><thead><tr><th>工单</th><th>电站</th><th>原因</th><th class="num">已停留</th><th class="num">日损失</th><th>状态</th></tr></thead><tbody>
  <tr><td><a class="id" href="#">WO-P-598679475887</a></td><td>SG-2126961</td>
-  <td>组件衰减/积灰</td><td class="num">0 天</td><td class="num">3.0 kWh</td>
+  <td>组件衰减/积灰</td><td class="num">14 天</td><td class="num">3.0 kWh</td>
   <td><span class="chip warn">草稿</span></td></tr>
  <tr><td><a class="id" href="#">WO-P-158263428856</a></td><td>SG-2126961</td>
-  <td>组件衰减/积灰</td><td class="num">0 天</td><td class="num">2.9 kWh</td>
+  <td>组件衰减/积灰</td><td class="num">14 天</td><td class="num">2.9 kWh</td>
   <td><span class="chip warn">草稿</span></td></tr>
  <tr><td><a class="id" href="#">WO-P-924653510953</a></td><td>SG-2126961</td>
-  <td>组件衰减/积灰</td><td class="num">0 天</td><td class="num">2.0 kWh</td>
+  <td>组件衰减/积灰</td><td class="num">14 天</td><td class="num">2.0 kWh</td>
   <td><span class="chip warn">草稿</span></td></tr>
  <tr><td><a class="id" href="#">WO-P-101941375715</a></td><td>SG-2126961</td>
-  <td>组件衰减/积灰</td><td class="num">0 天</td><td class="num">3.2 kWh</td>
+  <td>组件衰减/积灰</td><td class="num">14 天</td><td class="num">3.2 kWh</td>
   <td><span class="chip warn">草稿</span></td></tr>
  
  </tbody></table>

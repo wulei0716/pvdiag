@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,90 +265,110 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item on" aria-current="page" href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 [{&#39;name&#39;: &#39;数据库 schema&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;v3（代码要求 v3）&#39;}, {&#39;name&#39;: &#39;sqlite 完整性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;PRAGMA quick_check ok&#39;}, {&#39;name&#39;: &#39;sqlite WAL 大小&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;0 MB&#39;}, {&#39;name&#39;: &#39;磁盘剩余&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;141.1 GB 可用（data_dir=data）&#39;}, {&#39;name&#39;: &#39;outbox 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/outbox&#39;}, {&#39;name&#39;: &#39;reports 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/reports&#39;}, {&#39;name&#39;: &#39;models 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/models&#39;}, {&#39;name&#39;: &#39;数据新鲜度 SG-2081843&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 7 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 SG-2082240&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 7 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 SG-2126961&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 7 次&#39;}, {&#39;name&#39;: &#39;每日巡检调度&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近一次完整巡检 2026-11-27&#39;}, {&#39;name&#39;: &#39;今日智能体&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;全部正常&#39;}, {&#39;name&#39;: &#39;分类模型&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;规则代理（标注不足或未训练）&#39;}, {&#39;name&#39;: &#39;阈值配置自洽&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5&#39;}, {&#39;name&#39;: &#39;自调参覆盖层&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无覆盖（使用 config.yaml 口径）&#39;}, {&#39;name&#39;: &#39;派单门控&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;配置 draft / 当前 draft（配置 mode=draft）&#39;}, {&#39;name&#39;: &#39;间隔调度心跳&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近心跳 1 分钟前（槽 2026-11-28T11:15:00+08:00）&#39;}, {&#39;name&#39;: &#39;公网快照&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近成功推送 1 分钟前（commit ebca2b7，20 页；每 30 分钟一次）&#39;}, {&#39;name&#39;: &#39;作业队列&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;待处理 0 / 运行中 0 / 已完成 9（最近：maintain done @ 11-28T10:42）&#39;}, {&#39;name&#39;: &#39;采集完整率 SLO&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;2026-11-27 采集到位 99.8%（相对在线窗口）&#39;}, {&#39;name&#39;: &#39;数据一致性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无重复在办案例 / 无孤立工单 / 无重复告警&#39;}, {&#39;name&#39;: &#39;时区&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;Asia/Shanghai（进程 TZ=未设置，与配置一致）&#39;}, {&#39;name&#39;: &#39;平台凭证&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;平台凭证未以明文存在库里&#39;}, {&#39;name&#39;: &#39;数据库备份&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近备份 db-20261128-104242.sqlite（0 天前，11.4 MB）&#39;}, {&#39;name&#39;: &#39;日志体积&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;0 MB（无自动轮转，建议配 newsyslog 或定期清理）&#39;}]<br>11-28 11:34
+  <div class="foot">最近巡检日 [{&#39;name&#39;: &#39;间隔调度心跳&#39;, &#39;status&#39;: &#39;fail&#39;, &#39;detail&#39;: &#39;最近心跳 26665523 分钟前（槽 1976-04-01T00:45:00+08:00）：机器可能休眠或 launchd 任务被卸载（launchctl list | grep pvdiag）&#39;}, {&#39;name&#39;: &#39;数据新鲜度 SG-2081843&#39;, &#39;status&#39;: &#39;warn&#39;, &#39;detail&#39;: &#39;最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 SG-2082240&#39;, &#39;status&#39;: &#39;warn&#39;, &#39;detail&#39;: &#39;最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 SG-2126961&#39;, &#39;status&#39;: &#39;warn&#39;, &#39;detail&#39;: &#39;最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次&#39;}, {&#39;name&#39;: &#39;公网快照&#39;, &#39;status&#39;: &#39;warn&#39;, &#39;detail&#39;: &#39;最近成功推送 4766 分钟前（commit 1d4d631，22 页；每 30 分钟一次）：同步任务可能停了或推送失败&#39;}, {&#39;name&#39;: &#39;作业队列&#39;, &#39;status&#39;: &#39;warn&#39;, &#39;detail&#39;: &#39;2 个作业到点超过 1 小时未处理（pvdiag jobs run）&#39;}, {&#39;name&#39;: &#39;数据库 schema&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;v3（代码要求 v3）&#39;}, {&#39;name&#39;: &#39;sqlite 完整性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;PRAGMA quick_check ok&#39;}, {&#39;name&#39;: &#39;sqlite WAL 大小&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;4 MB&#39;}, {&#39;name&#39;: &#39;磁盘剩余&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;74.5 GB 可用（data_dir=data）&#39;}, {&#39;name&#39;: &#39;outbox 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/outbox&#39;}, {&#39;name&#39;: &#39;reports 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/reports&#39;}, {&#39;name&#39;: &#39;models 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/models&#39;}, {&#39;name&#39;: &#39;每日巡检调度&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近一次完整巡检 2026-12-10&#39;}, {&#39;name&#39;: &#39;今日智能体&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;全部正常&#39;}, {&#39;name&#39;: &#39;分类模型&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;规则代理（标注不足或未训练）&#39;}, {&#39;name&#39;: &#39;阈值配置自洽&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5&#39;}, {&#39;name&#39;: &#39;自调参覆盖层&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无覆盖（使用 config.yaml 口径）&#39;}, {&#39;name&#39;: &#39;派单门控&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;配置 draft / 当前 draft（配置 mode=draft）&#39;}, {&#39;name&#39;: &#39;控制台代码版本&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;进程启动时间格式未知（跳过）&#39;}, {&#39;name&#39;: &#39;定时任务&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;4 个任务均已加载&#39;}, {&#39;name&#39;: &#39;采集完整率 SLO&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;2026-12-08 采集到位 99.7%（相对在线窗口），最差 SG-2082240 仅 97%&#39;}, {&#39;name&#39;: &#39;数据一致性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无重复在办案例 / 无孤立工单 / 无重复告警&#39;}, {&#39;name&#39;: &#39;时区&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;Asia/Shanghai（进程 TZ=Asia/Shanghai，与配置一致）&#39;}, {&#39;name&#39;: &#39;平台凭证&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;平台凭证未以明文存在库里&#39;}, {&#39;name&#39;: &#39;数据库备份&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近备份 db-20261211-001716.sqlite（1 天前，15.7 MB）&#39;}, {&#39;name&#39;: &#39;日志体积&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;1 MB（无自动轮转，建议配 newsyslog 或定期清理）&#39;}]<br>12-12 20:43
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-12 20:43</div>
 
 
-<div class="top"><h1>系统自检</h1><span class="sub">每天 25 项检查 · 最近一次 2026-11-28</span>
+<div class="top"><h1>系统自检</h1><span class="sub">每天 27 项检查 · 最近一次 2026-12-11</span>
  <div class="right"><a class="btn sm" href="ops.html">运维看板</a></div></div>
 
 <div class="kpis">
-  <div class="kpi ok"><div class="v">25</div><div class="l">正常</div></div>
-  <div class="kpi low"><div class="v">0</div><div class="l">提醒</div></div>
-  <div class="kpi fault"><div class="v">0</div><div class="l">失败</div></div>
-  <div class="kpi"><div class="v">3</div><div class="l">连续无失败天数</div></div>
+  <div class="kpi ok"><div class="v">21</div><div class="l">正常</div></div>
+  <div class="kpi low"><div class="v">5</div><div class="l">提醒</div></div>
+  <div class="kpi fault"><div class="v">1</div><div class="l">失败</div></div>
+  <div class="kpi"><div class="v">0</div><div class="l">连续无失败天数</div></div>
 </div>
 <section class="panel"><h2>近 30 天检查结果走势<span class="hint">失败与提醒越少越好；突然升高说明管道/数据出问题</span></h2>
-  <svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" width="640" height="260" role="img" aria-label="每日失败/提醒项数"><text x="44" y="15" class="t">每日失败/提醒项数</text><line x1="44" y1="224.0" x2="628" y2="224.0" class="grid"/><text x="38" y="228.0" text-anchor="end" class="ax">0</text><line x1="44" y1="178.2" x2="628" y2="178.2" class="grid"/><text x="38" y="182.2" text-anchor="end" class="ax">0.5</text><line x1="44" y1="132.3" x2="628" y2="132.3" class="grid"/><text x="38" y="136.3" text-anchor="end" class="ax">1</text><line x1="44" y1="86.5" x2="628" y2="86.5" class="grid"/><text x="38" y="90.5" text-anchor="end" class="ax">1.5</text><line x1="44" y1="40.7" x2="628" y2="40.7" class="grid"/><text x="38" y="44.7" text-anchor="end" class="ax">2</text><text x="44.0" y="238" text-anchor="middle" class="ax">11-09</text><text x="197.7" y="238" text-anchor="middle" class="ax">11-14</text><text x="351.4" y="238" text-anchor="middle" class="ax">11-19</text><text x="505.1" y="238" text-anchor="middle" class="ax">11-24</text><text x="38" y="18" text-anchor="end" class="ax">项</text><line x1="44" y1="224" x2="628" y2="224" class="axis"/><path d="M44.0 224.0 L74.7 224.0 L105.5 224.0 L136.2 224.0 L166.9 224.0 L197.7 224.0 L228.4 224.0 L259.2 224.0 L289.9 224.0 L320.6 132.3 L351.4 132.3 L382.1 132.3 L412.8 132.3 L443.6 132.3 L474.3 132.3 L505.1 132.3 L535.8 132.3 L566.5 224.0 L597.3 224.0 L628.0 224.0 " fill="none" stroke="var(--c-fault)" stroke-width="2.4" stroke-linejoin="round"/><path d="M44.0 132.3 L74.7 132.3 L105.5 132.3 L136.2 132.3 L166.9 132.3 L197.7 132.3 L228.4 40.7 L259.2 40.7 L289.9 40.7 L320.6 132.3 L351.4 132.3 L382.1 132.3 L412.8 132.3 L443.6 132.3 L474.3 132.3 L505.1 132.3 L535.8 132.3 L566.5 224.0 L597.3 132.3 L628.0 224.0 " fill="none" stroke="var(--c-ink)" stroke-width="1.4" stroke-linejoin="round" stroke-dasharray="6 4"/><rect x="44" y="249" width="14" height="3" fill="var(--c-fault)"/><text x="62" y="253" class="lg">失败</text><rect x="90" y="249" width="14" height="3" fill="var(--c-ink)"/><text x="108" y="253" class="lg">提醒</text></svg></section>
-<section class="panel" class="section-gap"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
+  <svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" width="640" height="260" role="img" aria-label="每日失败/提醒项数"><text x="56" y="15" class="t">每日失败/提醒项数</text><line x1="56" y1="224.0" x2="628" y2="224.0" class="grid"/><text x="50" y="228.0" text-anchor="end" class="ax">0</text><line x1="56" y1="150.7" x2="628" y2="150.7" class="grid"/><text x="50" y="154.7" text-anchor="end" class="ax">2</text><line x1="56" y1="77.3" x2="628" y2="77.3" class="grid"/><text x="50" y="81.3" text-anchor="end" class="ax">4</text><text x="56.0" y="238" text-anchor="start" class="ax">11-12</text><text x="134.9" y="238" text-anchor="middle" class="ax">11-16</text><text x="213.8" y="238" text-anchor="middle" class="ax">11-20</text><text x="292.7" y="238" text-anchor="middle" class="ax">11-24</text><text x="391.3" y="238" text-anchor="middle" class="ax">11-29</text><text x="470.2" y="238" text-anchor="middle" class="ax">12-03</text><text x="549.1" y="238" text-anchor="middle" class="ax">12-07</text><text x="628.0" y="238" text-anchor="end" class="ax">12-11</text><text x="628" y="15" text-anchor="end" class="ax">项</text><line x1="56" y1="224" x2="628" y2="224" class="axis"/><path d="M56.0 224.0 L75.7 224.0 L95.4 224.0 L115.2 224.0 L134.9 224.0 L154.6 224.0 L174.3 187.3 L194.1 187.3 L213.8 187.3 L233.5 187.3 L253.2 187.3 L273.0 187.3 L292.7 187.3 L312.4 187.3 L332.1 224.0 L351.9 224.0 L371.6 224.0 L391.3 187.3 L411.0 224.0 L430.8 187.3 L450.5 224.0 L470.2 187.3 L489.9 224.0 L509.7 224.0 L529.4 224.0 L549.1 224.0 L568.8 224.0 L588.6 224.0 L608.3 224.0 L628.0 187.3 " fill="none" stroke="var(--c-fault)" stroke-width="2.4" stroke-linejoin="round"/><path d="M56.0 187.3 L75.7 187.3 L95.4 187.3 L115.2 150.7 L134.9 150.7 L154.6 150.7 L174.3 187.3 L194.1 187.3 L213.8 187.3 L233.5 187.3 L253.2 187.3 L273.0 187.3 L292.7 187.3 L312.4 187.3 L332.1 224.0 L351.9 187.3 L371.6 187.3 L391.3 150.7 L411.0 187.3 L430.8 150.7 L450.5 114.0 L470.2 187.3 L489.9 150.7 L509.7 114.0 L529.4 150.7 L549.1 150.7 L568.8 150.7 L588.6 114.0 L608.3 150.7 L628.0 40.7 " fill="none" stroke="var(--c-ink)" stroke-width="1.4" stroke-linejoin="round" stroke-dasharray="6 4"/><rect x="56" y="249" width="14" height="3" fill="var(--c-fault)"/><text x="74" y="253" class="lg">失败</text><rect x="102" y="249" width="14" height="3" fill="var(--c-ink)"/><text x="120" y="253" class="lg">提醒</text></svg></section>
+
+<section class="panel section-gap"><h2>需要关注<span class="hint">6 项提醒/失败 · 全部通过时看下方折叠</span></h2>
   <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
-  <tr><td>数据库 schema</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">v3（代码要求 v3）</td></tr><tr><td>sqlite 完整性</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">PRAGMA quick_check ok</td></tr><tr><td>sqlite WAL 大小</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">0 MB</td></tr><tr><td>磁盘剩余</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">141.1 GB 可用（data_dir=data）</td></tr><tr><td>outbox 可写</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">data/outbox</td></tr><tr><td>reports 可写</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">data/reports</td></tr><tr><td>models 可写</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">data/models</td></tr><tr><td>数据新鲜度 SG-2081843</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 7 次</td></tr><tr><td>数据新鲜度 SG-2082240</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 7 次</td></tr><tr><td>数据新鲜度 SG-2126961</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 7 次</td></tr><tr><td>每日巡检调度</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">最近一次完整巡检 2026-11-27</td></tr><tr><td>今日智能体</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">全部正常</td></tr><tr><td>分类模型</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">规则代理（标注不足或未训练）</td></tr><tr><td>阈值配置自洽</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5</td></tr><tr><td>自调参覆盖层</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">无覆盖（使用 config.yaml 口径）</td></tr><tr><td>派单门控</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">配置 draft / 当前 draft（配置 mode=draft）</td></tr><tr><td>间隔调度心跳</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">最近心跳 1 分钟前（槽 2026-11-28T11:15:00+08:00）</td></tr><tr><td>公网快照</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">最近成功推送 1 分钟前（commit ebca2b7，20 页；每 30 分钟一次）</td></tr><tr><td>作业队列</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">待处理 0 / 运行中 0 / 已完成 9（最近：maintain done @ 11-28T10:42）</td></tr><tr><td>采集完整率 SLO</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">2026-11-27 采集到位 99.8%（相对在线窗口）</td></tr><tr><td>数据一致性</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">无重复在办案例 / 无孤立工单 / 无重复告警</td></tr><tr><td>时区</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">Asia/Shanghai（进程 TZ=未设置，与配置一致）</td></tr><tr><td>平台凭证</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">平台凭证未以明文存在库里</td></tr><tr><td>数据库备份</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">最近备份 db-20261128-104242.sqlite（0 天前，11.4 MB）</td></tr><tr><td>日志体积</td>
-    <td><span class="chip ok">ok</span></td>
-    <td class="small">0 MB（无自动轮转，建议配 newsyslog 或定期清理）</td></tr>
-  </tbody></table></section>
-<section class="panel" class="section-gap"><h2>近 30 天出现过的失败项</h2>
+  <tr><td>间隔调度心跳</td>
+    <td><span class="chip bad">fail</span></td>
+    <td class="small">最近心跳 26665523 分钟前（槽 1976-04-01T00:45:00+08:00）：机器可能休眠或 launchd 任务被卸载（launchctl list | grep pvdiag）</td></tr><tr><td>数据新鲜度 SG-2081843</td>
+    <td><span class="chip warn">warn</span></td>
+    <td class="small">最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次</td></tr><tr><td>数据新鲜度 SG-2082240</td>
+    <td><span class="chip warn">warn</span></td>
+    <td class="small">最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次</td></tr><tr><td>数据新鲜度 SG-2126961</td>
+    <td><span class="chip warn">warn</span></td>
+    <td class="small">最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次</td></tr><tr><td>公网快照</td>
+    <td><span class="chip warn">warn</span></td>
+    <td class="small">最近成功推送 4766 分钟前（commit 1d4d631，22 页；每 30 分钟一次）：同步任务可能停了或推送失败</td></tr><tr><td>作业队列</td>
+    <td><span class="chip warn">warn</span></td>
+    <td class="small">2 个作业到点超过 1 小时未处理（pvdiag jobs run）</td></tr>
+  </tbody></table>
+  <details class="mt-4"><summary class="small muted" style="cursor:pointer">全部 27 项检查结果</summary>
+    <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
+    <tr><td>间隔调度心跳</td>
+      <td><span class="chip bad">fail</span></td>
+      <td class="small">最近心跳 26665523 分钟前（槽 1976-04-01T00:45:00+08:00）：机器可能休眠或 launchd 任务被卸载（launchctl list | grep pvdiag）</td></tr><tr><td>数据新鲜度 SG-2081843</td>
+      <td><span class="chip warn">warn</span></td>
+      <td class="small">最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次</td></tr><tr><td>数据新鲜度 SG-2082240</td>
+      <td><span class="chip warn">warn</span></td>
+      <td class="small">最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次</td></tr><tr><td>数据新鲜度 SG-2126961</td>
+      <td><span class="chip warn">warn</span></td>
+      <td class="small">最后数据 2026-12-08（时延 3 天），连续拉取失败 21 次</td></tr><tr><td>公网快照</td>
+      <td><span class="chip warn">warn</span></td>
+      <td class="small">最近成功推送 4766 分钟前（commit 1d4d631，22 页；每 30 分钟一次）：同步任务可能停了或推送失败</td></tr><tr><td>作业队列</td>
+      <td><span class="chip warn">warn</span></td>
+      <td class="small">2 个作业到点超过 1 小时未处理（pvdiag jobs run）</td></tr><tr><td>数据库 schema</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">v3（代码要求 v3）</td></tr><tr><td>sqlite 完整性</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">PRAGMA quick_check ok</td></tr><tr><td>sqlite WAL 大小</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">4 MB</td></tr><tr><td>磁盘剩余</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">74.5 GB 可用（data_dir=data）</td></tr><tr><td>outbox 可写</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">data/outbox</td></tr><tr><td>reports 可写</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">data/reports</td></tr><tr><td>models 可写</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">data/models</td></tr><tr><td>每日巡检调度</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">最近一次完整巡检 2026-12-10</td></tr><tr><td>今日智能体</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">全部正常</td></tr><tr><td>分类模型</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">规则代理（标注不足或未训练）</td></tr><tr><td>阈值配置自洽</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5</td></tr><tr><td>自调参覆盖层</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">无覆盖（使用 config.yaml 口径）</td></tr><tr><td>派单门控</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">配置 draft / 当前 draft（配置 mode=draft）</td></tr><tr><td>控制台代码版本</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">进程启动时间格式未知（跳过）</td></tr><tr><td>定时任务</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">4 个任务均已加载</td></tr><tr><td>采集完整率 SLO</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">2026-12-08 采集到位 99.7%（相对在线窗口），最差 SG-2082240 仅 97%</td></tr><tr><td>数据一致性</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">无重复在办案例 / 无孤立工单 / 无重复告警</td></tr><tr><td>时区</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">Asia/Shanghai（进程 TZ=Asia/Shanghai，与配置一致）</td></tr><tr><td>平台凭证</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">平台凭证未以明文存在库里</td></tr><tr><td>数据库备份</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">最近备份 db-20261211-001716.sqlite（1 天前，15.7 MB）</td></tr><tr><td>日志体积</td>
+      <td><span class="chip ok">ok</span></td>
+      <td class="small">1 MB（无自动轮转，建议配 newsyslog 或定期清理）</td></tr>
+    </tbody></table></details>
+</section>
+<section class="panel section-gap"><h2>近 30 天出现过的失败项</h2>
   <table><thead><tr><th>检查项</th><th>失败次数</th><th>最近一天</th></tr></thead><tbody>
-  <tr><td>数据新鲜度 QCGL</td><td class="num">8</td><td>2026-11-25</td></tr>
+  <tr><td>数据新鲜度 QCGL</td><td class="num">8</td><td>2026-11-25</td></tr><tr><td>间隔调度心跳</td><td class="num">4</td><td>2026-12-11</td></tr>
   </tbody></table></section>
 </main>
 </div>
