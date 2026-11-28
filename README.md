@@ -35,7 +35,10 @@ LLM 分析助手（复核页「分析助手」面板 + 追问，`pvdiag explain`
 - 自动更新：`com.pvdiag.demo` launchd 任务每 30 分钟用最新数据重建并推送 `gh-pages`
   （脚本 `deploy/sync_demo.sh`，日志 `data/logs/demo.log`）
 - 手动重建：`./deploy/sync_demo.sh`（真实数据）或 `pvdiag export-site --out /tmp/site`（脱敏版）
-- **注意**：GitHub Pages 是公开可访问的；如需回到脱敏演示，把 `sync_demo.sh` 里的 `--real-data` 去掉后重跑
+- **注意**：GitHub Pages 是公开可访问的，当前包含真实电站名/编号/损失/工单；如需回到脱敏演示，把
+  `sync_demo.sh` 里的 `--real-data` 去掉后重跑；暂停自动同步用
+  `launchctl bootout gui/$(id -u)/com.pvdiag.demo`
+- 运维手册见 `docs/系统评估与优化报告.md` §十六（常用操作/回退/风险）
 
 ## 版本 0.5.3（2026-11-28）
 
