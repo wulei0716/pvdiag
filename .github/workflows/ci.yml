@@ -67,7 +67,7 @@ jobs:
           pvdiag station remove --station ST01 --dry-run --force | head -20
           pvdiag maintain --keep 2
           pvdiag export-site --out ./site
-          test -f site/index.html && grep -q "静态演示版" site/index.html
+          test -f site/index.html && grep -q "静态快照" site/index.html
       - name: Public-data benchmark（Kaggle 两站 + NREL 标注片段 + 弱标注训练）
         if: matrix.python-version == '3.12'
         run: pvdiag bench --dataset all --out ./bench
