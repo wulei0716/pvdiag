@@ -216,9 +216,10 @@ def overview_router(store, settings, render):
         if loss:
             peak_day = max(loss, key=loss.get)
             peak_yuan = loss[peak_day]
+        href_tpl = f"/timeline?station={sid}&day={{date}}"
         return render("calendar.html", station=sid, months=months,
-                      cal_loss=calendar_heatmap(loss, y, m, title=f"{mon} 损失", unit=" 元"),
-                      cal_cases=calendar_heatmap(cases, y, m, title=f"{mon} 新增案例", unit=" 件"),
+                      cal_loss=calendar_heatmap(loss, y, m, title=f"{mon} 损失", unit=" 元", href_template=href_tpl),
+                      cal_cases=calendar_heatmap(cases, y, m, title=f"{mon} 新增案例", unit=" 件", href_template=href_tpl),
                       month_total_yuan=sum(loss.values()), month_cases=int(sum(cases.values())),
                       peak_day=peak_day, peak_yuan=peak_yuan)
 
@@ -303,7 +304,7 @@ def overview_router(store, settings, render):
             preventive = preventive_candidates(store, settings, limit=8)
         except Exception:
             preventive = []
-        return render("funnel.html", days=days, funnel=funnel_steps(steps), dwells=dwells,
+        return render("funnel.html", days=days, funnel=funnel_steps(steps, href_key="href"), dwells=dwells,
                       stale=_stale_cases(store), preventive=preventive)
 
     @router.post("/preventive/create")
@@ -387,11 +388,11 @@ def _funnel_data(store, days: int = 60):
                             "AND COALESCE(sent_at, created_at)>=?", (since,)) or 0)
     verified = int(store.scalar("SELECT COUNT(DISTINCT wo_id) FROM workorders WHERE status='verified' "
                                 "AND COALESCE(sent_at, created_at)>=?", (since,)) or 0)
-    steps = [{"label": "发现", "n": found, "color": "var(--c-sky)"},
-             {"label": "人工复核", "n": reviewed, "color": "var(--c-orient)"},
-             {"label": "派单", "n": dispatched, "color": "var(--c-low)"},
-             {"label": "完工", "n": done, "color": "var(--c-clear)"},
-             {"label": "复查归零", "n": verified, "color": "var(--c-ok)"}]
+    steps = [{"label": "发现", "n": found, "color": "var(--c-sky)", "href": "/review"},
+             {"label": "人工复核", "n": reviewed, "color": "var(--c-orient)", "href": "/review"},
+             {"label": "派单", "n": dispatched, "color": "var(--c-low)", "href": "/workorders?status=sent"},
+             {"label": "完工", "n": done, "color": "var(--c-clear)", "href": "/workorders?status=done"},
+             {"label": "复查归零", "n": verified, "color": "var(--c-ok)", "href": "/workorders?status=verified"}]
     dwells = []
     try:
         pairs = [

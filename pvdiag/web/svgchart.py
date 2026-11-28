@@ -205,7 +205,7 @@ def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, la
 
 
 def calendar_heatmap(values: Dict[str, float], year: int, month: int, *, title: str = "", unit: str = "",
-                     cell: int = 38, gap: int = 6, label_w: int = 44) -> str:
+                     cell: int = 38, gap: int = 6, label_w: int = 44, href_template: str = "") -> str:
     """月度日历热力图：每个格子是一天，颜色深浅 = 当天的值（例如损失元/案例数）。
 
     管理者看"这个月哪几天在漏钱"最直观；数值按分位数分 5 档，避免个别极端值把整月压平。
@@ -252,14 +252,19 @@ def calendar_heatmap(values: Dict[str, float], year: int, month: int, *, title: 
         y = 28 + row * (cell + gap)
         v = vals[i]
         tip = f"{year}-{month:02d}-{d:02d}：{v:,.0f}{unit}"
+        href = href_template.format(date=f"{year}-{month:02d}-{d:02d}") if href_template else ""
+        if href:
+            p.append(f'<a href="{escape(href)}">')
         p.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="4" fill="{colors[bucket(v)]}" '
                  f'stroke="var(--line)" stroke-width="0.5"><title>{escape(tip)}</title></rect>')
         p.append(f'<text x="{x + cell / 2:.1f}" y="{y + cell - 8}" text-anchor="middle" class="ax">{d}</text>')
+        if href:
+            p.append("</a>")
     p.append("</svg>")
     return "".join(p)
 
 
-def funnel_steps(steps: List[Dict], *, width: int = 760) -> str:
+def funnel_steps(steps: List[Dict], *, width: int = 760, href_key: str = "") -> str:
     """闭环漏斗：每层一个横条，宽度 ∝ 数量，右侧标数量与转化率，下方标中位停留天数。"""
     if not steps:
         return '<p class="empty">暂无数据</p>'
@@ -271,6 +276,9 @@ def funnel_steps(steps: List[Dict], *, width: int = 760) -> str:
     for i, s in enumerate(steps):
         y = 3 + i * (rh + gap)
         w = max(3.0, (s["n"] / top) * (width - ml - mr))
+        href = s.get(href_key) if href_key else ""
+        if href:
+            p.append(f'<a href="{escape(str(href))}">')
         p.append(f'<text x="{ml - 8}" y="{y + rh - 9}" text-anchor="end" class="lb">{escape(s["label"])}</text>')
         p.append(f'<rect x="{ml}" y="{y}" width="{w:.1f}" height="{rh}" rx="4" fill="{s.get("color", "var(--c-sky)")}"/>')
         conv = ""
@@ -278,6 +286,8 @@ def funnel_steps(steps: List[Dict], *, width: int = 760) -> str:
             conv = f"（{s['n'] / steps[i - 1]['n']:.0%}）"
         dwell = f" · 中位 {s['dwell']:.1f} 天" if s.get("dwell") is not None else ""
         p.append(f'<text x="{ml + w + 8:.1f}" y="{y + rh - 9}" class="lb">{s["n"]} 例{conv}{dwell}</text>')
+        if href:
+            p.append("</a>")
     p.append("</svg>")
     return "".join(p)
 

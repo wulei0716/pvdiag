@@ -125,3 +125,12 @@ def test_mobile_css_rules_exist(client):
     assert ".kpis{grid-template-columns:repeat(2" in css         # KPI 两列
     assert "svg.chart{max-width:100%;height:auto" in css         # 图表等比缩小
     assert ".filters{" in css and "flex-wrap:wrap" in css        # 筛选条可换行
+
+
+def test_calendar_and_funnel_are_clickable(client):
+    """日历点日期 → 当天时间轴；漏斗点某一层 → 对应筛选页。"""
+    cal = client.get("/calendar").text
+    assert '<a href="/timeline?station=' in cal
+    fun = client.get("/funnel").text
+    assert '<a href="/review">' in fun
+    assert '<a href="/workorders?status=' in fun
