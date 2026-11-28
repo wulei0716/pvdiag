@@ -127,10 +127,13 @@ def test_mobile_css_rules_exist(client):
     assert ".filters{" in css and "flex-wrap:wrap" in css        # 筛选条可换行
 
 
-def test_calendar_and_funnel_are_clickable(client):
-    """日历点日期 → 当天时间轴；漏斗点某一层 → 对应筛选页。"""
-    cal = client.get("/calendar").text
-    assert '<a href="/timeline?station=' in cal
-    fun = client.get("/funnel").text
-    assert '<a href="/review">' in fun
-    assert '<a href="/workorders?status=' in fun
+def test_calendar_and_funnel_support_drilldown():
+    """日历点日期 → 当天时间轴；漏斗点某一层 → 对应筛选页（直接测图表函数，不依赖页面数据）。"""
+    from pvdiag.web.svgchart import calendar_heatmap, funnel_steps
+    cal = calendar_heatmap({"2026-11-03": 10.0}, 2026, 11,
+                           href_template="/timeline?station=S1&day={date}")
+    assert '<a href="/timeline?station=S1&day=2026-11-03">' in cal
+    assert '<a href=' not in calendar_heatmap({"2026-11-03": 1.0}, 2026, 11)   # 不传模板则不可点
+    fun = funnel_steps([{"label": "发现", "n": 10, "href": "/review"},
+                        {"label": "派单", "n": 5, "href": "/workorders?status=sent"}], href_key="href")
+    assert '<a href="/review">' in fun and '<a href="/workorders?status=sent">' in fun
