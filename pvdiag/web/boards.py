@@ -86,6 +86,72 @@ def _daily_counts(store, column: str, days: int) -> Dict[str, int]:
 def boards_router(store, settings, render):
     router = APIRouter()
 
+    @router.get("/stations", response_class=HTMLResponse)
+    def stations_matrix():
+        """站点矩阵：把"每站现在什么状态"压成一张表，管理者按列横向比。"""
+        stale_days = settings.dispatch.stale_alert_days or 7
+        stations = store.query("SELECT station_id, name, capacity_kwp FROM stations ORDER BY name, station_id").to_dict("records")
+        today = date.today()
+
+        last_rows = store.query("SELECT station_id, MAX(date) d FROM station_daily GROUP BY station_id")
+        last_map = dict(zip(last_rows["station_id"], last_rows["d"])) if not last_rows.empty else {}
+        open_rows = store.query("SELECT station_id, COUNT(*) n FROM suspects WHERE status IN ('open','reviewing') GROUP BY station_id")
+        open_map = dict(zip(open_rows["station_id"], open_rows["n"])) if not open_rows.empty else {}
+        loss_rows = store.query(
+            "SELECT s.station_id, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+            "WHERE l.quantified=1 AND s.status IN ('open','reviewing','confirmed','dispatched') GROUP BY s.station_id")
+        loss_map = dict(zip(loss_rows["station_id"], loss_rows["v"])) if not loss_rows.empty else {}
+        overdue_rows = store.query(
+            "SELECT station_id, COUNT(*) n FROM workorders WHERE status IN ('draft','sent','done','reopened') "
+            "AND CAST(julianday(?) - julianday(COALESCE(CASE status WHEN 'draft' THEN created_at WHEN 'sent' THEN sent_at "
+            "     WHEN 'done' THEN closed_at ELSE created_at END, created_at)) AS INTEGER) >= ? GROUP BY station_id",
+            (today.isoformat(), stale_days))
+        overdue_map = dict(zip(overdue_rows["station_id"], overdue_rows["n"])) if not overdue_rows.empty else {}
+        review_rows = store.query(
+            "SELECT s.station_id, r.decision FROM reviews r JOIN suspects s ON s.suspect_id=r.suspect_id "
+            "WHERE substr(r.reviewed_at,1,10)>=?", ((today - timedelta(days=30)).isoformat(),))
+        conf_map = {}
+        if not review_rows.empty:
+            ok = review_rows.assign(ok=review_rows["decision"].isin(["confirm", "modify"])).groupby("station_id")["ok"]
+            conf_map = ok.mean().to_dict()
+        report_dates = sorted((p.name for p in settings.reports_dir.iterdir() if (p / "report.json").exists()), reverse=True)             if settings.reports_dir.exists() else []
+        latest_report = report_dates[0] if report_dates else None
+
+        rows = []
+        for st in stations:
+            sid = st["station_id"]
+            last = last_map.get(sid)
+            age = (today - date.fromisoformat(str(last))).days if last else None
+            rows.append({"station_id": sid, "name": st.get("name") or sid, "last_date": str(last) if last else None,
+                         "age_days": age, "open_cases": int(open_map.get(sid, 0)),
+                         "lost_yuan": round(float(loss_map.get(sid, 0) or 0), 1),
+                         "slo": None, "overdue": int(overdue_map.get(sid, 0)),
+                         "confirm_rate": conf_map.get(sid), "report_date": latest_report})
+        # 采集到位率：最近一个已完成日，相对该站在线窗口（同 doctor 的口径）
+        try:
+            q = store.query(
+                "SELECT q.station_id, q.received, q.received AS r2, q.expected, q.day "
+                "FROM interval_quality_daily q JOIN interval_assessments a "
+                "  ON a.station_id=q.station_id AND a.day=q.day WHERE substr(a.through,1,10) > q.day")
+            if not q.empty:
+                last_day = max(q["day"])
+                q = q[q["day"] == last_day].copy()
+                q["active"] = q.groupby("station_id")["received"].transform("max")
+                q = q[q["active"] > 0]
+                q["hit"] = q["received"] / q["active"]
+                slo = q.groupby("station_id")["hit"].mean().to_dict()
+                for r in rows:
+                    r["slo"] = slo.get(r["station_id"])
+        except Exception:
+            pass
+
+        kpi = {"stations": len(rows),
+               "stale_stations": sum(1 for r in rows if r["age_days"] is not None and r["age_days"] > stale_days),
+               "open_cases": sum(r["open_cases"] for r in rows),
+               "lost_yuan": round(sum(r["lost_yuan"] for r in rows), 1),
+               "overdue": sum(r["overdue"] for r in rows)}
+        return render("stations.html", rows=rows, kpi=kpi, stale_days=stale_days)
+
     @router.get("/monthly", response_class=HTMLResponse)
     def monthly(month: str = "", station: str = ""):
         """月度看板：一个月的"发现 / 修复 / 损失 / 挽回"四件事，按站可下钻。"""
@@ -325,3 +391,35 @@ def _month_range(month: str):
     start = date(y, m, 1)
     nxt = date(y + (m == 12), 1 if m == 12 else m + 1, 1)
     return start.isoformat(), nxt.isoformat()
+
+
+STATIONS_TEMPLATE = r"""{% extends "base.html" %}{% set active='stations' %}{% block title %}站点矩阵{% endblock %}{% block body %}
+<div class="top"><h1>站点矩阵</h1><span class="sub">一眼横向对比：数据新不新、欠多少、卡几张、复核准不准</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+
+<div class="kpis">
+ <div class="kpi"><div class="v">{{ kpi.stations }}</div><div class="l">在管电站</div></div>
+ <div class="kpi {% if kpi.stale_stations %}fault{% endif %}"><div class="v">{{ kpi.stale_stations }}</div><div class="l">数据超过 {{ stale_days }} 天没更新</div></div>
+ <div class="kpi low"><div class="v">{{ kpi.open_cases }}</div><div class="l">在办案例</div></div>
+ <div class="kpi fault"><div class="v">{{ kpi.lost_yuan|num(0) }}<small>元</small></div><div class="l">未修复损失</div></div>
+ <div class="kpi {% if kpi.overdue %}low{% endif %}"><div class="v">{{ kpi.overdue }}</div><div class="l">超 {{ stale_days }} 天未推进工单</div></div>
+</div>
+
+<section class="panel table-panel">
+ <table><thead><tr><th>电站</th><th>最近数据</th><th class="num">在办</th><th class="num">未修复损失（元）</th>
+  <th class="num">采集到位</th><th class="num">卡单</th><th class="num">确认率</th><th>最近报告</th></tr></thead><tbody>
+ {% for r in rows %}<tr>
+  <td><a class="id" href="/station/{{ r.station_id }}">{{ r.name }}</a><div class="small muted">{{ r.station_id }}</div></td>
+  <td>{% if r.last_date %}{{ r.last_date }}{% if r.age_days is not none %} <span class="chip {% if r.age_days > stale_days %}bad{% elif r.age_days > 2 %}warn{% else %}ok{% endif %}">{{ r.age_days }} 天前</span>{% endif %}{% else %}<span class="muted">无数据</span>{% endif %}</td>
+  <td class="num">{{ r.open_cases }}</td>
+  <td class="num">{{ r.lost_yuan|num(0) }}</td>
+  <td class="num">{% if r.slo is not none %}{{ (r.slo*100)|num(0) }}%{% else %}—{% endif %}</td>
+  <td class="num">{% if r.overdue %}<span class="chip warn">{{ r.overdue }}</span>{% else %}0{% endif %}</td>
+  <td class="num">{% if r.confirm_rate is not none %}{{ (r.confirm_rate*100)|num(0) }}%{% else %}—{% endif %}</td>
+  <td>{% if r.report_date %}<a href="/report/{{ r.report_date }}">{{ r.report_date }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+ </tr>{% else %}<tr><td colspan="8"><p class="empty">还没有导入电站</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+{% endblock %}"""
+
+BOARDS_TEMPLATES["stations.html"] = STATIONS_TEMPLATE

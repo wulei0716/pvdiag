@@ -73,7 +73,7 @@ def test_navigation_is_grouped(tmp_path):
     html = TestClient(create_app(settings)).get("/overview").text
     caps = re.findall(r'class="navcap">([^<]+)', html)
     assert caps == ["概览", "事件与质量", "处置闭环", "报告", "系统"], caps
-    assert html.count('class="item ') == 17
+    assert html.count('class="item ') == 18
     assert "nav.side .navcap{display:none}" in html
 
 

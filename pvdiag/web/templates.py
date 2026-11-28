@@ -221,6 +221,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <a class="item {% if active=='strings' %}on{% endif %}"{% if active=='strings' %} aria-current="page"{% endif %} href="/strings">组串热力图</a>
   <a class="item {% if active=='calendar' %}on{% endif %}"{% if active=='calendar' %} aria-current="page"{% endif %} href="/calendar">月度日历</a>
   <a class="item {% if active=='timeline' %}on{% endif %}"{% if active=='timeline' %} aria-current="page"{% endif %} href="/timeline">事件时间轴</a>
+  <a class="item {% if active=='stations' %}on{% endif %}"{% if active=='stations' %} aria-current="page"{% endif %} href="/stations">站点矩阵</a>
   <a class="item {% if active=='monthly' %}on{% endif %}"{% if active=='monthly' %} aria-current="page"{% endif %} href="/monthly">月度看板</a>
   <a class="item {% if active=='trends' %}on{% endif %}"{% if active=='trends' %} aria-current="page"{% endif %} href="/trends">趋势看板</a>
   <a class="item {% if active=='workload' %}on{% endif %}"{% if active=='workload' %} aria-current="page"{% endif %} href="/workload">处置效率</a>

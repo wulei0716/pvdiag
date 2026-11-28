@@ -84,3 +84,18 @@ def test_monthly_board_filters_and_kpis(tmp_path):
     assert one.count("<tr><td>站一</td>") == 0 and "站二" in one
     # 没有数据的月份不 500
     assert client.get("/monthly?month=2020-01").status_code == 200
+
+
+def test_stations_matrix_compares_stations(tmp_path):
+    """站点矩阵：每站一行，数据新鲜度、在办、损失、卡单都要有。"""
+    s = _env(tmp_path)
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO station_daily (station_id,date,noon_power,peak_ref,noon_cv,weather_tag) "
+                  "VALUES ('S1',?,10,10,0.1,'clear')", ((date.today() - timedelta(days=9)).isoformat(),))
+    store.close()
+    client = TestClient(create_app(s))
+    html = client.get("/stations").text
+    assert "站点矩阵" in html and "在管电站" in html
+    assert html.count("<tr>") >= 3              # 表头 + 两站
+    assert "站一" in html and "站二" in html
+    assert "9 天前" in html
