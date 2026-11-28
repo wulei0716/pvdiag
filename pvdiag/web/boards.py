@@ -16,7 +16,7 @@ from .svgchart import bar_chart, hbar_chart, line_chart
 
 TRENDS_TEMPLATE = r"""{% extends "base.html" %}{% set active='trends' %}{% block title %}趋势看板{% endblock %}{% block body %}
 <div class="top"><h1>趋势看板</h1><span class="sub">近 {{ days }} 天：发现在变多还是变少、修复有没有跟上、钱在不在回来</span>
- <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+ <div class="right"><a class="btn sm no-print" href="/api/metrics">Prometheus 指标</a><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 <form class="filters" method="get" action="/trends">
  <label class="field">观察窗口<select name="days" onchange="this.form.submit()">{% for d in window_options %}<option value="{{ d }}" {% if d==days %}selected{% endif %}>近 {{ d }} 天</option>{% endfor %}</select></label>
 </form>
