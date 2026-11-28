@@ -106,3 +106,22 @@ def test_sidebar_scrolls_when_items_overflow(client):
     assert "100dvh" in nav, "移动端视口高度要用 dvh，否则地址栏吃掉高度"
     # 窄屏（≤720px）切横排时不应再有固定高度（规则可能在任一 720px 媒体查询里）
     assert "nav.side{position:static;height:auto" in css
+
+
+MOBILE_PAGES = PAGES + ["/monthly", "/trends", "/workload", "/stations"]
+
+
+@pytest.mark.parametrize("path", MOBILE_PAGES)
+def test_mobile_contract_on_every_page(client, path):
+    """移动端契约：视口声明 + 全局字号/表格横滚/导航横排/图表等比缩小（都在基础样式里）。"""
+    html = client.get(path).text
+    assert 'name="viewport"' in html and "width=device-width" in html, path
+
+
+def test_mobile_css_rules_exist(client):
+    css = client.get("/overview").text.split("<style>")[1].split("</style>")[0]
+    assert "table{display:block;overflow-x:auto" in css          # 表格横向滚动
+    assert "nav.side{position:static;height:auto" in css         # 导航横排
+    assert ".kpis{grid-template-columns:repeat(2" in css         # KPI 两列
+    assert "svg.chart{max-width:100%;height:auto" in css         # 图表等比缩小
+    assert ".filters{" in css and "flex-wrap:wrap" in css        # 筛选条可换行
