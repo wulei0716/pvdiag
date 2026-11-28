@@ -170,3 +170,20 @@ def test_per_user_tokens_set_audit_actor(tmp_path):
     assert "只读账号" in v.get("/").text
     assert v.post("/review/p1/reject", data={"reason": "云影"}, headers={"Origin": "http://testserver"},
                   follow_redirects=False).status_code == 403
+
+
+def test_security_headers_and_login_throttle(tmp_path):
+    """CSP 存在；同一 IP 连续错误口令 8 次后被限流（429）。"""
+    from pvdiag.config import Settings
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    s.web.users = [{"name": "张三", "token": "good-pass", "role": "admin"}]
+    c = TestClient(create_app(s))
+    csp = c.get("/", follow_redirects=False)
+    headers = {k.lower(): v for k, v in csp.headers.items()}
+    assert "content-security-policy" in headers and "frame-ancestors" in headers["content-security-policy"]
+    assert headers["x-content-type-options"] == "nosniff"
+
+    codes = [c.post("/login", data={"token": "bad"}).status_code for _ in range(9)]
+    assert codes[:8] == [401] * 8 and codes[8] == 429
+    assert c.post("/login", data={"token": "good-pass"}).status_code == 429   # 限流期内正确口令也挡住

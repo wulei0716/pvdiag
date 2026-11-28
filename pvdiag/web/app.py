@@ -205,6 +205,12 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             _ROLE.reset(token)
             _ACTOR.reset(actor_token)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        # CSP：页面全部内联样式/脚本（无外部 CDN），所以放行 inline，但禁止外链与第三方嵌套。
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:; "
+            "frame-ancestors 'self'; base-uri 'self'; form-action 'self'")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         return response
@@ -277,6 +283,20 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             body["ok"] = body["integrity"] == "ok"
         return JSONResponse(body, status_code=200 if body["ok"] else 503)
 
+    _login_failures: Dict[str, list] = {}
+
+    def _login_throttled(ip: str) -> bool:
+        """登录失败限流：滑动窗口，防止把口令当密码字典撞。"""
+        import time as _time
+        now = _time.time()
+        hits = [t for t in _login_failures.get(ip, []) if now - t < 300]
+        _login_failures[ip] = hits
+        return len(hits) >= 8
+
+    def _note_login_failure(ip: str) -> None:
+        import time as _time
+        _login_failures.setdefault(ip, []).append(_time.time())
+
     @app.get("/login", response_class=HTMLResponse)
     def login_page(next: Optional[str] = None):
         if not auth.token and not auth.readonly and not auth.people:
@@ -284,7 +304,11 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         return HTMLResponse(LOGIN_HTML.replace("{{err}}", ""))
 
     @app.post("/login")
-    def login_submit(token: str = Form("")):
+    def login_submit(request: Request, token: str = Form("")):
+        ip = (request.client.host if request.client else "") or "unknown"
+        if _login_throttled(ip):
+            return HTMLResponse(LOGIN_HTML.replace("{{err}}", '<p class="err">失败次数过多，请 5 分钟后再试</p>'),
+                                status_code=429)
         cookie = None
         for raw, digest in auth.user_tokens:
             if hmac.compare_digest(token, raw):
@@ -295,7 +319,9 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         elif cookie is None and auth.readonly and hmac.compare_digest(token, auth.readonly):
             cookie = auth.viewer_cookie
         if not cookie:
+            _note_login_failure(ip)
             return HTMLResponse(LOGIN_HTML.replace("{{err}}", '<p class="err">口令不正确</p>'), status_code=401)
+        _login_failures.pop(ip, None)                     # 登录成功清空该 IP 的失败记录
         resp = RedirectResponse("/", status_code=303)
         resp.set_cookie("pv_auth", cookie, httponly=True, samesite="lax", max_age=30 * 86400)
         return resp

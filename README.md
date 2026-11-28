@@ -294,6 +294,13 @@ web:
     - {name: 李四, token: <另一个长随机串>, role: viewer}
 ```
 
+**上线公网前的三件事（清单）**
+
+1. **反向代理 + TLS**：不要直接把 uvicorn 暴露到公网。用 Caddy/Nginx 终止 TLS 并转发到 127.0.0.1:8080；
+   `PVDIAG_ALLOWED_HOSTS` 填真实域名（否则 TrustedHost 会拒绝）。
+2. **限流**：登录失败已按 IP 限流（5 分钟内 8 次失败 → 429）；公网入口建议再加代理层限流（如 Caddy `rate_limit`）。
+3. **安全头**：应用已返回 CSP / X-Frame-Options / Referrer-Policy / nosniff；反代不要覆盖这些头。
+
 **控制台访问口令**（默认只绑 127.0.0.1；一旦上内网必须加）
 ```bash
 export PVDIAG_WEB_TOKEN='<管理员口令>'          # 或 pvdiag serve --token '<口令>'
