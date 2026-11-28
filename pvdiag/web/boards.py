@@ -142,7 +142,17 @@ def boards_router(store, settings, render):
                 now = _dtm.now(at.tzinfo)
                 minutes = int((now - at).total_seconds() // 60)
                 demo = {"minutes": minutes, "commit": info.get("commit", ""),
-                        "pages": int(info.get("pages", 0)), "stale": minutes > 180}
+                        "pages": int(info.get("pages", 0)), "stale": minutes > 180, "error": ""}
+        except Exception:
+            pass
+        demo.setdefault("error", "")
+        try:
+            import json as _json2
+            err = settings.data_dir / "logs" / "demo.last_error"
+            if err.exists() and (not mark.exists() or err.stat().st_mtime >= mark.stat().st_mtime):
+                info = _json2.loads(err.read_text(encoding="utf-8"))
+                demo["error"] = f"上次同步失败（{info.get('at', '?')}，退出码 {info.get('code', '?')}）"
+                demo["stale"] = True
         except Exception:
             pass
         kpi = {"failed_jobs": int(counts.get("failed", 0)), "pending_jobs": int(counts.get("pending", 0)),
@@ -548,6 +558,15 @@ OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title
  {% for r in audits %}<tr><td class="small">{{ r.at }}</td><td>{{ r.actor }}</td><td>{{ r.action }}</td>
   <td class="small">{{ r.target }}</td><td class="small muted">{{ r.detail }}</td></tr>
  {% else %}<tr><td colspan="5"><p class="empty">还没有操作记录</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+
+<section class="panel section-gap"><h2>公网快照<span class="hint">真实电站数据、每 30 分钟自动同步；静态页交互不可用</span></h2>
+ <table><tbody>
+  <tr><th>地址</th><td><a href="https://wulei0716.github.io/pvdiag/" target="_blank" rel="noopener">wulei0716.github.io/pvdiag</a></td></tr>
+  <tr><th>最近成功推送</th><td>{% if demo.minutes is not none %}{{ demo.minutes }} 分钟前{% else %}—{% endif %}</td></tr>
+  <tr><th>快照</th><td>{{ demo.commit or '—' }} · {{ demo.pages }} 页</td></tr>
+  {% if demo.error %}<tr><th>最近错误</th><td class="neg">{{ demo.error }}</td></tr>{% endif %}
  </tbody></table>
 </section>
 {% endblock %}"""

@@ -36,13 +36,20 @@ if git diff --cached --quiet; then
   echo "无变化，跳过推送"
   exit 0
 fi
-git commit -q -m "site: 实时数据快照 $(date '+%Y-%m-%d %H:%M')"
-PAGES=$(find "$OUT" -maxdepth 1 -name '*.html' | wc -l | tr -d ' ')
-if [ -n "${PVDIAG_GH_TOKEN:-}" ]; then
-  git -c http.version=HTTP/1.1 push -q "https://x-access-token:${PVDIAG_GH_TOKEN}@github.com/wulei0716/pvdiag.git" gh-pages
+# 只保留一个"快照提交"：每次 amend 上一次，再 force-with-lease 推送。
+# 否则每 30 分钟一个提交，几天就把 .git 撑大到几百 MB。
+if git log -1 --format=%s | grep -q '^site: 实时数据快照'; then
+  git commit -q --amend -m "site: 实时数据快照 $(date '+%Y-%m-%d %H:%M')"
 else
-  git -c http.version=HTTP/1.1 push -q origin gh-pages
+  git commit -q -m "site: 实时数据快照 $(date '+%Y-%m-%d %H:%M')"
 fi
+PAGES=$(find "$OUT" -maxdepth 1 -name '*.html' | wc -l | tr -d ' ')
+REMOTE="https://github.com/wulei0716/pvdiag.git"
+if [ -n "${PVDIAG_GH_TOKEN:-}" ]; then
+  REMOTE="https://x-access-token:${PVDIAG_GH_TOKEN}@github.com/wulei0716/pvdiag.git"
+fi
+git -c http.version=HTTP/1.1 push -q --force-with-lease "$REMOTE" gh-pages \
+  || git -c http.version=HTTP/1.1 push -q --force "$REMOTE" gh-pages
 COMMIT=$(git rev-parse --short HEAD)
 # 成功标记：给 doctor/ops 判断"最后一次成功推送"，而不是只看日志有没有被写过
 "$ROOT/.venv/bin/python" -c "import json,sys; from pvdiag.clock import now; json.dump({'at': now().astimezone().isoformat(timespec='seconds'), 'commit': sys.argv[1], 'pages': int(sys.argv[2])}, open(sys.argv[3], 'w'))" \

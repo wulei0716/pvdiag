@@ -208,3 +208,21 @@ def test_ops_shows_public_snapshot_status(tmp_path):
         "commit": "abc1234", "pages": 20}), encoding="utf-8")
     html = TestClient(create_app(s)).get("/ops").text
     assert "公网快照" in html and "commit abc1234" in html
+
+
+def test_ops_public_snapshot_panel_and_error(tmp_path):
+    """运维页有公网快照详情；同步失败时红色显示错误标记。"""
+    import json
+    from datetime import datetime
+    s = _env(tmp_path)
+    logs = s.data_dir / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    now = datetime.now().astimezone().replace(microsecond=0)
+    (logs / "demo.last_ok").write_text(json.dumps({"at": now.isoformat(), "commit": "abc1234", "pages": 23}),
+                                       encoding="utf-8")
+    html = TestClient(create_app(s)).get("/ops").text
+    assert "wulei0716.github.io/pvdiag" in html and "abc1234" in html and "23 页" in html
+
+    (logs / "demo.last_error").write_text(json.dumps({"at": now.isoformat(), "code": 128}), encoding="utf-8")
+    err_html = TestClient(create_app(s)).get("/ops").text
+    assert "上次同步失败" in err_html and "128" in err_html
