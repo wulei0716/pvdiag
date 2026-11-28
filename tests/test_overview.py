@@ -255,3 +255,19 @@ def test_doctor_flags_duplicate_active_cases(tmp_path):
     status, detail = _consistency_check(store)
     assert status == "fail" and "组串" in detail
     store.close()
+
+
+def test_heatmap_only_bad_mode(tmp_path):
+    """手机端"只看异常"：正常串与空洞格子都不画，异常串才看得清。"""
+    from pvdiag.web.svgchart import heatmap
+    rows = [{"inverter_id": "I1", "name": "I1", "cells": {1: {"string_id": "s1", "dev": -0.06, "grade": None},
+                                                          2: {"string_id": "s2", "dev": -0.001, "grade": None}}}]
+    dense = heatmap(rows, 4)
+    sparse = heatmap(rows, 4, sparse=True)
+    assert sparse.count("<rect") < dense.count("<rect")
+    assert sparse.count("<rect") == 1          # 只剩异常串那一个格子
+
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    html = TestClient(create_app(settings)).get("/").text
+    assert "只看异常" in html and 'name="only"' in html

@@ -368,11 +368,13 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
     # ------------------------------------------------------------------ 看板
     @app.get("/", response_class=HTMLResponse)
-    def index(station: Optional[str] = None):
+    def index(station: Optional[str] = None, only: str = ""):
+        only_bad = only == "bad"
         d = latest_date()
         rep = report_json(d) if d else {}
         sids = [station] if station else store.stations()["station_id"].tolist()
-        heat = [station_heatmap(store, s, station_latest(s), settings.thresholds.zero_current_a) for s in sids] if d else []
+        heat = [station_heatmap(store, s, station_latest(s), settings.thresholds.zero_current_a, only_bad=only_bad)
+                for s in sids] if d else []
         q = review_queue(station or None)
         by_grade = q["grade"].value_counts().to_dict() if not q.empty else {}
         todo = q.head(8).pipe(recs)
@@ -407,7 +409,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             from .svgchart import sparkline
             spark_cases = sparkline([case_counts.get(x, 0) for x in days], color="var(--c-low)")
             spark_loss = sparkline([loss_by_day.get(x, 0) for x in days], color="var(--c-fault)")
-        return render("index.html", date=d, report=rep, heat=heat, delta=delta, spark_cases=spark_cases, spark_loss=spark_loss, by_grade=by_grade, todo=todo, wos=wos.pipe(recs),
+        return render("index.html", date=d, report=rep, heat=heat, delta=delta, only=only or "", spark_cases=spark_cases, spark_loss=spark_loss, by_grade=by_grade, todo=todo, wos=wos.pipe(recs),
                       alerts=alerts.pipe(recs), loss=loss, loss_svg=hbar_chart(loss_rows, unit=" 元"),
                       case_svg=hbar_chart(case_rows, unit=" 元"), weather=weather.pipe(recs),
                       board=rep.get("board", {}), stats=stats, station=station or "")
@@ -963,7 +965,8 @@ def recs(df: pd.DataFrame) -> List[Dict]:
     return df.astype(object).where(pd.notna(df), None).to_dict("records")
 
 
-def station_heatmap(store: Store, station_id: str, d: Optional[str], zero_current_a: float = 0.5) -> Dict:
+def station_heatmap(store: Store, station_id: str, d: Optional[str], zero_current_a: float = 0.5,
+                    only_bad: bool = False) -> Dict:
     prof = store.strings(station_id)
     unused = input_evidence(store, station_id, date.fromisoformat(d), zero_current_a)[0] if d else set()
     prof = prof[~prof["string_id"].isin(unused)]
@@ -993,6 +996,9 @@ def station_heatmap(store: Store, station_id: str, d: Optional[str], zero_curren
                 grade, cause = hit["grade"].iloc[0], hit["rule_cause"].iloc[0]
                 n_cases += 1
             n_dead += int(zero)
+            abnormal = bool(grade) or zero or bool(nodata) or (dev is not None and dev <= -0.03)
+            if only_bad and not abnormal:
+                continue                      # 手机端"只看异常"：正常串不画，一屏能看清问题串
             cells[pv] = {"string_id": s.string_id, "dev": dev, "zero": zero, "nodata": nodata, "grade": grade, "cause": cause}
         name = r.name or r.inverter_id
         if not inv_cases.empty and r.inverter_id in inv_cases.index:
@@ -1005,7 +1011,7 @@ def station_heatmap(store: Store, station_id: str, d: Optional[str], zero_curren
             "weather": weather.iloc[0].to_dict() if not weather.empty else {}, "n_strings": int(len(prof)), "n_cases": n_cases,
             "n_sampled": int(prof["string_id"].isin(ft.index).sum()),
             "n_cold": int(bl.loc[bl.index.isin(prof["string_id"]), "cold_start"].sum()) if not bl.empty else 0,
-            "n_baselined": int(prof["string_id"].isin(bl.index).sum()), "n_unused": len(unused), "n_dead": n_dead, "svg": heatmap(rows, max_pv), "inverters": [{"inverter_id": x["inverter_id"], "n": len(x["cells"])} for x in rows]}
+            "n_baselined": int(prof["string_id"].isin(bl.index).sum()), "n_unused": len(unused), "n_dead": n_dead, "svg": heatmap(rows, max_pv, sparse=only_bad), "inverters": [{"inverter_id": x["inverter_id"], "n": len(x["cells"])} for x in rows]}
 
 
 def curve_chart(store: Store, sid: str, d: str, inverter_id: str) -> Dict:

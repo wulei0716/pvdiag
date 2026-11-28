@@ -255,6 +255,7 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
  <div class="right"></div></div>
 <form class="filters" method="get" action="/">
  <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部电站</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{ s.name or s.station_id }}</option>{% endfor %}</select></label>
+ <label class="field">显示<select name="only" onchange="this.form.submit()"><option value="" {% if not only %}selected{% endif %}>全部组串</option><option value="bad" {% if only=='bad' %}selected{% endif %}>只看异常</option></select></label>
 </form>
 
 <div class="kpis">

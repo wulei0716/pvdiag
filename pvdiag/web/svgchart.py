@@ -167,7 +167,8 @@ def dev_color(dev: Optional[float], zero: bool = False, nodata: bool = False) ->
     return "var(--c-cell-ok)"
 
 
-def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, label_w: int = 110) -> str:
+def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, label_w: int = 110,
+            sparse: bool = False) -> str:
     """电站组串热力图：行 = 逆变器，列 = pv 编号；格子颜色 = 今日互比偏差，描边 = 在办案例分级。
     inverters: [{inverter_id, name, cells: {pv_index: {dev, zero, grade, string_id, cause, nodata}}}]"""
     cols = max(max_pv, 1)
@@ -184,7 +185,8 @@ def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, la
             x = label_w + c * (cell + gap)
             info = inv["cells"].get(c + 1)
             if info is None:
-                p.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" class="cell-void"/>')
+                if not sparse:          # 只看异常时连空洞格子也不画，异常串才不会淹没在灰格里
+                    p.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" class="cell-void"/>')
                 continue
             fill = dev_color(info.get("dev"), info.get("zero", False), info.get("nodata", False))
             stroke = ""
