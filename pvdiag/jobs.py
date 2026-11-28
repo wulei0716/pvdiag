@@ -32,11 +32,11 @@ def _backup(settings: Settings, payload: dict) -> str:
 
 @handler("maintain")
 def _maintain(settings: Settings, payload: dict) -> str:
-    from .cli import cmd_maintain
-    from types import SimpleNamespace
-    cmd_maintain(SimpleNamespace(config="", data_dir=str(settings.data_dir), verbose=False, workers=None,
-                                 keep=int(payload.get("keep", 7)), log_mb=int(payload.get("log_mb", 20))))
-    return "维护完成"
+    from .maintenance import run_maintain
+    res = run_maintain(settings, keep=int(payload.get("keep", 7)), log_mb=int(payload.get("log_mb", 20)))
+    snap = res["snapshot"]
+    return (f"快照保留 {snap['kept']} 份、轮转日志 {len(res['rotated'])} 个、"
+            f"告警去重 {res['alerts'].get('deduped', 0)} 条")
 
 
 @handler("export_site")

@@ -236,7 +236,7 @@ def cmd_preventive(args):
 
 
 def store_prune(settings):
-    """maintain 顺手做告警保留（延迟 import，避免 CLI 启动成本）。"""
+    """兼容旧调用：告警保留 + 去重（维护逻辑已抽到 maintenance.run_maintain）。"""
     from .storage import Store
     store = Store(settings.db_path, settings.samples_dir)
     try:
@@ -245,6 +245,21 @@ def store_prune(settings):
         return result
     finally:
         store.close()
+
+
+def cmd_maintain(args):
+    """每日收尾：数据库一致性快照 + 日志按大小轮转 + 告警保留（launchd 重定向不会自己轮转）。"""
+    from .maintenance import run_maintain
+    s = _settings(args)
+    res = run_maintain(s, keep=args.keep, log_mb=args.log_mb)
+    snap = res["snapshot"]
+    print(f"数据库快照 {snap['path']}（{snap['size_mb']} MB，保留 {snap['kept']} 份）")
+    if snap["pruned"]:
+        print("已清理旧份：" + "、".join(snap["pruned"]))
+    print(f"日志轮转：{len(res['rotated'])} 个" + (f"（{'、'.join(res['rotated'])}）" if res["rotated"] else ""))
+    pruned = res["alerts"]
+    print(f"告警保留：删除已处理 {pruned['deleted']} 条、归档长期未处理 {pruned['archived']} 条")
+    print(f"告警去重：合并重复未处理 {pruned.get('deduped', 0)} 条")
 
 
 def cmd_jobs(args):
@@ -288,34 +303,6 @@ def cmd_export_site(args):
     print(f"已导出 {len(result['files'])} 个页面到 {result['out']}")
     if result["failed"]:
         print("失败页面：" + "、".join(f"{k}({v})" for k, v in result["failed"].items()))
-
-
-def cmd_maintain(args):
-    """每日收尾：数据库一致性快照 + 日志按大小轮转（launchd 的 >> 重定向自己不会轮转）。"""
-    from .backup import snapshot
-    s = _settings(args)
-    res = snapshot(s, keep=args.keep)
-    print(f"数据库快照 {res['path']}（{res['size_mb']} MB，保留 {res['kept']} 份）")
-    if res["pruned"]:
-        print("已清理旧份：" + "、".join(res["pruned"]))
-    logs = s.data_dir / "logs"
-    limit = max(1, int(args.log_mb)) * 1024 * 1024
-    rotated = []
-    if logs.exists():
-        for f in sorted(logs.glob("*.log")):
-            try:
-                if f.stat().st_size <= limit:
-                    continue
-                dest = f.with_suffix(f".{__import__('datetime').datetime.now():%Y%m%d}.log")
-                f.replace(dest)                       # 原子的 rename；launchd 下次追加会新建同名文件
-                dest.unlink() if dest.stat().st_size == 0 else None
-                rotated.append(f.name)
-            except OSError:
-                continue
-    print(f"日志轮转：{len(rotated)} 个" + (f"（{'、'.join(rotated)}）" if rotated else ""))
-    pruned = store_prune(s)
-    print(f"告警保留：删除已处理 {pruned['deleted']} 条、归档长期未处理 {pruned['archived']} 条")
-    print(f"告警去重：合并重复未处理 {pruned.get('deduped', 0)} 条")
 
 
 def cmd_insights(args):
