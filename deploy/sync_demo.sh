@@ -12,7 +12,7 @@ LOCK="$ROOT/data/.demo-sync.lock"
 cleanup() { rm -rf "$OUT"; rmdir "$LOCK" 2>/dev/null || true; }
 # 互斥：launchd 定时与手动同步撞在一起时，后到的直接退出（避免同一份 gh-pages 两个进程互相覆盖）
 if ! mkdir "$LOCK" 2>/dev/null; then
-  echo "已有同步在进行，跳过本次"
+  echo "[$(date '+%F %T')] 已有同步在进行，跳过本次"
   rm -rf "$OUT"
   exit 0
 fi
@@ -40,7 +40,7 @@ cp -R "$OUT"/. "$CACHE"/
 cd "$CACHE"
 git add -A
 if git diff --cached --quiet; then
-  echo "无变化，跳过推送"
+  echo "[$(date '+%F %T')] 无变化，跳过推送"
   exit 0
 fi
 # 只保留一个"快照提交"：每次 amend 上一次，再 force-with-lease 推送。
@@ -62,4 +62,4 @@ COMMIT=$(git rev-parse --short HEAD)
 "$ROOT/.venv/bin/python" -c "import json,sys; from pvdiag.clock import now; json.dump({'at': now().astimezone().isoformat(timespec='seconds'), 'commit': sys.argv[1], 'pages': int(sys.argv[2])}, open(sys.argv[3], 'w'))" \
   "$COMMIT" "$PAGES" "$ROOT/data/logs/demo.last_ok"
 rm -f "$ROOT/data/logs/demo.last_error"
-echo "已推送 ${COMMIT}（${PAGES} 页）"
+echo "[$(date '+%F %T')] 已推送 ${COMMIT}（${PAGES} 页）"
