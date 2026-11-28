@@ -48,6 +48,16 @@ def _fit_text(text: str, max_px: float, size: float = 13.0) -> str:
     return (out + ell) if out else ell
 
 
+
+def _label_indices(n: int, max_labels: int = 8) -> list:
+    """X 轴刻度均匀取样：既包含首尾，也避免"最后两天挤在一起"。"""
+    if n <= 0:
+        return []
+    if n <= max_labels:
+        return list(range(n))
+    return sorted({round(i * (n - 1) / (max_labels - 1)) for i in range(max_labels)})
+
+
 def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_label: str = "",
                width: int = 640, height: int = 260, label_every: int = 4) -> str:
     """series: [{label, data: [float|None,...]}]；两条线时第 1 条为该串（粗、故障色）、第 2 条为群组中位（虚线）"""
@@ -68,18 +78,15 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
         y = sy(t)
         p.append(f'<line x1="{ml}" y1="{y:.1f}" x2="{ml + W}" y2="{y:.1f}" class="grid"/>')
         p.append(f'<text x="{ml - 6}" y="{y + 4:.1f}" text-anchor="end" class="ax">{t:g}</text>')
-    show = list(range(0, len(labels), label_every))
-    if labels and show[-1] != len(labels) - 1:      # 最后一天也要有刻度；太挤就替换掉前一个
-        if show and len(labels) - 1 - show[-1] < label_every:
-            show[-1] = len(labels) - 1
-        else:
-            show.append(len(labels) - 1)
-    for i in show:
+    for i in _label_indices(len(labels)):
         lab = labels[i]
         anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
         p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab))}</text>')
     if y_label:
-        p.append(f'<text x="{width - mr}" y="15" text-anchor="end" class="ax">{escape(y_label)}</text>')
+        if title:
+            p.append(f'<text x="{width - mr}" y="15" text-anchor="end" class="ax">{escape(y_label)}</text>')
+        else:
+            p.append(f'<text x="{ml}" y="15" class="ax">{escape(y_label)}</text>')
     p.append(f'<line x1="{ml}" y1="{mt + H}" x2="{ml + W}" y2="{mt + H}" class="axis"/>')
     many = len(series) > 2
     for k, s in enumerate(series):
@@ -98,8 +105,10 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
             segs.append(d)
         for path in segs:
             p.append(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="{sw}" stroke-linejoin="round"{dash}/>')
+    # 单序列且图例文字就是单位时（如"元"），不再重复画图例
+    draw_legend = not (len(series) == 1 and (not y_label or str(series[0].get("label")) == y_label))
     x = ml
-    for k, s in enumerate(series[:8]):
+    for k, s in enumerate(series[:8] if draw_legend else []):
         color = SERIES[k % len(SERIES)] if many else ("var(--c-fault)" if k == 0 else "var(--c-ink)")
         p.append(f'<rect x="{x}" y="{height - 11}" width="14" height="3" fill="{color}"/>')
         p.append(f'<text x="{x + 18}" y="{height - 7}" class="lg">{escape(str(s["label"]))}</text>')
@@ -114,7 +123,7 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
     """条形趋势：默认是"按天偏差"（百分比 + 天气着色 + 阈值虚线）；
     计数类（如每月新增案例）传 y_suffix=""、show_weather=False，避免出现"0%/50%"和天气图例。
     """
-    ml, mr, mt, mb = 52, 12, 26, 40
+    ml, mr, mt, mb = 56, 12, 26, 40
     W, H = width - ml - mr, height - mt - mb
     vals = [v for v in values if v is not None]
     lo = max(min(y_min, min(vals) if vals else y_min), -100.0)
@@ -148,14 +157,9 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
         tip = f"{escape(str(labels[i]))} {w}: {v:+.1f}%" if show_weather else f"{escape(str(labels[i]))}: {v:,.0f}"
         p.append(f'<rect x="{sx(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{max(h, 1):.1f}" fill="{color}" rx="1">'
                  f'<title>{tip}</title></rect>')
-    step = max(1, n // 8)
-    show = list(range(0, n, step))
-    if n and show[-1] != n - 1:
-        if show and n - 1 - show[-1] < step:
-            show[-1] = n - 1
-        else:
-            show.append(n - 1)
-    for i in show:
+        if not show_weather and h > 6:
+            p.append(f'<text x="{sx(i):.1f}" y="{top - 5:.1f}" text-anchor="middle" class="ax">{int(v)}</text>')
+    for i in _label_indices(n):
         if i >= len(labels):
             continue
         anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")

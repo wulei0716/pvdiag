@@ -28,12 +28,12 @@ TRENDS_TEMPLATE = r"""{% extends "base.html" %}{% set active='trends' %}{% block
  <div class="kpi {% if kpi.confirm_rate is not none and kpi.confirm_rate >= 0.6 %}ok{% endif %}"><div class="v">{% if kpi.confirm_rate is not none %}{{ (kpi.confirm_rate*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">复核确认率</div></div>
 </div>
 
-<section class="grid cols-2">
+<section class="grid cols-2 eq">
  <div class="panel"><h2>每天新增案例 vs 关闭<span class="hint">两条线拉开 = 修复跟不上发现</span></h2>{{ chart_flow | safe }}</div>
  <div class="panel"><h2>每天新增未修复损失（元）<span class="hint">当天新冒出来的钱口子</span></h2>{{ chart_loss | safe }}</div>
 </section>
 
-<section class="grid cols-2 section-gap">
+<section class="grid cols-2 section-gap eq">
  <div class="panel"><h2>近 6 个月新增案例</h2>{{ chart_monthly | safe }}</div>
  <div class="panel"><h2>各站未修复损失（元）</h2>{{ chart_station | safe }}</div>
 </section>
@@ -295,7 +295,7 @@ def boards_router(store, settings, render):
         loss_day_map = dict(zip(loss_day["d"], loss_day["v"])) if not loss_day.empty else {}
         chart_loss = line_chart([x[8:] for x in days],
                                 [{"label": "元", "data": [round(float(loss_day_map.get(x, 0)), 1) for x in days]}],
-                                f"{month} 每日新增未修复损失", "元", label_every=5)
+                                "", "元")
         chart_station = hbar_chart([{"label": r["name"], "value": r["new_cases"],
                                       "href": f"/monthly?month={month}&station={r['station_id']}"}
                                      for r in sorted(by_station, key=lambda x: -x["new_cases"]) if r["new_cases"]],
@@ -327,10 +327,10 @@ def boards_router(store, settings, render):
         flow = line_chart([x[5:] for x in axis], [
             {"label": "新增", "data": [int(new_map.get(x, 0)) for x in axis]},
             {"label": "关闭", "data": [int(closed_map.get(x, 0)) for x in axis]},
-        ], "每天案例：新增 vs 关闭（工单完工）", "件", label_every=max(3, days // 8))
+        ], "", "件")
         chart_loss = line_chart([x[5:] for x in axis],
                                 [{"label": "元", "data": [round(float(loss_map.get(x, 0)), 1) for x in axis]}],
-                                "每天新增未修复损失", "元", label_every=max(3, days // 8))
+                                "", "元")
 
         def _last_months(n: int = 6):
             cur = date.today().replace(day=1)
@@ -344,7 +344,7 @@ def boards_router(store, settings, render):
         monthly = store.query("SELECT substr(date,1,7) m, COUNT(*) n FROM suspects WHERE date>=? GROUP BY m", (months[0],))
         mmap = dict(zip(monthly["m"], monthly["n"])) if not monthly.empty else {}
         chart_monthly = bar_chart(months, [int(mmap.get(m, 0)) for m in months], ["clear"] * len(months),
-                                  "近 6 个月新增案例", hlines=(), y_min=0,
+                                  "", hlines=(), y_min=0,
                                   y_max=max(1, max(mmap.values() or [1])) * 1.2,
                                   y_suffix="", show_weather=False)
 
