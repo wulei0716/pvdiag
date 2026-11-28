@@ -76,3 +76,26 @@ def test_quality_acceptance_tallies_missed_online_deliveries_and_scopes_stations
     assert "数据质量与验收" in client.get("/interval-quality?month=2026-11").text
     assert client.get("/api/interval-quality?month=nonsense").status_code == 422
     assert client.get("/api/interval-quality?station=invalid").status_code == 404
+
+
+def test_quality_page_shows_event_trend(tmp_path):
+    """数据质量页连上事件视角：近 14 天事件趋势 + 类型分布。"""
+    from datetime import date, timedelta
+    from fastapi.testclient import TestClient
+    from pvdiag.config import Settings
+    from pvdiag.storage import Store
+    from pvdiag.web.app import create_app
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    today = date.today()
+    for k, kind in enumerate(["zero_output", "zero_output", "partial_zero", "frozen"]):
+        day = (today - timedelta(days=k)).isoformat()
+        store.execute("INSERT INTO interval_events (event_id,station_id,scope,target_id,inverter_id,kind,state,"
+                      "opened_at,last_at,triggered_at,severity,evidence_json,evaluated_day) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"e{k}", "S1", "string", f"S1-I-pv{k}", "I", kind, "alarm", f"{day}T10:00:00",
+                       f"{day}T11:00:00", f"{day}T10:00:00", 1, "{}", day))
+    store.close()
+    html = TestClient(create_app(s)).get("/interval-quality").text
+    assert "近 14 天周期事件" in html and "共 4 件" in html
+    assert "zero_output" in html           # 类型分布图里出现
