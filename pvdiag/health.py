@@ -210,6 +210,13 @@ def _demo_sync_check(settings: Settings) -> tuple[str, str]:
     from datetime import datetime as _dt
     logs = settings.data_dir / "logs"
     mark = logs / "demo.last_ok"
+    err = logs / "demo.last_error"
+    if err.exists() and (not mark.exists() or err.stat().st_mtime >= mark.stat().st_mtime):
+        try:
+            info = _json.loads(err.read_text(encoding="utf-8"))
+            return "warn", f"最近一次同步失败（{info.get('at', '?')}，退出码 {info.get('code', '?')}）；查看 data/logs/demo.log"
+        except (ValueError, TypeError):
+            return "warn", "最近一次同步失败（错误标记无法解析）"
     if mark.exists():
         try:
             info = _json.loads(mark.read_text(encoding="utf-8"))

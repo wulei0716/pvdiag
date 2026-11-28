@@ -155,3 +155,20 @@ def test_demo_sync_check_prefers_success_marker(tmp_path):
         {"at": _now().isoformat(), "commit": "abc1234", "pages": 20}), encoding="utf-8")
     status, detail = _demo_sync_check(s)
     assert status == "ok" and "abc1234" in detail and "20 页" in detail
+
+
+def test_demo_sync_error_is_surfaced(tmp_path):
+    """同步失败标记比成功标记新时，doctor 要报"最近一次同步失败"。"""
+    import json
+    from pvdiag.config import Settings
+    from pvdiag.health import _demo_sync_check
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    logs = s.data_dir / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / "demo.last_ok").write_text(json.dumps({"at": "2026-11-28T10:00:00+08:00", "commit": "a", "pages": 20}),
+                                       encoding="utf-8")
+    (logs / "demo.last_error").write_text(json.dumps({"at": "2026-11-28T11:00:00+08:00", "code": 128}),
+                                          encoding="utf-8")
+    status, detail = _demo_sync_check(s)
+    assert status == "warn" and "最近一次同步失败" in detail and "128" in detail

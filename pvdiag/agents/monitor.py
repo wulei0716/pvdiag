@@ -177,6 +177,15 @@ class MonitorAgent(Agent):
                        f"自检 {hs['ok']}✓/{hs['warn']}⚠/{hs['fail']}✖")
         if board.get("collection_slo"):
             res.summary = f"{res.summary}；采集：{board['collection_slo']['detail'][:60]}"
+        try:
+            from ..health import _demo_sync_check
+            demo_status, demo_detail = _demo_sync_check(ctx.settings)
+            board["demo_sync"] = {"status": demo_status, "detail": demo_detail}
+            res.summary = f"{res.summary}；公网快照：{demo_detail[:50]}"
+            if demo_status != "ok":
+                res.alerts.append(f"公网快照 {demo_detail}")
+        except Exception:
+            pass
 
         # ---- 关键事件推送（人必须知道的：管道 error、自检 fail、门控开合、模型上线/降级、参数生效/回滚）
         self.push_digest(ctx, res, hs)

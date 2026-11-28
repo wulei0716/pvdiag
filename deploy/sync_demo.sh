@@ -8,7 +8,16 @@ cd "$ROOT"
 
 OUT="$(mktemp -d)"
 CACHE="$ROOT/.deploy-gh-pages"
-trap 'rm -rf "$OUT"' EXIT
+cleanup() { rm -rf "$OUT"; }
+on_error() {
+  code=$?
+  "$ROOT/.venv/bin/python" -c "import json,sys; from datetime import datetime; json.dump({'at': datetime.now().astimezone().isoformat(timespec='seconds'), 'code': int(sys.argv[1])}, open(sys.argv[2], 'w'))" \
+    "$code" "$ROOT/data/logs/demo.last_error" 2>/dev/null || true
+  cleanup
+  exit "$code"
+}
+trap cleanup EXIT
+trap on_error ERR
 
 ./.venv/bin/pvdiag export-site --out "$OUT" --real-data
 
@@ -38,4 +47,5 @@ COMMIT=$(git rev-parse --short HEAD)
 # 成功标记：给 doctor/ops 判断"最后一次成功推送"，而不是只看日志有没有被写过
 "$ROOT/.venv/bin/python" -c "import json,sys; from pvdiag.clock import now; json.dump({'at': now().astimezone().isoformat(timespec='seconds'), 'commit': sys.argv[1], 'pages': int(sys.argv[2])}, open(sys.argv[3], 'w'))" \
   "$COMMIT" "$PAGES" "$ROOT/data/logs/demo.last_ok"
+rm -f "$ROOT/data/logs/demo.last_error"
 echo "已推送 ${COMMIT}（${PAGES} 页）"
