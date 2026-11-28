@@ -205,17 +205,41 @@ def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
 
 
 def _demo_sync_check(settings: Settings) -> tuple[str, str]:
-    """公网静态快照的新鲜度：看 demo.log 的最后修改时间（launchd 每 30 分钟同步一次）。"""
-    from datetime import datetime as _dt, timedelta as _td
-    log = settings.data_dir / "logs" / "demo.log"
+    """公网静态快照的新鲜度：以"最后一次成功推送"为准（demo.last_ok），没有才退回日志时间。"""
+    import json as _json
+    from datetime import datetime as _dt
+    logs = settings.data_dir / "logs"
+    mark = logs / "demo.last_ok"
+    if mark.exists():
+        try:
+            info = _json.loads(mark.read_text(encoding="utf-8"))
+            raw_at = str(info.get("at"))
+            if len(raw_at) >= 5 and raw_at[-5] in "+-" and raw_at[-3] != ":":   # +0800 → +08:00
+                raw_at = raw_at[:-2] + ":" + raw_at[-2:]
+            at = _dt.fromisoformat(raw_at)
+            now = _clock_now()
+            # 两边时区形态可能不同（标记是带偏移的 ISO，_clock_now 可能是朴素时间）→ 用同一种形态比较
+            if at.tzinfo is not None and now.tzinfo is None:
+                at = at.replace(tzinfo=None)
+            elif at.tzinfo is None and now.tzinfo is not None:
+                at = at.replace(tzinfo=now.tzinfo)
+            minutes = (now - at).total_seconds() / 60
+            text = (f"最近成功推送 {minutes:.0f} 分钟前（commit {info.get('commit', '?')}，"
+                    f"{info.get('pages', '?')} 页；每 30 分钟一次）")
+            if minutes > 180:
+                return "warn", text + "：同步任务可能停了或推送失败"
+            return "ok", text
+        except (ValueError, TypeError):
+            pass
+    log = logs / "demo.log"
     if not log.exists():
         return "warn", "还没有公网快照同步记录（launchctl list | grep pvdiag.demo）"
     age = _clock_now() - _dt.fromtimestamp(log.stat().st_mtime, tz=_clock_now().tzinfo)
     minutes = age.total_seconds() / 60
-    text = f"最近同步 {minutes:.0f} 分钟前（每 30 分钟一次）"
+    text = f"最近同步尝试 {minutes:.0f} 分钟前（成功记录缺失）"
     if minutes > 180:
         return "warn", text + "：同步任务可能停了"
-    return "ok", text
+    return "warn", text
 
 
 def _consistency_check(store: Store) -> tuple[str, str]:

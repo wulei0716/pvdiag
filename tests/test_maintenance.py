@@ -135,4 +135,23 @@ def test_demo_sync_check_reports_freshness(tmp_path):
     log = s.data_dir / "logs" / "demo.log"
     log.write_text("ok\n", encoding="utf-8")
     status, detail = _demo_sync_check(s)
-    assert status == "ok" and "最近同步" in detail
+    # 只有"尝试日志"、没有成功标记 → 提醒（可能推送失败）
+    assert status == "warn" and "最近同步尝试" in detail
+
+
+def test_demo_sync_check_prefers_success_marker(tmp_path):
+    """有"最后成功推送"标记时以它为准（能区分"跑过但失败"）；没有标记时退回日志并给提醒。"""
+    import json
+    from pvdiag.config import Settings
+    from pvdiag.health import _demo_sync_check
+    from pvdiag.clock import now as _now
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    (s.data_dir / "logs").mkdir(parents=True, exist_ok=True)
+    (s.data_dir / "logs" / "demo.log").write_text("x", encoding="utf-8")
+    status, detail = _demo_sync_check(s)
+    assert status == "warn" and "成功记录缺失" in detail
+    (s.data_dir / "logs" / "demo.last_ok").write_text(json.dumps(
+        {"at": _now().isoformat(), "commit": "abc1234", "pages": 20}), encoding="utf-8")
+    status, detail = _demo_sync_check(s)
+    assert status == "ok" and "abc1234" in detail and "20 页" in detail

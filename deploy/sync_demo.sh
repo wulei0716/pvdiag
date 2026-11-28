@@ -28,9 +28,14 @@ if git diff --cached --quiet; then
   exit 0
 fi
 git commit -q -m "site: 实时数据快照 $(date '+%Y-%m-%d %H:%M')"
+PAGES=$(find "$OUT" -maxdepth 1 -name '*.html' | wc -l | tr -d ' ')
 if [ -n "${PVDIAG_GH_TOKEN:-}" ]; then
   git -c http.version=HTTP/1.1 push -q "https://x-access-token:${PVDIAG_GH_TOKEN}@github.com/wulei0716/pvdiag.git" gh-pages
 else
   git -c http.version=HTTP/1.1 push -q origin gh-pages
 fi
-echo "已推送 $(git rev-parse --short HEAD)"
+COMMIT=$(git rev-parse --short HEAD)
+# 成功标记：给 doctor/ops 判断"最后一次成功推送"，而不是只看日志有没有被写过
+"$ROOT/.venv/bin/python" -c "import json,sys; from pvdiag.clock import now; json.dump({'at': now().astimezone().isoformat(timespec='seconds'), 'commit': sys.argv[1], 'pages': int(sys.argv[2])}, open(sys.argv[3], 'w'))" \
+  "$COMMIT" "$PAGES" "$ROOT/data/logs/demo.last_ok"
+echo "已推送 ${COMMIT}（${PAGES} 页）"
