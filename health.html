@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f141a" media="(prefers-color-scheme:dark)">
+<meta name="format-detection" content="telephone=no">
+<script>try{if(localStorage.getItem("pv-density")==="dense")document.documentElement.classList.add("dense");if(localStorage.getItem("pv-onb")==="1")document.documentElement.classList.add("onb-off")}catch(e){}</script>
+<title>系统自检 · 组串诊断控制台</title>
+<style>
+:root{
+  --bg:#eef1f5;--panel:#ffffff;--panel2:#f5f7fa;--line:#d9dfe8;--ink:#17202b;--muted:#5f6b7a;--dim:#a9b3c0;
+  /* 字号刻度：全站只用这八档，避免 10/10.5/11/11.5/12.5 混排 */
+  --fs-2xs:11px; --fs-xs:12px; --fs-sm:13px; --fs-md:14px;
+  --fs-lg:16px; --fs-xl:18px; --fs-2xl:20px; --fs-3xl:24px;
+  /* 间距/圆角刻度：组件只用这几档，页面之间不再"看起来差不多但不一样" */
+  --sp-1:4px; --sp-2:6px; --sp-3:8px; --sp-4:10px; --sp-5:12px; --sp-6:14px;
+  --sp-7:16px; --sp-8:18px; --sp-9:20px; --sp-10:24px; --sp-11:28px;
+  --r-sm:6px; --r-md:8px; --r-lg:10px; --r-pill:999px;
+
+  --acc:#b85c1f;--acc-ink:#ffffff;--focus:#2d6cdf;
+  --c-fault:#c0392b;--c-low:#d7860f;--c-orient:#6a4fcf;--c-ok:#1e8a5a;--c-clear:#1f8a8a;--c-cloudy:#e0a526;--c-sky:#2d6cdf;--c-ink:#17202b;--c-muted:#5f6b7a;--c-dim:#b6bfca;
+  --c-cell-ok:#d2e7db;--c-cell-watch:#ffe3a3;--c-cell-low:#f7b267;--c-cell-bad:#e8734a;--c-cell-dead:#9b2226;--c-cell-sampled:#87b9ed;--c-cell-na:#e3e8ee;
+  --shadow:0 1px 2px rgba(23,32,43,.06);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f141a;--panel:#161c25;--panel2:#1c242e;--line:#2a3441;--ink:#e6ebf2;--muted:#9aa5b5;--dim:#5a6678;
+  --acc:#e08a4a;--acc-ink:#1a1208;--focus:#6ea0ff;
+  --c-fault:#ef6b5c;--c-low:#f0a640;--c-orient:#a68cff;--c-ok:#3fb27f;--c-clear:#3fb0b0;--c-cloudy:#e9bd4e;--c-sky:#6ea0ff;--c-ink:#e6ebf2;--c-muted:#9aa5b5;--c-dim:#4a5566;
+  --c-cell-ok:#234b3a;--c-cell-watch:#6b5416;--c-cell-low:#9a5a1a;--c-cell-bad:#a8402a;--c-cell-dead:#8a1e24;--c-cell-sampled:#3976ad;--c-cell-na:#262f3b;
+  --shadow:none;
+}}
+*{box-sizing:border-box}
+:root{color-scheme:light}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark}}
+::selection{background:color-mix(in srgb,var(--focus) 30%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-xs);
+  background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);padding:1px 5px}
+:where(table,aside,.panel){scrollbar-width:thin}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:var(--fs-md);line-height:1.55;font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+.ro{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--c-low);
+  border-radius:var(--r-md);padding:var(--sp-3) var(--sp-5);margin-bottom:var(--sp-5);font-size:var(--fs-sm);color:var(--muted)}
+/* 只读账号：服务端已拦写请求，这里再把写操作入口藏掉，避免点了报错 */
+body[data-role="viewer"] form[method="post"]{display:none}
+.vtl{display:none}
+.vtl-row{display:grid;grid-template-columns:88px minmax(0,1fr) 62px;gap:var(--sp-3);align-items:center;
+  padding:var(--sp-2) 0;border-bottom:1px dashed var(--line)}
+.vtl-row:last-child{border-bottom:0}
+.vtl-time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:var(--fs-xs)}
+.vtl-track{position:relative;height:10px;border-radius:var(--r-pill);background:var(--panel2);margin-top:var(--sp-1)}
+.vtl-bar{position:absolute;top:0;bottom:0;border-radius:var(--r-pill);min-width:3px}
+.vtl-dur{text-align:right}
+@media (max-width:720px){.vtl{display:block}.vtl-panel{margin-bottom:var(--sp-5)}.wide-timeline{display:none}}
+.onb{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);
+  border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);margin-bottom:var(--sp-7)}
+.onb-title{font-weight:600;margin-bottom:var(--sp-2)}
+.onb-steps{margin:0 0 var(--sp-3);padding-left:1.3em;color:var(--muted);font-size:var(--fs-sm);line-height:1.9}
+.onb-steps b{color:var(--ink)}
+html.onb-off .onb{display:none}
+.filters{display:flex;gap:var(--sp-4);align-items:flex-end;flex-wrap:wrap;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-4) var(--sp-5);margin-bottom:var(--sp-6)}
+.filters .field{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-2xs);color:var(--muted)}
+.filters .field>select,.filters .field>input{font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-3);min-width:130px}
+.filters .seg{margin:0}
+.filters .grow{flex:1 1 220px}
+.panel.table-panel{padding:0;overflow:auto}
+.section-gap{margin-top:var(--sp-7)}
+.mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
+.ink{color:var(--ink)}
+.w-rule{min-width:330px}
+.hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
+.media{max-width:100%;height:auto;display:block}
+.gap-7{gap:var(--sp-7)}
+.align-start{align-items:start;align-content:start}
+.mb-2{margin-bottom:var(--sp-2)}.mt-9{margin-top:var(--sp-9)}
+.list-indent{margin:var(--sp-3) 0 0 var(--sp-5)}
+.skip{position:absolute;left:-9999px;top:0}
+.skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
+.layout{display:grid;grid-template-columns:216px 1fr;min-height:100vh;min-height:100dvh}
+nav.side{background:var(--panel);border-right:1px solid var(--line);padding:var(--sp-8) var(--sp-6);position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:var(--sp-2);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.brand{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-1) var(--sp-3) var(--sp-6);font-weight:700;font-size:var(--fs-md);letter-spacing:.2px}
+.brand .logo{width:28px;height:28px;border-radius:var(--r-md);background:linear-gradient(135deg,var(--c-low),var(--acc));display:grid;place-items:center;color:#fff;font-size:var(--fs-md)}
+nav.side a.item{display:flex;justify-content:space-between;align-items:center;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-md);color:var(--muted);font-weight:500}
+nav.side a.item:hover{background:var(--panel2);text-decoration:none;color:var(--ink)}
+nav.side a.item.on{background:var(--panel2);color:var(--ink);box-shadow:inset 3px 0 0 var(--acc)}
+nav.side .cnt{font-size:var(--fs-xs);background:var(--line);border-radius:999px;padding:0 7px;font-variant-numeric:tabular-nums}
+nav.side .cnt.hot{background:var(--c-fault);color:#fff}
+nav.side .navcap{font-size:var(--fs-2xs);color:var(--dim);letter-spacing:.08em;padding:var(--sp-4) var(--sp-4) var(--sp-1);text-transform:none}
+nav.side .navcap:first-of-type{padding-top:var(--sp-2)}
+.linklike{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:var(--fs-xs);text-decoration:underline;cursor:pointer}
+nav.side .foot{margin-top:auto;color:var(--dim);font-size:var(--fs-xs);padding:var(--sp-3) var(--sp-4);line-height:1.5}
+main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
+.top{display:flex;align-items:baseline;gap:var(--sp-6);flex-wrap:wrap;margin-bottom:var(--sp-8)}
+.top h1{font-size:var(--fs-2xl);margin:0;font-weight:700}
+.top .sub{color:var(--muted)}
+.top .right{margin-left:auto;display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-7) var(--sp-8);box-shadow:var(--shadow);min-width:0}
+.panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
+.panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
+.grid{display:grid;gap:var(--sp-7)}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+/* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
+html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
+html.dense .panel{padding:var(--sp-5) var(--sp-6)}
+html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
+html.dense .kpi .v{font-size:var(--fs-xl)}
+html.dense .grid{gap:var(--sp-5)}
+html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 打印：日报/总览直接打印给管理层看 */
+@media print{
+  nav.side,.no-print,.top .right{display:none!important}
+  .layout{display:block}
+  main{padding:0}
+  body{background:#fff;color:#000}
+  .panel,.kpi{border:1px solid #bbb;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+  .panel{margin-bottom:var(--sp-4)}
+  a{color:inherit;text-decoration:none}
+  th{position:static;background:#f2f2f2}
+  table{font-size:var(--fs-2xs)}
+  .chip{border-color:#bbb}
+  svg.chart{max-width:100%;height:auto;display:block;margin:0 auto;page-break-inside:avoid}
+}
+
+/* 手机：表格横向滚动、KPI 两列、导航横排、面板紧凑 */
+@media (max-width:720px){
+  main{padding:var(--sp-5)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
+  .kpi .v{font-size:var(--fs-2xl)}
+  .panel{padding:var(--sp-5)}
+  .panel h2{font-size:var(--fs-sm)}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}
+  .top{margin-bottom:var(--sp-5)}
+  .top h1{font-size:var(--fs-xl)}
+  .grid{gap:var(--sp-4)}
+  .cols-2,.cols-3-1{grid-template-columns:1fr}
+  nav.side{overflow-x:auto;flex-wrap:nowrap;padding:var(--sp-3)}
+  nav.side a.item{white-space:nowrap}
+  svg.chart{max-width:100%}
+}
+@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+/* KPI 条 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
+.kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
+.kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .v small{font-size:var(--fs-sm);font-weight:500;color:var(--muted);margin-left:2px}
+.kpi .l{color:var(--muted);font-size:var(--fs-xs);margin-top:var(--sp-1)}
+.kpi.fault .v{color:var(--c-fault)}.kpi.low .v{color:var(--c-low)}.kpi.ok .v{color:var(--c-ok)}
+/* 表格 */
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:var(--fs-xs);padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0}
+td{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--panel2)}
+td.id,.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-xs)}
+.neg{color:var(--c-fault);font-weight:600}.num{font-variant-numeric:tabular-nums;text-align:right}
+.muted{color:var(--muted)}.small{font-size:var(--fs-xs)}.dim{color:var(--dim)}
+.bulkbar{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-4) var(--sp-5);margin-bottom:var(--sp-5)}
+.bulkbar input[type=text]{min-width:180px}
+.bulkdone{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-md);
+  padding:var(--sp-3) var(--sp-4);margin:0 0 var(--sp-4);font-size:var(--fs-sm);color:var(--c-ok)}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.pager{display:flex;align-items:center;gap:var(--sp-3);justify-content:flex-end;margin-top:var(--sp-5);padding-top:var(--sp-4);border-top:1px solid var(--line)}
+.empty{color:var(--muted);padding:var(--sp-8) 0;text-align:center}
+.flow{display:flex;gap:var(--sp-4);align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
+.flow:last-child{border-bottom:0}
+.flow b{flex:0 0 22px;height:22px;border-radius:6px;background:var(--panel2);color:var(--acc);display:grid;place-items:center;font-size:var(--fs-xs)}
+/* 分级 / 状态 */
+.grade{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:6px;font-weight:700;font-size:var(--fs-xs);color:#fff;letter-spacing:.3px;white-space:nowrap}
+.gA{background:var(--c-fault)}.gB{background:var(--c-low)}.gC{background:var(--c-orient)}.gD{background:var(--c-sky)}.gE{background:var(--c-muted)}.g已备案{background:var(--c-dim);color:var(--ink)}
+.chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:var(--fs-xs);border:1px solid var(--line);color:var(--muted);background:var(--panel2);white-space:nowrap}
+.chip.ok{color:var(--c-ok);border-color:color-mix(in srgb,var(--c-ok) 40%,transparent)}
+.chip.warn{color:var(--c-low);border-color:color-mix(in srgb,var(--c-low) 40%,transparent)}
+.chip.bad{color:var(--c-fault);border-color:color-mix(in srgb,var(--c-fault) 40%,transparent)}
+.chip.info{color:var(--c-sky);border-color:color-mix(in srgb,var(--c-sky) 40%,transparent)}
+tr.sev-A td:first-child{box-shadow:inset 3px 0 0 var(--c-fault)}tr.sev-B td:first-child{box-shadow:inset 3px 0 0 var(--c-low)}
+tr.sev-C td:first-child{box-shadow:inset 3px 0 0 var(--c-orient)}tr.sev-D td:first-child,tr.sev-E td:first-child{box-shadow:inset 3px 0 0 var(--c-dim)}
+/* 控件 */
+.btn,button{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-5);font:inherit;font-size:var(--fs-sm);cursor:pointer;line-height:1.3}
+.btn:hover,button:hover{background:var(--panel2);text-decoration:none}
+.btn.primary,button.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.btn.ok,button.ok{background:var(--c-ok);border-color:var(--c-ok);color:#fff;font-weight:600}
+.btn.danger,button.danger{color:var(--c-fault);border-color:color-mix(in srgb,var(--c-fault) 50%,transparent);background:var(--panel)}
+.btn.sm,button.sm{padding:var(--sp-1) 9px;font-size:var(--fs-xs)}
+select,input[type=text],input[type=date],textarea{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);font:inherit;font-size:var(--fs-sm)}
+textarea{width:100%;resize:vertical}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+form.inline{display:inline-flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg a{padding:5px 11px;color:var(--muted);font-size:var(--fs-sm);border-right:1px solid var(--line)}.seg a:last-child{border-right:0}
+.seg a.on{background:var(--panel2);color:var(--ink);font-weight:600}.seg a:hover{text-decoration:none;color:var(--ink)}
+/* 图 */
+svg.chart .t{font-size:var(--fs-xs);font-weight:600;fill:var(--ink)}svg.chart .ax{font-size:var(--fs-2xs);fill:var(--muted)}svg.chart .lb{font-size:var(--fs-xs);fill:var(--ink)}
+svg.chart .lg{font-size:var(--fs-2xs);fill:var(--muted)}svg.chart .grid{stroke:var(--line)}svg.chart .axis{stroke:var(--dim)}
+svg.heat .ax{font-size:var(--fs-2xs);fill:var(--muted)}svg.heat .lb{font-size:var(--fs-xs);fill:var(--ink)}svg.heat .cell-void{fill:none;stroke:var(--line);stroke-dasharray:2 2}
+svg.heat a rect:hover{stroke:var(--focus);stroke-width:2.5}
+.legend{display:flex;gap:var(--sp-6);flex-wrap:wrap;font-size:var(--fs-xs);color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.legend i.ring{background:none;border:2px solid var(--c-fault)}.legend i.ringb{background:none;border:2px solid var(--c-low)}
+/* 解释块 */
+.why{background:color-mix(in srgb,var(--c-ok) 9%,var(--panel));border-left:3px solid var(--c-ok);padding:var(--sp-4) 14px;border-radius:0 8px 8px 0;line-height:1.65}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;margin:0}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;min-width:0}
+.sticky-actions{background:var(--panel2);border-top:1px solid var(--line);padding:var(--sp-5) 18px;margin:var(--sp-7) -18px -16px;border-radius:0 0 10px 10px;display:flex;gap:var(--sp-4);flex-wrap:wrap;align-items:center}
+.wo-body h3{font-size:var(--fs-md);margin:var(--sp-6) 0 6px}.wo-body ul,.wo-body ol{margin:var(--sp-1) 0 8px 20px}.wo-body p{margin:var(--sp-1) 0}
+.station-head{display:flex;align-items:baseline;gap:var(--sp-5);flex-wrap:wrap;margin:0 0 8px}.station-head h3{margin:0;font-size:var(--fs-md)}
+.alert{padding:var(--sp-3) 10px;border-radius:7px;background:var(--panel2);margin-bottom:var(--sp-2);font-size:var(--fs-sm)}.alert b{color:var(--c-low)}
+@media (prefers-reduced-motion:no-preference){.btn,button{transition:background .12s}}
+
+.demo-banner{position:relative}
+form{display:none!important}
+</style></head><body data-demo="1" data-role="admin">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="layout">
+<nav class="side" aria-label="主导航">
+  <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
+  <div class="navcap">概览</div>
+  <a class="item " href="overview.html">运行总览</a>
+  <a class="item " href="index.html">今日看板</a>
+  <a class="item " href="strings.html">组串热力图</a>
+  <a class="item " href="calendar.html">月度日历</a>
+  <a class="item " href="timeline.html">事件时间轴</a>
+  <div class="navcap">事件与质量</div>
+  <a class="item " href="intervals.html">15 分钟事件</a>
+  <a class="item " href="interval-quality.html">采集质量与验收</a>
+  <div class="navcap">处置闭环</div>
+  <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
+  <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
+  <a class="item " href="funnel.html">闭环漏斗</a>
+  <div class="navcap">报告</div>
+  <a class="item " href="report.html">每日报告</a>
+  <a class="item " href="#">周期简报</a>
+  <div class="navcap">系统</div>
+  <a class="item " href="autonomy.html">自主运行</a>
+  <a class="item on" aria-current="page" href="health.html">系统自检</a>
+  <div class="foot">最近巡检日 [{&#39;name&#39;: &#39;数据库 schema&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;v2（代码要求 v2）&#39;}, {&#39;name&#39;: &#39;sqlite 完整性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;PRAGMA quick_check ok&#39;}, {&#39;name&#39;: &#39;sqlite WAL 大小&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;0 MB&#39;}, {&#39;name&#39;: &#39;磁盘剩余&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;144.0 GB 可用（data_dir=data）&#39;}, {&#39;name&#39;: &#39;outbox 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/outbox&#39;}, {&#39;name&#39;: &#39;reports 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/reports&#39;}, {&#39;name&#39;: &#39;models 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/models&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-1&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-2&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-3&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次&#39;}, {&#39;name&#39;: &#39;每日巡检调度&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近一次完整巡检 2026-11-27&#39;}, {&#39;name&#39;: &#39;今日智能体&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;全部正常&#39;}, {&#39;name&#39;: &#39;分类模型&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;规则代理（标注不足或未训练）&#39;}, {&#39;name&#39;: &#39;阈值配置自洽&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5&#39;}, {&#39;name&#39;: &#39;自调参覆盖层&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无覆盖（使用 config.yaml 口径）&#39;}, {&#39;name&#39;: &#39;派单门控&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;配置 draft / 当前 draft（配置 mode=draft）&#39;}, {&#39;name&#39;: &#39;间隔调度心跳&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近心跳 10 分钟前（槽 2026-11-28T07:30:00+08:00）&#39;}, {&#39;name&#39;: &#39;时区&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;Asia/Shanghai（进程 TZ=未设置，与配置一致）&#39;}, {&#39;name&#39;: &#39;平台凭证&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;平台凭证未以明文存在库里&#39;}, {&#39;name&#39;: &#39;数据库备份&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近备份 db-20261128-001046.sqlite（0 天前，10.8 MB）&#39;}, {&#39;name&#39;: &#39;日志体积&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;0 MB（无自动轮转，建议配 newsyslog 或定期清理）&#39;}]<br>11-28 08:58
+    <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
+  </div>
+</nav>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 08:58</div>
+
+
+<div class="top"><h1>系统自检</h1><span class="sub">每天 21 项检查 · 最近一次 2026-11-28</span></div>
+
+<div class="kpis">
+  <div class="kpi ok"><div class="v">21</div><div class="l">正常</div></div>
+  <div class="kpi low"><div class="v">0</div><div class="l">提醒</div></div>
+  <div class="kpi fault"><div class="v">0</div><div class="l">失败</div></div>
+  <div class="kpi"><div class="v">3</div><div class="l">连续无失败天数</div></div>
+</div>
+<section class="panel"><h2>近 30 天检查结果走势<span class="hint">失败与提醒越少越好；突然升高说明管道/数据出问题</span></h2>
+  <svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" width="640" height="260" role="img" aria-label="每日失败/提醒项数"><text x="44" y="15" class="t">每日失败/提醒项数</text><line x1="44" y1="224.0" x2="628" y2="224.0" class="grid"/><text x="38" y="228.0" text-anchor="end" class="ax">0</text><line x1="44" y1="178.2" x2="628" y2="178.2" class="grid"/><text x="38" y="182.2" text-anchor="end" class="ax">0.5</text><line x1="44" y1="132.3" x2="628" y2="132.3" class="grid"/><text x="38" y="136.3" text-anchor="end" class="ax">1</text><line x1="44" y1="86.5" x2="628" y2="86.5" class="grid"/><text x="38" y="90.5" text-anchor="end" class="ax">1.5</text><line x1="44" y1="40.7" x2="628" y2="40.7" class="grid"/><text x="38" y="44.7" text-anchor="end" class="ax">2</text><text x="44.0" y="238" text-anchor="middle" class="ax">11-09</text><text x="197.7" y="238" text-anchor="middle" class="ax">11-14</text><text x="351.4" y="238" text-anchor="middle" class="ax">11-19</text><text x="505.1" y="238" text-anchor="middle" class="ax">11-24</text><text x="38" y="18" text-anchor="end" class="ax">项</text><line x1="44" y1="224" x2="628" y2="224" class="axis"/><path d="M44.0 224.0 L74.7 224.0 L105.5 224.0 L136.2 224.0 L166.9 224.0 L197.7 224.0 L228.4 224.0 L259.2 224.0 L289.9 224.0 L320.6 132.3 L351.4 132.3 L382.1 132.3 L412.8 132.3 L443.6 132.3 L474.3 132.3 L505.1 132.3 L535.8 132.3 L566.5 224.0 L597.3 224.0 L628.0 224.0 " fill="none" stroke="var(--c-fault)" stroke-width="2.4" stroke-linejoin="round"/><path d="M44.0 132.3 L74.7 132.3 L105.5 132.3 L136.2 132.3 L166.9 132.3 L197.7 132.3 L228.4 40.7 L259.2 40.7 L289.9 40.7 L320.6 132.3 L351.4 132.3 L382.1 132.3 L412.8 132.3 L443.6 132.3 L474.3 132.3 L505.1 132.3 L535.8 132.3 L566.5 224.0 L597.3 132.3 L628.0 224.0 " fill="none" stroke="var(--c-ink)" stroke-width="1.4" stroke-linejoin="round" stroke-dasharray="6 4"/><rect x="44" y="249" width="14" height="3" fill="var(--c-fault)"/><text x="62" y="253" class="lg">失败</text><rect x="90" y="249" width="14" height="3" fill="var(--c-ink)"/><text x="108" y="253" class="lg">提醒</text></svg></section>
+<section class="panel" class="section-gap"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
+  <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
+  <tr><td>数据库 schema</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">v2（代码要求 v2）</td></tr><tr><td>sqlite 完整性</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">PRAGMA quick_check ok</td></tr><tr><td>sqlite WAL 大小</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">0 MB</td></tr><tr><td>磁盘剩余</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">144.0 GB 可用（data_dir=data）</td></tr><tr><td>outbox 可写</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">data/outbox</td></tr><tr><td>reports 可写</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">data/reports</td></tr><tr><td>models 可写</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">data/models</td></tr><tr><td>数据新鲜度 DEMO-1</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次</td></tr><tr><td>数据新鲜度 DEMO-2</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次</td></tr><tr><td>数据新鲜度 DEMO-3</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次</td></tr><tr><td>每日巡检调度</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">最近一次完整巡检 2026-11-27</td></tr><tr><td>今日智能体</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">全部正常</td></tr><tr><td>分类模型</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">规则代理（标注不足或未训练）</td></tr><tr><td>阈值配置自洽</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5</td></tr><tr><td>自调参覆盖层</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">无覆盖（使用 config.yaml 口径）</td></tr><tr><td>派单门控</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">配置 draft / 当前 draft（配置 mode=draft）</td></tr><tr><td>间隔调度心跳</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">最近心跳 10 分钟前（槽 2026-11-28T07:30:00+08:00）</td></tr><tr><td>时区</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">Asia/Shanghai（进程 TZ=未设置，与配置一致）</td></tr><tr><td>平台凭证</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">平台凭证未以明文存在库里</td></tr><tr><td>数据库备份</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">最近备份 db-20261128-001046.sqlite（0 天前，10.8 MB）</td></tr><tr><td>日志体积</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">0 MB（无自动轮转，建议配 newsyslog 或定期清理）</td></tr>
+  </tbody></table></section>
+<section class="panel" class="section-gap"><h2>近 30 天出现过的失败项</h2>
+  <table><thead><tr><th>检查项</th><th>失败次数</th><th>最近一天</th></tr></thead><tbody>
+  <tr><td>数据新鲜度 QCGL</td><td class="num">8</td><td>2026-11-25</td></tr>
+  </tbody></table></section>
+</main>
+</div>
+</body></html>
