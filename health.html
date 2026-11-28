@@ -240,17 +240,17 @@ form{display:none!important}
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="#">操作审计</a>
   <a class="item on" aria-current="page" href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 [{&#39;name&#39;: &#39;数据库 schema&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;v2（代码要求 v2）&#39;}, {&#39;name&#39;: &#39;sqlite 完整性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;PRAGMA quick_check ok&#39;}, {&#39;name&#39;: &#39;sqlite WAL 大小&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;0 MB&#39;}, {&#39;name&#39;: &#39;磁盘剩余&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;143.7 GB 可用（data_dir=data）&#39;}, {&#39;name&#39;: &#39;outbox 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/outbox&#39;}, {&#39;name&#39;: &#39;reports 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/reports&#39;}, {&#39;name&#39;: &#39;models 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/models&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-1&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-2&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-3&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次&#39;}, {&#39;name&#39;: &#39;每日巡检调度&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近一次完整巡检 2026-11-27&#39;}, {&#39;name&#39;: &#39;今日智能体&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;全部正常&#39;}, {&#39;name&#39;: &#39;分类模型&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;规则代理（标注不足或未训练）&#39;}, {&#39;name&#39;: &#39;阈值配置自洽&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5&#39;}, {&#39;name&#39;: &#39;自调参覆盖层&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无覆盖（使用 config.yaml 口径）&#39;}, {&#39;name&#39;: &#39;派单门控&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;配置 draft / 当前 draft（配置 mode=draft）&#39;}, {&#39;name&#39;: &#39;间隔调度心跳&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近心跳 4 分钟前（槽 2026-11-28T09:15:00+08:00）&#39;}, {&#39;name&#39;: &#39;采集完整率 SLO&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;2026-11-27 采集到位 99.8%（相对在线窗口）&#39;}, {&#39;name&#39;: &#39;数据一致性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无重复在办案例 / 无孤立工单 / 无重复告警&#39;}, {&#39;name&#39;: &#39;时区&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;Asia/Shanghai（进程 TZ=未设置，与配置一致）&#39;}, {&#39;name&#39;: &#39;平台凭证&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;平台凭证未以明文存在库里&#39;}, {&#39;name&#39;: &#39;数据库备份&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近备份 db-20261128-090112.sqlite（0 天前，11.4 MB）&#39;}, {&#39;name&#39;: &#39;日志体积&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;0 MB（无自动轮转，建议配 newsyslog 或定期清理）&#39;}]<br>11-28 09:33
+  <div class="foot">最近巡检日 [{&#39;name&#39;: &#39;数据库 schema&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;v2（代码要求 v2）&#39;}, {&#39;name&#39;: &#39;sqlite 完整性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;PRAGMA quick_check ok&#39;}, {&#39;name&#39;: &#39;sqlite WAL 大小&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;3 MB&#39;}, {&#39;name&#39;: &#39;磁盘剩余&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;141.1 GB 可用（data_dir=data）&#39;}, {&#39;name&#39;: &#39;outbox 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/outbox&#39;}, {&#39;name&#39;: &#39;reports 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/reports&#39;}, {&#39;name&#39;: &#39;models 可写&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;data/models&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-1&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 5 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-2&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 5 次&#39;}, {&#39;name&#39;: &#39;数据新鲜度 DEMO-3&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最后数据 2026-11-27（时延 1 天），连续拉取失败 5 次&#39;}, {&#39;name&#39;: &#39;每日巡检调度&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近一次完整巡检 2026-11-27&#39;}, {&#39;name&#39;: &#39;今日智能体&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;全部正常&#39;}, {&#39;name&#39;: &#39;分类模型&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;规则代理（标注不足或未训练）&#39;}, {&#39;name&#39;: &#39;阈值配置自洽&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;fault_floor=-0.05 normal_floor=-0.03 persist=2 noise_k=2.5&#39;}, {&#39;name&#39;: &#39;自调参覆盖层&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无覆盖（使用 config.yaml 口径）&#39;}, {&#39;name&#39;: &#39;派单门控&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;配置 draft / 当前 draft（配置 mode=draft）&#39;}, {&#39;name&#39;: &#39;间隔调度心跳&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近心跳 2 分钟前（槽 2026-11-28T09:30:00+08:00）&#39;}, {&#39;name&#39;: &#39;作业队列&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;待处理 0 / 运行中 0 / 已完成 5&#39;}, {&#39;name&#39;: &#39;采集完整率 SLO&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;2026-11-27 采集到位 99.8%（相对在线窗口）&#39;}, {&#39;name&#39;: &#39;数据一致性&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;无重复在办案例 / 无孤立工单 / 无重复告警&#39;}, {&#39;name&#39;: &#39;时区&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;Asia/Shanghai（进程 TZ=未设置，与配置一致）&#39;}, {&#39;name&#39;: &#39;平台凭证&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;平台凭证未以明文存在库里&#39;}, {&#39;name&#39;: &#39;数据库备份&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;最近备份 db-20261128-094245.sqlite（0 天前，11.4 MB）&#39;}, {&#39;name&#39;: &#39;日志体积&#39;, &#39;status&#39;: &#39;ok&#39;, &#39;detail&#39;: &#39;0 MB（无自动轮转，建议配 newsyslog 或定期清理）&#39;}]<br>11-28 09:48
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 09:33</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 09:48</div>
 
 
-<div class="top"><h1>系统自检</h1><span class="sub">每天 23 项检查 · 最近一次 2026-11-28</span></div>
+<div class="top"><h1>系统自检</h1><span class="sub">每天 24 项检查 · 最近一次 2026-11-28</span></div>
 
 <div class="kpis">
-  <div class="kpi ok"><div class="v">23</div><div class="l">正常</div></div>
+  <div class="kpi ok"><div class="v">24</div><div class="l">正常</div></div>
   <div class="kpi low"><div class="v">0</div><div class="l">提醒</div></div>
   <div class="kpi fault"><div class="v">0</div><div class="l">失败</div></div>
   <div class="kpi"><div class="v">3</div><div class="l">连续无失败天数</div></div>
@@ -265,9 +265,9 @@ form{display:none!important}
     <td><span class="chip ok">ok</span></td>
     <td class="small">PRAGMA quick_check ok</td></tr><tr><td>sqlite WAL 大小</td>
     <td><span class="chip ok">ok</span></td>
-    <td class="small">0 MB</td></tr><tr><td>磁盘剩余</td>
+    <td class="small">3 MB</td></tr><tr><td>磁盘剩余</td>
     <td><span class="chip ok">ok</span></td>
-    <td class="small">143.7 GB 可用（data_dir=data）</td></tr><tr><td>outbox 可写</td>
+    <td class="small">141.1 GB 可用（data_dir=data）</td></tr><tr><td>outbox 可写</td>
     <td><span class="chip ok">ok</span></td>
     <td class="small">data/outbox</td></tr><tr><td>reports 可写</td>
     <td><span class="chip ok">ok</span></td>
@@ -275,11 +275,11 @@ form{display:none!important}
     <td><span class="chip ok">ok</span></td>
     <td class="small">data/models</td></tr><tr><td>数据新鲜度 DEMO-1</td>
     <td><span class="chip ok">ok</span></td>
-    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次</td></tr><tr><td>数据新鲜度 DEMO-2</td>
+    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 5 次</td></tr><tr><td>数据新鲜度 DEMO-2</td>
     <td><span class="chip ok">ok</span></td>
-    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次</td></tr><tr><td>数据新鲜度 DEMO-3</td>
+    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 5 次</td></tr><tr><td>数据新鲜度 DEMO-3</td>
     <td><span class="chip ok">ok</span></td>
-    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 3 次</td></tr><tr><td>每日巡检调度</td>
+    <td class="small">最后数据 2026-11-27（时延 1 天），连续拉取失败 5 次</td></tr><tr><td>每日巡检调度</td>
     <td><span class="chip ok">ok</span></td>
     <td class="small">最近一次完整巡检 2026-11-27</td></tr><tr><td>今日智能体</td>
     <td><span class="chip ok">ok</span></td>
@@ -293,7 +293,9 @@ form{display:none!important}
     <td><span class="chip ok">ok</span></td>
     <td class="small">配置 draft / 当前 draft（配置 mode=draft）</td></tr><tr><td>间隔调度心跳</td>
     <td><span class="chip ok">ok</span></td>
-    <td class="small">最近心跳 4 分钟前（槽 2026-11-28T09:15:00+08:00）</td></tr><tr><td>采集完整率 SLO</td>
+    <td class="small">最近心跳 2 分钟前（槽 2026-11-28T09:30:00+08:00）</td></tr><tr><td>作业队列</td>
+    <td><span class="chip ok">ok</span></td>
+    <td class="small">待处理 0 / 运行中 0 / 已完成 5</td></tr><tr><td>采集完整率 SLO</td>
     <td><span class="chip ok">ok</span></td>
     <td class="small">2026-11-27 采集到位 99.8%（相对在线窗口）</td></tr><tr><td>数据一致性</td>
     <td><span class="chip ok">ok</span></td>
@@ -303,7 +305,7 @@ form{display:none!important}
     <td><span class="chip ok">ok</span></td>
     <td class="small">平台凭证未以明文存在库里</td></tr><tr><td>数据库备份</td>
     <td><span class="chip ok">ok</span></td>
-    <td class="small">最近备份 db-20261128-090112.sqlite（0 天前，11.4 MB）</td></tr><tr><td>日志体积</td>
+    <td class="small">最近备份 db-20261128-094245.sqlite（0 天前，11.4 MB）</td></tr><tr><td>日志体积</td>
     <td><span class="chip ok">ok</span></td>
     <td class="small">0 MB（无自动轮转，建议配 newsyslog 或定期清理）</td></tr>
   </tbody></table></section>
