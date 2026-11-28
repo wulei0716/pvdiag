@@ -239,16 +239,16 @@ form{display:none!important}
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 09:12
+  <div class="foot">最近巡检日 2026-11-26<br>11-28 09:16
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 09:12</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 09:16</div>
 
 
 
 <div class="top"><h1>工单</h1><span class="sub">草稿 → 已派发 → 待复查 → 复查归零 / 重开</span>
- <div class="right"></div></div>
+ <div class="right"><a class="btn sm no-print" href="#">导出 CSV</a></div></div>
 <form class="filters" method="get" action="workorders.html">
  <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部 4</option><option value="draft" >草稿 4</option><option value="sent" >已派发 0</option><option value="done" >待复查 0</option><option value="verified" >复查归零 0</option><option value="reopened" >已重开 0</option></select></label>
  <label class="field grow">搜索<input type="text" name="q" value="" placeholder="工单 / 电站 / 区域 / 原因" aria-label="搜索工单"></label>
