@@ -417,11 +417,11 @@ STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title 
 <section class="grid cols-2" style="margin-top:var(--sp-7)">
   <div class="panel"><h2>逆变器<span class="hint">最新机间互比偏差</span></h2>
     <table><thead><tr><th>逆变器</th><th>串数</th><th>在办</th><th>最新偏差</th><th>天气</th></tr></thead><tbody>
-    {% for i in inverters %}<tr><td class="id">{{ i.inverter_id }}</td><td class="num">{{ i.n }}</td>
+    {% for i in inverters %}<tr><td class="id"><a href="/strings?station={{ st.station_id }}">{{ i.inverter_id }}</a></td><td class="num">{{ i.n }}</td>
       <td class="num {% if i.cases %}neg{% endif %}">{{ i.cases }}</td>
       <td class="num">{{ i.dev | pct if i.dev is not none else '—' }}</td><td class="small">{{ i.weather or '—' }}</td></tr>{% endfor %}
     </tbody></table></div>
-  <div class="panel"><h2>最近的案例</h2>
+  <div class="panel"><h2>最近的案例<span class="hint"><a href="/review?station={{ st.station_id }}">查看该站全部 →</a></span></h2>
     <table><thead><tr><th>对象</th><th>分级</th><th>原因</th><th>偏差</th><th>日期</th></tr></thead><tbody>
     {% for c in cases %}<tr><td class="id"><a href="/suspect/{{ c.suspect_id }}">{{ c.string_id or c.inverter_id }}</a></td>
       <td><span class="grade g{{ c.grade }}">{{ c.grade }}</span></td><td class="small">{{ c.rule_cause }}</td>
