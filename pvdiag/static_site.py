@@ -25,8 +25,8 @@ BANNER = (
     'border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">'
     '{note} · 生成于 {ts}</div>'
 )
-NOTE_MASKED = "静态快照：交互按钮不可用，数据已脱敏"
-NOTE_REAL = "静态快照（真实电站实时数据）：交互按钮不可用"
+NOTE_MASKED = "静态快照：交互按钮不可用，数据已脱敏，每 30 分钟自动更新"
+NOTE_REAL = "静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新"
 DEMO_CSS = """
 .demo-banner{position:relative}
 form{display:none!important}

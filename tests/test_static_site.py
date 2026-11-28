@@ -28,7 +28,7 @@ def test_export_writes_relative_anonymized_site(tmp_path):
     assert not result["failed"], result["failed"]
 
     index = (out / "index.html").read_text(encoding="utf-8")
-    assert "静态快照" in index                       # 顶部横幅
+    assert "静态快照" in index and "每 30 分钟自动更新" in index   # 顶部横幅
     assert "form{display:none!important}" in index     # 写操作在静态站里隐藏
     stations_page = (out / "stations.html").read_text(encoding="utf-8")
     assert "SG-2081843" not in stations_page and "金桥园区" not in stations_page   # 脱敏
@@ -96,6 +96,7 @@ def test_exported_demo_links_resolve_and_mobile_ready(tmp_path):
     for page in out.glob("*.html"):
         html = page.read_text(encoding="utf-8")
         assert 'name="viewport"' in html, page.name
+        assert "@media (max-width:720px)" in html, f"{page.name} 缺少移动端断点"
         for href in re.findall(r'href="([^"#]+)"', html):
             if href.startswith(("http://", "https://", "mailto:", "data:")):
                 continue
