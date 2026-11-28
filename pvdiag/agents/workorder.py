@@ -410,9 +410,11 @@ class WorkOrderAgent(Agent):
                 locs.append(f"- {s}（{p['inverter_id']} pv{int(p['pv_index']) if pd.notna(p['pv_index']) else '?'}，{p['roof_area'] or '位置待补'}）")
         expl = store.query(f"SELECT v.explanation FROM verdicts v WHERE v.suspect_id IN ({','.join('?' * len(json.loads(wo['suspect_ids_json'])))})",
                            json.loads(wo["suspect_ids_json"]))
+        status_cn = {"draft": "草稿", "sent": "已派发", "done": "待复查",
+                     "verified": "复查归零", "reopened": "已重开"}.get(wo["status"], wo["status"])
         lines = [
             f"## 运维工单 {wo['wo_id']}",
-            f"**电站**：{wo['station_id']}　**区域**：{wo['roof_area'] or '-'}　**优先级**：{wo['priority']:.1f}　**状态**：{wo['status']}",
+            f"**电站**：{wo['station_id']}　**区域**：{wo['roof_area'] or '-'}　**优先级**：{wo['priority']:.1f}　**状态**：{status_cn}",
             f"**原因假设**：{wo['cause']}",
             f"**损失**：约 {wo['loss_kwh_per_day']:.1f} kWh/天，累计 {wo['loss_kwh_total']:.0f} kWh ≈ {wo['loss_yuan_total']:.0f} 元",
             "", "**涉及组串**：", *locs, "", "**症状**：", wo["symptom"], "", "**判定依据**：",

@@ -537,14 +537,14 @@ WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}
 
 WORKORDER = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}{{ wo.wo_id }}{% endblock %}{% block body %}
 <div class="top"><h1 class="id">{{ wo.wo_id }}</h1><span class="sub">{{ wo.station_id }} · {{ wo.roof_area }} · 优先级 {{ wo.priority|num(1) }}</span>
- <div class="right"><span class="chip {% if wo.status=='draft' %}warn{% elif wo.status=='verified' %}ok{% elif wo.status=='reopened' %}bad{% elif wo.status=='sent' %}info{% endif %}">{{ wo.status|cn }}</span><span class="small muted">{{ wo.channel }} {{ wo.dispatch_result or '' }}</span><a class="btn sm" href="/workorders">← 工单</a></div></div>
+ <div class="right"><span class="chip {% if wo.status=='draft' %}warn{% elif wo.status=='verified' %}ok{% elif wo.status=='reopened' %}bad{% elif wo.status=='sent' %}info{% endif %}">{{ wo.status|cn }}</span><span class="small muted">{{ {'dryrun':'演练通道（写文件）','wecom':'企业微信','email':'邮件','sms':'短信'}.get(wo.channel, wo.channel) }} · {% if (wo.dispatch_result or '').startswith('preventive:') %}预防性维护草稿，待人工确认{% elif (wo.dispatch_result or '').startswith('known:') %}{{ {'known:pending':'等待通道可用','known:sending':'发送中','known:delivery_unknown':'送达待核实'}.get(wo.dispatch_result, '自动派发') }}{% elif wo.dispatch_result %}{{ wo.dispatch_result }}{% else %}未派发{% endif %}</span><a class="btn sm" href="/workorders">← 工单</a></div></div>
 <div class="grid cols-2">
  <section class="panel wo-body">{{ body_html|safe }}
-  <p class="small muted" style="margin-top:var(--sp-5)">涉及案例：{% for s in suspect_ids %}<a class="id" href="/suspect/{{s}}">{{s}}</a> {% endfor %}</p></section>
+  {% if suspect_ids %}<p class="small muted" style="margin-top:var(--sp-5)">涉及案例：{% for s in suspect_ids %}<a class="id" href="/suspect/{{s}}">{{s}}</a> {% endfor %}</p>{% endif %}</section>
  <section class="panel">
   {% if wo.dispatch_result == 'known:pending' %}<h2>自动派发</h2><p class="muted small">工单已生成，等待对应电站负责人群可用，并需有本次巡检的有效判定。</p>
   {% elif wo.dispatch_result in ['known:sending','known:delivery_unknown'] %}<h2>自动派发</h2><p class="muted small">企业微信送达状态待核对。</p>
-  {% elif wo.status in ['draft','reopened'] %}<h2>派发</h2><p class="muted small">渠道 {{ wo.channel }}（dryrun 写入 data/outbox/；配置企业微信 webhook 后直接推送到群）。</p>
+  {% elif wo.status in ['draft','reopened'] %}<h2>派发</h2><p class="muted small">渠道 {{ {'dryrun':'演练（写文件）','wecom':'企业微信','email':'邮件','sms':'短信'}.get(wo.channel, wo.channel) }}：工单会写入 data/outbox/；配置企业微信 webhook 后直接推送到群。</p>
   <form method="post" action="/workorder/{{wo.wo_id}}/send"><button class="primary">确认发送工单</button></form><hr style="border:0;border-top:1px solid var(--line);margin:var(--sp-7) 0">{% endif %}
   {% if wo.status in ['sent','reopened','draft'] %}<h2>现场结果回填</h2>
   <form method="post" action="/workorder/{{wo.wo_id}}/close" class="grid" style="gap:var(--sp-4)">
@@ -664,8 +664,9 @@ AUDIT = r"""{% extends "base.html" %}{% set active='audit' %}{% block title %}�
 </form>
 <section class="panel table-panel">
  <table><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th><th>来源</th></tr></thead><tbody>
- {% for r in rows %}<tr><td class="small">{{ r.at }}</td><td>{{ r.actor }}</td>
-  <td><span class="chip {% if 'reject' in r.action or 'switch' in r.action %}warn{% elif 'confirm' in r.action or 'close' in r.action %}ok{% else %}info{% endif %}">{{ r.action }}</span></td>
+ {% set act_cn = {'review.confirm':'复核确认','review.reject':'复核驳回','review.batch':'批量复核','workorder.send':'派发工单','workorder.close':'回填关单','workorder.escalate':'超时自动升级','jobs.run':'执行作业','preventive.create':'生成草稿工单','intervals.switch':'静默开关'} %}
+ {% for r in rows %}<tr><td class="small">{{ (r.at or '')[:16]|replace('T',' ') }}</td><td>{{ r.actor }}</td>
+  <td><span class="chip {% if 'reject' in r.action or 'switch' in r.action %}warn{% elif 'confirm' in r.action or 'close' in r.action %}ok{% else %}info{% endif %}" title="{{ r.action }}">{{ act_cn.get(r.action, r.action) }}</span></td>
   <td class="small">{{ r.target }}</td><td class="small muted">{{ r.detail }}</td><td class="small muted">{{ r.ip }}</td></tr>
  {% else %}<tr><td colspan="6"><p class="empty">还没有审计记录（执行复核/派单等操作后出现）</p></td></tr>{% endfor %}
  </tbody></table>
