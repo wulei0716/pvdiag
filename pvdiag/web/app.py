@@ -910,7 +910,17 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         # 与上一份报告对比：管理者最关心"今天比昨天多了什么/少了什么"
         prev_day = next((x for x in dates if x < d), None)
         diff = report_diff(r, report_json(prev_day)) if prev_day else []
-        return render("report.html", r=r, dates=dates[:30], date=d, diff=diff, prev_day=prev_day)
+        # 告警按"来源"归并：报告里不该出现 30 条同一采集失败的刷屏，只留每类最新一条 + 条数
+        grouped = {}
+        for a in (r.get("alerts") or []):
+            key = str(a.get("source") or "其他")
+            item = grouped.setdefault(key, {"source": key, "n": 0, "message": "", "level": a.get("level", "")})
+            item["n"] += 1
+            if not item["message"]:
+                item["message"] = a.get("message") or ""
+        alert_summary = sorted(grouped.values(), key=lambda x: -x["n"])[:8]
+        return render("report.html", r=r, dates=dates[:30], date=d, diff=diff, prev_day=prev_day,
+                      alert_summary=alert_summary, alert_total=len(r.get("alerts") or []))
 
     # ------------------------------------------------------------------ 自主运行
     @app.get("/autonomy", response_class=HTMLResponse)

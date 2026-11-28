@@ -573,9 +573,12 @@ REPORT = r"""{% extends "base.html" %}{% set active='report' %}{% block title %}
  {% if r.region and r.region.dust_candidates %}<section class="panel"><h2>清洗建议 <span class="hint">积灰签名：慢渐变 + 雨后恢复</span></h2><table><tbody>{% for d in r.region.dust_candidates %}<tr><td class="id">{{d.string_id}}</td><td>{{d.pattern}}</td><td class="num">{{ d.dev_now|pct }}</td><td class="small muted">{{d.advice}}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
 </div>
 <div class="grid gap-7 align-start">
- <section class="panel"><h2>天气 / 晴好天判定</h2>{% for w in r.weather %}<div class="mb-2"><b>{{w.station_id}}</b> <span class="chip {% if w.weather_tag=='clear' %}ok{% elif w.weather_tag=='cloudy' %}warn{% endif %}">{{ w.weather_tag|wcn }}</span> <span class="small muted">中午 {{ w.noon_power|num(0) }} kW / 峰值参考 {{ w.peak_ref|num(0) }} kW</span></div>{% endfor %}</section>
+ {% if r.weather %}<section class="panel"><h2>天气 / 晴好天判定</h2>{% for w in r.weather %}<div class="mb-2"><b>{{w.station_id}}</b> <span class="chip {% if w.weather_tag=='clear' %}ok{% elif w.weather_tag=='cloudy' %}warn{% endif %}">{{ w.weather_tag|wcn }}</span> <span class="small muted">中午 {{ w.noon_power|num(0) }} kW / 峰值参考 {{ w.peak_ref|num(0) }} kW</span></div>{% endfor %}</section>{% endif %}
  {% if r.loss and r.loss.totals %}<section class="panel"><h2>损失台账</h2><div class="kpi low" style="border:0;padding:0"><div class="v">{{ r.loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复 ≈ {{ r.loss.totals.lost_kwh|num(0) }} kWh</div></div></section>{% endif %}
- {% if r.alerts %}<section class="panel"><h2>告警</h2>{% for a in r.alerts %}<div class="alert"><b>{{a.source}}</b> {{a.message}}</div>{% endfor %}</section>{% endif %}
+ {% if alert_summary %}<section class="panel"><h2>告警<span class="hint">按来源归并（共 {{ alert_total }} 条）</span></h2>
+  <table><thead><tr><th>来源</th><th class="num">条数</th><th>最近一条</th></tr></thead><tbody>
+  {% for a in alert_summary %}<tr><td><b>{{a.source}}</b></td><td class="num">{{a.n}}</td><td class="small">{{a.message}}</td></tr>{% endfor %}
+  </tbody></table></section>{% endif %}
 </div></div>{% endif %}
 {% endblock %}"""
 
