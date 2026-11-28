@@ -68,7 +68,8 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -346,7 +347,7 @@ STRING = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %
 
 REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}复核队列{% endblock %}{% block body %}
 {% from "macros.html" import pager %}
-<div class="top"><h1>复核队列</h1><span class="sub">{{ rows|length }} 条 · 一屏看全，清单式批量复核</span>
+<div class="top"><h1>复核队列</h1><span class="sub">{{ total }} 条 · 一屏看全，清单式批量复核</span>
  <div class="right"><a class="btn sm no-print" href="/review.csv?station={{ station }}&grade={{ grade }}&q={{ q }}">导出 CSV</a></div></div>
 <form class="filters" method="get" action="/review">
  <div class="seg"><a href="/review?station={{station}}" class="{% if not grade %}on{% endif %}">全部 {{ counts.values()|sum }}</a>{% for g in ['A','B','C','D','E'] %}<a href="/review?station={{station}}&grade={{g}}" class="{% if g==grade %}on{% endif %}">{{g}} {{ counts.get(g,0) }}</a>{% endfor %}</div>
@@ -377,10 +378,11 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 <td class="num {% if r.dev_today is not none and r.dev_today <= -0.05 %}neg{% endif %}">{{ r.dev_today|pct }}</td><td class="num">{{r.persist_days}} 天</td>
 <td>{{r.rule_cause}}<div class="small muted">AI：<b class="ink">{{r.ai_cause or '—'}}</b> {{ (r.confidence*100)|num(0) ~ '%' if r.confidence is not none else '' }}</div></td>
 <td class="small">{{r.first_date}}</td><td class="small">{{r.action or '—'}}</td>
-<td><form class="inline" method="post" action="/review/{{r.suspect_id}}/confirm"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
-<select name="true_cause" aria-label="真实原因"><option value="">原因同判定</option>{% for c in causes %}<option>{{c}}</option>{% endfor %}</select><button class="ok sm">确认异常</button></form>
-<form class="inline mt-1" method="post" action="/review/{{r.suspect_id}}/reject"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
-<select name="reason" aria-label="驳回原因">{% for x in reasons %}<option>{{x}}</option>{% endfor %}</select><button class="danger sm">驳回</button></form></td>
+<td><form class="inline review-acts" method="post" action="/review/{{r.suspect_id}}/confirm"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
+<select name="true_cause" aria-label="真实原因"><option value="">原因同判定</option>{% for c in causes %}<option>{{c}}</option>{% endfor %}</select>
+<button class="ok sm">确认</button>
+<select name="reason" aria-label="驳回原因" class="ml-2">{% for x in reasons %}<option>{{x}}</option>{% endfor %}</select>
+<button class="danger sm" formaction="/review/{{r.suspect_id}}/reject" formmethod="post">驳回</button></form></td>
 </tr>{% else %}<tr><td colspan="8" class="empty">队列为空。下一次巡检后新的嫌疑会出现在这里。</td></tr>{% endfor %}</tbody></table>
 {{ pager(page, pages, total, base) }}
 </section>
