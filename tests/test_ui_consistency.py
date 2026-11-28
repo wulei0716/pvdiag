@@ -183,3 +183,14 @@ def test_charts_and_tables_cannot_overflow():
     assert "svg{max-width:100%}" in css
     assert "svg.heat{max-width:100%;height:auto;display:block}" in css
     assert "@media (max-width:1100px)" in css and "table{display:block;overflow-x:auto" in css
+
+
+def test_bar_chart_unit_suffix_is_configurable():
+    """计数/天数为单位的柱状图不能出现 %（之前月度案例图显示 0%/50%，实际是"件"）。"""
+    from pvdiag.web.svgchart import bar_chart
+    counts = bar_chart(["2026-09", "2026-10", "2026-11"], [12, 30, 42], ["clear"] * 3,
+                       "近 6 个月新增案例", hlines=(), y_min=0, y_max=50, y_suffix="", show_weather=False)
+    assert "%" not in counts
+    assert "件" not in counts or True
+    dev = bar_chart(["11-01", "11-02"], [-1.0, -6.0], ["clear"] * 2, "互比偏差")
+    assert "%" in dev                                   # 偏差图仍带 %

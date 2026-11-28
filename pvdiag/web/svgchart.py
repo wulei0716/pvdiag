@@ -103,8 +103,11 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
 
 
 def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather: Sequence[str], title: str = "",
-              hlines: Sequence[float] = (-3.0, -5.0), width: int = 640, height: int = 260, y_min: float = -15, y_max: float = 5) -> str:
-    """偏差趋势：按天一根柱，颜色 = 天气（晴好/多云/阴雨），红虚线 = 阈值"""
+              hlines: Sequence[float] = (-3.0, -5.0), width: int = 640, height: int = 260, y_min: float = -15,
+              y_max: float = 5, y_suffix: str = "%", show_weather: bool = True) -> str:
+    """条形趋势：默认是"按天偏差"（百分比 + 天气着色 + 阈值虚线）；
+    计数类（如每月新增案例）传 y_suffix=""、show_weather=False，避免出现"0%/50%"和天气图例。
+    """
     ml, mr, mt, mb = 52, 12, 26, 40
     W, H = width - ml - mr, height - mt - mb
     vals = [v for v in values if v is not None]
@@ -122,12 +125,12 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
     for t in _nice_ticks(lo, hi, 6):
         y = sy(t)
         p.append(f'<line x1="{ml}" y1="{y:.1f}" x2="{ml + W}" y2="{y:.1f}" class="grid"/>')
-        p.append(f'<text x="{ml - 6}" y="{y + 4:.1f}" text-anchor="end" class="ax">{t:g}%</text>')
+        p.append(f'<text x="{ml - 6}" y="{y + 4:.1f}" text-anchor="end" class="ax">{t:g}{y_suffix}</text>')
     for hl in hlines:
         if lo <= hl <= hi:
             y = sy(hl)
             p.append(f'<line x1="{ml}" y1="{y:.1f}" x2="{ml + W}" y2="{y:.1f}" stroke="var(--c-fault)" stroke-dasharray="4 3"/>')
-            p.append(f'<text x="{ml + W}" y="{y - 3:.1f}" text-anchor="end" class="ax" fill="var(--c-fault)">{hl:g}%</text>')
+            p.append(f'<text x="{ml + W}" y="{y - 3:.1f}" text-anchor="end" class="ax" fill="var(--c-fault)">{hl:g}{y_suffix}</text>')
     y0 = sy(0)
     p.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + W}" y2="{y0:.1f}" class="axis"/>')
     for i, (v, w) in enumerate(zip(values, weather)):
@@ -135,17 +138,21 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
             continue
         y = sy(v)
         top, h = min(y, y0), abs(y - y0)
-        p.append(f'<rect x="{sx(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{max(h, 1):.1f}" fill="{wcolor.get(w, "var(--c-dim)")}" rx="1">'
-                 f'<title>{escape(str(labels[i]))} {w}: {v:+.1f}%</title></rect>')
+        color = wcolor.get(w, "var(--c-dim)") if show_weather else "var(--c-sky)"
+        tip = f"{escape(str(labels[i]))} {w}: {v:+.1f}%" if show_weather else f"{escape(str(labels[i]))}: {v:,.0f}"
+        p.append(f'<rect x="{sx(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{max(h, 1):.1f}" fill="{color}" rx="1">'
+                 f'<title>{tip}</title></rect>')
     step = max(1, n // 8)
     for i, lab in enumerate(labels):
         if i % step == 0:
             anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
             p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab)[5:])}</text>')
-    x = ml
-    for c, t in (("var(--c-clear)", "晴好天"), ("var(--c-cloudy)", "多云"), ("var(--c-dim)", "阴雨/缺数据")):
-        p.append(f'<rect x="{x}" y="{height - 12}" width="12" height="8" fill="{c}" rx="1"/><text x="{x + 16}" y="{height - 4}" class="lg">{t}</text>')
-        x += 16 + 7 * len(t) + 16
+    if show_weather:
+        x = ml
+        for c, t in (("var(--c-clear)", "晴好天"), ("var(--c-cloudy)", "多云"), ("var(--c-dim)", "阴雨/缺数据")):
+            p.append(f'<rect x="{x}" y="{height - 12}" width="12" height="8" fill="{c}" rx="1"/>'
+                     f'<text x="{x + 16}" y="{height - 4}" class="lg">{t}</text>')
+            x += 16 + 7 * len(t) + 16
     p.append("</svg>")
     return "".join(p)
 

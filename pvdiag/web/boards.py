@@ -230,7 +230,15 @@ def boards_router(store, settings, render):
     def monthly(month: str = "", station: str = ""):
         """月度看板：一个月的"发现 / 修复 / 损失 / 挽回"四件事，按站可下钻。"""
         today = date.today()
-        months = [(today.replace(day=1) - timedelta(days=31 * k)).strftime("%Y-%m") for k in range(11, -1, -1)]
+        def _last_months(n: int = 12):
+            cur = today.replace(day=1)
+            out = []
+            for _ in range(n):
+                out.append(cur.strftime("%Y-%m"))
+                cur = (cur - timedelta(days=1)).replace(day=1)
+            return list(reversed(out))
+
+        months = _last_months(12)
         default_month = today.strftime("%Y-%m")
         month = month if month in months else (default_month if default_month in months else months[-1])
         start, end = _month_range(month)
@@ -318,17 +326,27 @@ def boards_router(store, settings, render):
 
         flow = line_chart([x[5:] for x in axis], [
             {"label": "新增", "data": [int(new_map.get(x, 0)) for x in axis]},
-            {"label": "关闭", "data": [int(closed_map.get(x, 0) + sent_map.get(x, 0)) for x in axis]},
-        ], "每天案例：新增 vs 关闭", "件", label_every=max(3, days // 8))
+            {"label": "关闭", "data": [int(closed_map.get(x, 0)) for x in axis]},
+        ], "每天案例：新增 vs 关闭（工单完工）", "件", label_every=max(3, days // 8))
         chart_loss = line_chart([x[5:] for x in axis],
                                 [{"label": "元", "data": [round(float(loss_map.get(x, 0)), 1) for x in axis]}],
                                 "每天新增未修复损失", "元", label_every=max(3, days // 8))
 
-        months = [(date.today().replace(day=1) - timedelta(days=31 * k)).strftime("%Y-%m") for k in range(5, -1, -1)]
+        def _last_months(n: int = 6):
+            cur = date.today().replace(day=1)
+            out = []
+            for _ in range(n):
+                out.append(cur.strftime("%Y-%m"))
+                cur = (cur - timedelta(days=1)).replace(day=1)
+            return list(reversed(out))
+
+        months = _last_months(6)
         monthly = store.query("SELECT substr(date,1,7) m, COUNT(*) n FROM suspects WHERE date>=? GROUP BY m", (months[0],))
         mmap = dict(zip(monthly["m"], monthly["n"])) if not monthly.empty else {}
         chart_monthly = bar_chart(months, [int(mmap.get(m, 0)) for m in months], ["clear"] * len(months),
-                                  "近 6 个月新增案例", hlines=(), y_min=0, y_max=max(1, max(mmap.values() or [1])) * 1.2)
+                                  "近 6 个月新增案例", hlines=(), y_min=0,
+                                  y_max=max(1, max(mmap.values() or [1])) * 1.2,
+                                  y_suffix="", show_weather=False)
 
         station_loss = store.query(
             "SELECT s.station_id, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
@@ -390,7 +408,8 @@ def boards_router(store, settings, render):
                 weekly = sub.groupby("wk")["days"].median().tail(8)
                 weekly_svg = bar_chart(list(weekly.index), [round(float(v), 1) for v in weekly.values],
                                        ["clear"] * len(weekly), "每周修复周期中位数（天）", hlines=(),
-                                       y_min=0, y_max=max(1.0, float(weekly.max()) * 1.25))
+                                       y_min=0, y_max=max(1.0, float(weekly.max()) * 1.25),
+                                       y_suffix="", show_weather=False)
 
         # SLA：按阶段算停留天数，超过阈值即计入（只读看板，不改工单状态，避免误升级）
         sla_rows, sla_total = [], 0
