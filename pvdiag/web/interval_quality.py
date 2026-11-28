@@ -228,11 +228,12 @@ def quality_router(store, settings, render):
 QUALITY_TEMPLATES = {"interval_quality.html": r"""{% extends "base.html" %}
 {% set active='interval_quality' %}{% block title %}数据质量与验收{% endblock %}{% block body %}
 {% macro percent(x) %}{{ '%.1f%%'|format(x*100) if x is not none else '—' }}{% endmacro %}
-<div class="top"><h1>数据质量与验收</h1><div class="right"><form method="get">
-<label>统计月份 <input type="month" name="month" value="{{ report.month }}" required></label>
-<label>电站 <select name="station"><option value="">全部</option>{% for s in stations %}
-<option value="{{s.station_id}}" {% if report.station==s.station_id %}selected{% endif %}>{{s.name or s.station_id}}</option>{% endfor %}</select></label>
-<button>查看</button></form></div></div>
+<div class="top"><h1>数据质量与验收</h1><div class="right"></div></div>
+<form class="filters" method="get" action="/interval-quality">
+ <label class="field">统计月份<input type="month" name="month" value="{{ report.month }}" required></label>
+ <label class="field">电站<select name="station"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if report.station==s.station_id %}selected{% endif %}>{{s.name or s.station_id}}</option>{% endfor %}</select></label>
+ <button class="sm">查询</button>
+</form>
 <div class="grid">
 <section class="panel"><h2>当前采集与判定进度</h2><div style="overflow:auto">
 <table><thead><tr><th>电站</th><th>历史通道</th><th>最后采样日</th><th>最后判定日</th><th>完整率</th><th>有效率</th><th>最近采集</th></tr></thead><tbody>

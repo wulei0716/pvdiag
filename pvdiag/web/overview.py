@@ -319,11 +319,11 @@ OVERVIEW_TEMPLATES = {"overview.html": OVERVIEW_TEMPLATE}
 
 CALENDAR_TEMPLATE = r"""{% extends "base.html" %}{% set active='calendar' %}{% block title %}月度日历{% endblock %}{% block body %}
 <div class="top"><h1>月度日历</h1><span class="sub">哪天在漏钱、哪天出的问题多，一眼看全</span>
-  <div class="right"><form method="get"><select name="station" onchange="this.form.submit()">
-    {% for s in stations %}<option value="{{ s.station_id }}" {% if s.station_id==station %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
-  </select><select name="month" onchange="this.form.submit()">
-    {% for m in months %}<option value="{{ m }}" {% if m==month %}selected{% endif %}>{{ m }}</option>{% endfor %}
-  </select></form></div></div>
+  <div class="right"></div></div>
+<form class="filters" method="get" action="/calendar">
+ <label class="field">电站<select name="station" onchange="this.form.submit()">{% for s in stations %}<option value="{{ s.station_id }}" {% if s.station_id==station %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+ <label class="field">月份<select name="month" onchange="this.form.submit()">{% for m in months %}<option value="{{ m }}" {% if m==month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+</form>
 <section class="grid cols-2">
   <div class="panel"><h2>每日损失（元）<span class="hint">颜色越深 = 那天漏的钱越多</span></h2>{{ cal_loss | safe }}
     <p class="small muted">本月合计 {{ month_total_yuan | num(0) }} 元 · 峰值 {{ peak_day }}（{{ peak_yuan | num(0) }} 元）</p></div>
@@ -437,11 +437,11 @@ OVERVIEW_TEMPLATES.update({"calendar.html": CALENDAR_TEMPLATE, "funnel.html": FU
 
 TIMELINE_TEMPLATE = r"""{% extends "base.html" %}{% set active='timeline' %}{% block title %}事件时间轴{% endblock %}{% block body %}
 <div class="top"><h1>事件时间轴</h1><span class="sub">同一天哪几条通道一起出问题、各持续多久</span>
-  <div class="right"><form method="get"><select name="station" onchange="this.form.submit()">
-    {% for s in stations %}<option value="{{ s.station_id }}" {% if s.station_id==station %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
-  </select><select name="day" onchange="this.form.submit()">
-    {% for d in days %}<option value="{{ d }}" {% if d==day %}selected{% endif %}>{{ d }}</option>{% endfor %}
-  </select></form></div></div>
+  <div class="right"></div></div>
+<form class="filters" method="get" action="/timeline">
+ <label class="field">电站<select name="station" onchange="this.form.submit()">{% for s in stations %}<option value="{{ s.station_id }}" {% if s.station_id==station %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+ <label class="field">日期<select name="day" onchange="this.form.submit()">{% for x in days %}<option value="{{ x }}" {% if x==day %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+</form>
 {% if vt %}<section class="panel vtl-panel"><h2>当天事件（按时间）<span class="hint">手机视图：每行一条，条内长度=持续时长</span></h2>
   <div class="vtl">{% for r in vt %}
     <div class="vtl-row"><div class="vtl-time">{{ r.start_hm }}–{{ r.end_hm }}</div>
@@ -464,16 +464,7 @@ OVERVIEW_TEMPLATES.update({"timeline.html": TIMELINE_TEMPLATE})
 
 HEALTH_TEMPLATE = r"""{% extends "base.html" %}{% set active='health' %}{% block title %}系统自检{% endblock %}{% block body %}
 <div class="top"><h1>系统自检</h1><span class="sub">每天 {{ checks_total }} 项检查 · 最近一次 {{ latest_day or '—' }}</span></div>
-{% if summary %}<div class="onb" id="onb">
-  <div class="onb-title">第一次用？三个地方就够：</div>
-  <ol class="onb-steps">
-    <li><a href="/">今日看板</a>：每站组串热力图 + 待办，红/橙＝要处理的串</li>
-    <li><a href="/review">复核队列</a>：系统判的异常等人确认，可批量处理</li>
-    <li><a href="/funnel">闭环漏斗</a>：发现→复核→派单→完工→复查，看卡在哪一层</li>
-  </ol>
-  <button type="button" class="linklike" onclick="(function(){try{localStorage.setItem('pv-onb','1')}catch(e){};document.documentElement.classList.add('onb-off')})()">知道了，不再显示</button>
-</div>
-
+{% if summary %}
 <div class="kpis">
   <div class="kpi ok"><div class="v">{{ summary.ok }}</div><div class="l">正常</div></div>
   <div class="kpi low"><div class="v">{{ summary.warn }}</div><div class="l">提醒</div></div>

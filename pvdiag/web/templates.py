@@ -58,6 +58,13 @@ body[data-role="viewer"] form[method="post"]{display:none}
 .onb-steps{margin:0 0 var(--sp-3);padding-left:1.3em;color:var(--muted);font-size:var(--fs-sm);line-height:1.9}
 .onb-steps b{color:var(--ink)}
 html.onb-off .onb{display:none}
+.filters{display:flex;gap:var(--sp-4);align-items:flex-end;flex-wrap:wrap;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-4) var(--sp-5);margin-bottom:var(--sp-6)}
+.filters .field{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-2xs);color:var(--muted)}
+.filters .field>select,.filters .field>input{font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-3);min-width:130px}
+.filters .seg{margin:0}
+.filters .grow{flex:1 1 220px}
+.panel.table-panel{padding:0;overflow:auto}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -229,7 +236,10 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
 
 INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}看板{% endblock %}{% block body %}
 <div class="top"><h1>看板</h1><span class="sub">巡检日 {{ date or '—' }}</span>
- <div class="right"><div class="seg"><a href="/" class="{% if not station %}on{% endif %}">全部电站</a>{% for s in stations %}<a href="/?station={{s.station_id}}" class="{% if station==s.station_id %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div></div></div>
+ <div class="right"></div></div>
+<form class="filters" method="get" action="/">
+ <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部电站</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{ s.name or s.station_id }}</option>{% endfor %}</select></label>
+</form>
 
 <div class="kpis">
  <div class="kpi {% if by_grade.get('A') %}fault{% endif %}">{% if spark_cases %}{{ spark_cases|safe }}{% endif %}<div class="v">{{ by_grade.get('A',0) }}<small>A 故障</small></div><div class="l">日巡检候选{% if delta %}<span class="{% if delta.cases > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(delta.cases) }}</span>{% endif %}</div></div>
@@ -282,10 +292,11 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
 
 STRINGS = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %}组串热力图{% endblock %}{% block body %}
 <div class="top"><h1>组串热力图</h1><span class="sub">每格一串，颜色 = 当日中午窗口互比偏差，描边 = 在办案例</span>
- <div class="right">
-  <div class="seg"><a href="/strings?d={{date}}" class="{% if not station %}on{% endif %}">全部</a>{% for s in stations %}<a href="/strings?station={{s.station_id}}&d={{date}}" class="{% if station==s.station_id %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div>
-  <form class="inline" method="get"><input type="hidden" name="station" value="{{station}}"><select name="d" onchange="this.form.submit()">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form>
- </div></div>
+ <div class="right"></div></div>
+<form class="filters" method="get" action="/strings">
+ <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部电站</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{ s.name or s.station_id }}</option>{% endfor %}</select></label>
+ <label class="field">日期<select name="d" onchange="this.form.submit()">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></label>
+</form>
 {% for h in heat %}<section class="panel" style="margin-bottom:var(--sp-7)">
  <div class="station-head"><h3><a href="/station/{{ h.station_id }}">{{ h.name }}</a></h3><span class="chip {% if h.weather.get('weather_tag')=='clear' %}ok{% elif h.weather.get('weather_tag')=='cloudy' %}warn{% endif %}">{{ h.weather.get('weather_tag')|wcn }}</span><span class="muted small">{% if h.sample_date %}{{ h.sample_date }} · {% endif %}{{ h.n_sampled }}/{{ h.n_strings }} 路有采样{% if h.n_cold %} · 冷启动 {{ h.n_cold }} 路{% elif h.n_sampled and not h.n_baselined %} · 待建立基线{% endif %}{% if h.n_unused %} · 空端口 {{ h.n_unused }}{% endif %} · {{ h.inverters|length }} 台逆变器 · 在办案例 {{ h.n_cases }}</span></div>
  {{ h.svg|safe }}
@@ -325,19 +336,17 @@ STRING = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %
 REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}复核队列{% endblock %}{% block body %}
 {% from "macros.html" import pager %}
 <div class="top"><h1>复核队列</h1><span class="sub">{{ rows|length }} 条 · 一屏看全，清单式批量复核</span>
- <div class="right">
-  <div class="seg"><a href="/review?station={{station}}" class="{% if not grade %}on{% endif %}">全部 {{ counts.values()|sum }}</a>{% for g in ['A','B','C','D','E'] %}<a href="/review?station={{station}}&grade={{g}}" class="{% if g==grade %}on{% endif %}">{{g}} {{ counts.get(g,0) }}</a>{% endfor %}</div>
-  <div class="seg"><a href="/review?grade={{grade}}" class="{% if not station %}on{% endif %}">全部电站</a>{% for s in stations %}<a href="/review?station={{s.station_id}}&grade={{grade}}" class="{% if s.station_id==station %}on{% endif %}">{{ s.name or s.station_id }}</a>{% endfor %}</div>
- </div></div>
-{% if bulk %}<p class="bulkdone">已批量处理 {{ bulk }} 条</p>{% endif %}
-<form class="bulkbar no-print" method="get" action="/review" style="margin-bottom:var(--sp-4)">
-  <input type="text" name="q" value="{{ q }}" placeholder="搜索组串/逆变器/案例编号" aria-label="搜索" style="min-width:240px">
-  {% if station %}<input type="hidden" name="station" value="{{ station }}">{% endif %}
-  {% if grade %}<input type="hidden" name="grade" value="{{ grade }}">{% endif %}
-  <button class="sm">搜索</button>
-  {% if q %}<a class="btn sm" href="/review{% if station %}?station={{ station }}{% endif %}">清除</a>{% endif %}
-  <span class="small muted">共 {{ total }} 条命中</span>
+ <div class="right"></div></div>
+<form class="filters" method="get" action="/review">
+ <div class="seg"><a href="/review?station={{station}}" class="{% if not grade %}on{% endif %}">全部 {{ counts.values()|sum }}</a>{% for g in ['A','B','C','D','E'] %}<a href="/review?station={{station}}&grade={{g}}" class="{% if g==grade %}on{% endif %}">{{g}} {{ counts.get(g,0) }}</a>{% endfor %}</div>
+ <label class="field">电站<select name="station"><option value="">全部电站</option>{% for s in stations %}<option value="{{s.station_id}}" {% if s.station_id==station %}selected{% endif %}>{{ s.name or s.station_id }}</option>{% endfor %}</select></label>
+ <input type="hidden" name="grade" value="{{ grade }}">
+ <label class="field grow">搜索<input type="text" name="q" value="{{ q }}" placeholder="组串 / 逆变器 / 案例编号" aria-label="搜索"></label>
+ <button class="sm">查询</button>
+ {% if q %}<a class="btn sm" href="/review?station={{ station }}&grade={{ grade }}">清除</a>{% endif %}
+ <span class="small muted">共 {{ total }} 条命中</span>
 </form>
+{% if bulk %}<p class="bulkdone">已批量处理 {{ bulk }} 条</p>{% endif %}
 <form id="bulk" method="post" action="/review/batch" class="bulkbar no-print">
   <input type="hidden" name="station" value="{{ station }}"><input type="hidden" name="grade" value="{{ grade }}">
   <label class="small muted"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=this.checked)" aria-label="全选"> 全选</label>
@@ -348,7 +357,7 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
   <button class="primary sm">应用到勾选项</button>
   <span class="small muted">每条都会单独写标注记录，可追溯到人</span>
 </form>
-<section class="panel" style="padding:0;overflow:auto">
+<section class="panel table-panel">
 <table><thead><tr><th><span class="sr">选择</span></th><th>分级</th><th>对象</th><th class="num">偏差</th><th class="num">持续</th><th>规则 → AI 判定</th><th>首报</th><th>动作</th><th style="min-width:330px">复核</th></tr></thead><tbody>
 {% for r in rows %}<tr class="sev-{{r.grade}}">
 <td><input type="checkbox" name="ids" value="{{r.suspect_id}}" form="bulk" aria-label="选择 {{r.suspect_id}}"></td>
@@ -485,8 +494,13 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
 WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}工单{% endblock %}{% block body %}
 {% from "macros.html" import pager %}
 <div class="top"><h1>工单</h1><span class="sub">草稿 → 已派发 → 待复查 → 复查归零 / 重开</span>
- <div class="right"><form class="inline" method="get" action="/workorders"><input type="text" name="q" value="{{ q or '' }}" placeholder="搜索工单/电站/区域/原因" aria-label="搜索工单"><button class="sm">搜索</button></form><div class="seg"><a href="/workorders" class="{% if not status %}on{% endif %}">全部</a>{% for x in ['draft','sent','done','verified','reopened'] %}<a href="/workorders?status={{x}}" class="{% if x==status %}on{% endif %}">{{ x|cn }} {{ counts.get(x,0) }}</a>{% endfor %}</div></div></div>
-<section class="panel" style="padding:0;overflow:auto">
+ <div class="right"></div></div>
+<form class="filters" method="get" action="/workorders">
+ <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部 {{ counts.values()|sum }}</option>{% for x in ['draft','sent','done','verified','reopened'] %}<option value="{{x}}" {% if x==status %}selected{% endif %}>{{ x|cn }} {{ counts.get(x,0) }}</option>{% endfor %}</select></label>
+ <label class="field grow">搜索<input type="text" name="q" value="{{ q or '' }}" placeholder="工单 / 电站 / 区域 / 原因" aria-label="搜索工单"></label>
+ <button class="sm">查询</button>
+</form></div>
+<section class="panel table-panel">
 <table><thead><tr><th>工单</th><th>电站 / 区域</th><th>原因</th><th class="num">优先级</th><th class="num">损失/天</th><th class="num">累计损失</th><th>状态</th><th>操作</th></tr></thead><tbody>
 {% for w in rows %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{ (w.created_at or "")[:10] }}</div></td><td>{{w.station_id}}<div class="small muted">{{w.roof_area}}</div></td><td>{{w.cause}}</td>
 <td class="num">{{w.priority|num(1)}}</td><td class="num">{{w.loss_kwh_per_day|num(1)}} kWh</td><td class="num">{{w.loss_yuan_total|num(0)}} 元</td>

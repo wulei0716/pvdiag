@@ -27,8 +27,11 @@ ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,119}")
 
 INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %}周期事件{% endblock %}{% block body %}
 <div class="top"><h1>周期事件</h1><div class="right"><a class="btn" href="/interval-quality">采集质量</a><a class="btn" href="/intervals/contacts">责任矩阵与静默</a></div></div>
-<form class="inline" method="get"><label>电站 <select name="station"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{s.name}}</option>{% endfor %}</select></label>
-<label>状态 <select name="status"><option value="">全部</option>{% for k,v in states.items() %}<option value="{{k}}" {% if status==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label><button>筛选</button></form>
+<form class="filters" method="get" action="/intervals">
+ <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{s.name}}</option>{% endfor %}</select></label>
+ <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部</option>{% for k,v in states.items() %}<option value="{{k}}" {% if status==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>
+ <button class="sm">筛选</button>
+</form>
 <div class="kpis" style="margin-top:var(--sp-7)"><div class="kpi"><div class="v">{{metrics.cases}}</div><div class="l">本月已达到预警或告警门槛</div></div>
 <div class="kpi"><div class="v">{{metrics.received}}</div><div class="l">已签收或回填</div></div><div class="kpi"><div class="v">{{metrics.false_n}}</div><div class="l">现场标记误报</div></div>
 <div class="kpi"><div class="v">{{metrics.closed}}</div><div class="l">消缺并通过复测</div></div></div>
