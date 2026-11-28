@@ -155,3 +155,17 @@ def test_workload_shows_recent_escalations(tmp_path):
     html = TestClient(create_app(s)).get("/workload").text
     assert "已自动升级" in html and "最近自动升级" in html
     assert "WO-P-1" in html and "13.0" in html
+
+
+def test_ops_board_shows_doctor_and_recent_runs(tmp_path):
+    """运维看板要一眼看出"系统在不在干活"：自检计数 + 最近几次巡检。"""
+    s = _env(tmp_path)
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO health_checks (run_date,name,status,detail,created_at) VALUES "
+                  "('2026-11-27','a','ok','x','t'),('2026-11-27','b','warn','x','t'),('2026-11-27','c','fail','x','t')")
+    store.execute("INSERT INTO pipeline_runs (run_date,agent,status,started_at) VALUES "
+                  "('2026-11-27','ingest','ok','t'),('2026-11-27','detect','fail','t')")
+    store.close()
+    html = TestClient(create_app(s)).get("/ops").text
+    assert "自检 正常/提醒/失败" in html and "1/1/1" in html
+    assert "最近巡检" in html and "有失败" in html

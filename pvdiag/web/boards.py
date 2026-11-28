@@ -111,9 +111,26 @@ def boards_router(store, settings, render):
                 "AND (expires_at IS NULL OR expires_at > ?)", (_dt.now().isoformat(timespec='seconds'),)) or 0)
         except Exception:
             muted = 0
+        # 最近一次自检与巡检：ops 页是"系统在不在干活"的第一落点，这两块不能让人再去别处翻
+        health_last = store.scalar("SELECT MAX(run_date) FROM health_checks")
+        doctor = {"ok": 0, "warn": 0, "fail": 0}
+        if health_last:
+            for r in store.query("SELECT status, COUNT(*) n FROM health_checks WHERE run_date=? GROUP BY status",
+                                 (health_last,)).itertuples():
+                doctor[str(r.status)] = int(r.n)
+        runs = []
+        try:
+            run_rows = store.query(
+                "SELECT run_date, COUNT(*) n, SUM(CASE WHEN status='fail' THEN 1 ELSE 0 END) failed "
+                "FROM pipeline_runs GROUP BY run_date ORDER BY run_date DESC LIMIT 3")
+            runs = [{"run_date": r.run_date, "n": int(r.n), "failed": int(r.failed or 0)}
+                    for r in run_rows.itertuples()]
+        except Exception:
+            runs = []
         kpi = {"failed_jobs": int(counts.get("failed", 0)), "pending_jobs": int(counts.get("pending", 0)),
-               "open_alerts": int(len(alerts)), "audits_7d": audits_7d, "muted": muted}
-        return render("ops.html", kpi=kpi, jobs=jobs, alerts=alerts, audits=audits)
+               "open_alerts": int(len(alerts)), "audits_7d": audits_7d, "muted": muted,
+               "doctor_ok": doctor["ok"], "doctor_warn": doctor["warn"], "doctor_fail": doctor["fail"]}
+        return render("ops.html", kpi=kpi, jobs=jobs, alerts=alerts, audits=audits, runs=runs)
 
     @router.get("/stations", response_class=HTMLResponse)
     def stations_matrix():
@@ -476,7 +493,16 @@ OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title
  <div class="kpi {% if kpi.open_alerts %}fault{% endif %}"><div class="v">{{ kpi.open_alerts }}</div><div class="l">未处理告警</div></div>
  <div class="kpi"><div class="v">{{ kpi.audits_7d }}</div><div class="l">近 7 天操作</div></div>
  <div class="kpi {% if kpi.muted %}low{% endif %}"><div class="v">{{ kpi.muted }}</div><div class="l">生效中的静默开关</div></div>
+ <div class="kpi {% if kpi.doctor_fail %}fault{% elif kpi.doctor_warn %}low{% endif %}"><div class="v">{{ kpi.doctor_ok }}/{{ kpi.doctor_warn }}/{{ kpi.doctor_fail }}</div><div class="l">自检 正常/提醒/失败</div></div>
 </div>
+
+<section class="panel"><h2>最近巡检</h2>
+ <table><thead><tr><th>日期</th><th class="num">智能体</th><th class="num">失败</th><th>状态</th></tr></thead><tbody>
+ {% for r in runs %}<tr><td>{{ r.run_date }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.failed }}</td>
+  <td><span class="chip {% if r.failed %}bad{% else %}ok{% endif %}">{% if r.failed %}有失败{% else %}正常{% endif %}</span></td></tr>
+ {% else %}<tr><td colspan="4"><p class="empty">还没有巡检记录</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
 
 <section class="grid cols-2">
  <div class="panel table-panel"><h2>作业队列<span class="hint">失败会按退避重排，pvdiag jobs run 执行</span></h2>
