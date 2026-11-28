@@ -147,19 +147,25 @@ def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
     if rows.empty:
         return "warn", "还没有已完成的采集日（先跑 interval_tick）"
     latest_day = max(rows["day"])
-    day_rows = rows[rows["day"] == latest_day]
-    total_expected = float(day_rows["expected"].sum() or 0)
-    total_received = float(day_rows["received"].sum() or 0)
-    if total_expected <= 0:
-        return "warn", f"{latest_day} 没有应到点数（配置或档案问题）"
-    ratio = total_received / total_expected
-    per_station = day_rows.groupby("station_id").agg(received=("received", "sum"), expected=("expected", "sum"))
-    per_station["ratio"] = per_station["received"] / per_station["expected"].replace(0, float("nan"))
-    worst = per_station["ratio"].idxmin() if len(per_station) else None
-    worst_ratio = float(per_station.loc[worst, "ratio"]) if worst else ratio
-    worst_txt = f"，最差 {worst} 仅 {worst_ratio:.0%}" if worst and worst_ratio < ratio - 0.02 else ""
+    day_rows = rows[rows["day"] == latest_day].copy()
+
+    # 分母怎么定：有的逆变器/记录仪夜间不上报（全天只有白天 12 小时有记录），
+    # 按 96 个槽算会把它误判成"掉了一半数据"。这里用**同一个 (站,日) 里最多的通道到位数**
+    # 作为该站的"记录仪在线窗口"，通道相对这个窗口算到位率；整站离线由数据时延/心跳检查负责。
+    day_rows["active"] = day_rows.groupby(["station_id", "day"])["received"].transform("max")
+    day_rows = day_rows[day_rows["active"] > 0]
+    if day_rows.empty:
+        return "warn", f"{latest_day} 所有通道都没有上报（记录仪/采集链路问题）"
+    day_rows["hit"] = day_rows["received"] / day_rows["active"]
+    station_ratio = day_rows.groupby("station_id")["hit"].mean()
+    ratio = float(day_rows["hit"].mean())
+    worst = station_ratio.idxmin()
+    worst_ratio = float(station_ratio.min())
+    window = int(day_rows["active"].max())
+    worst_txt = f"，最差 {worst} 仅 {worst_ratio:.0%}" if worst_ratio < ratio - 0.02 else ""
     status = "ok" if ratio >= 0.95 and worst_ratio >= 0.9 else ("warn" if ratio >= 0.8 and worst_ratio >= 0.6 else "fail")
-    return status, (f"{latest_day} 采集到位 {ratio:.1%}（{int(total_received)}/{int(total_expected)} 个 15 分钟点）{worst_txt}")
+    note = f"，在线窗口 {window} 个 15 分钟点" if window < 90 else ""
+    return status, f"{latest_day} 采集到位 {ratio:.1%}（相对在线窗口）{worst_txt}{note}"
 
 
 def _consistency_check(store: Store) -> tuple[str, str]:

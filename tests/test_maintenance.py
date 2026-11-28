@@ -76,12 +76,32 @@ def test_slo_check_names_worst_station(tmp_path):
     s.ensure_dirs()
     s.interval_monitoring = True
     store = Store(s.db_path, s.samples_dir)
-    for sid, recv in (("A", 96), ("B", 96), ("C", 46)):
+    # C 站一个通道满、一个通道只有一半 → 相对在线窗口应该被判为掉数
+    for sid, sid2, recv in (("A", "A-pv1", 96), ("B", "B-pv1", 96), ("C", "C-pv1", 96), ("C", "C-pv2", 46)):
         store.execute("INSERT INTO interval_quality_daily (station_id, day, string_id, received, expected, valid) "
-                      "VALUES (?,?,?,?,?,?)", (sid, "2026-11-27", f"{sid}-pv1", recv, 96, recv))
+                      "VALUES (?,?,?,?,?,?)", (sid, "2026-11-27", sid2, recv, 96, recv))
         store.execute("INSERT INTO interval_assessments (station_id, day, through, finished_at) "
                       "VALUES (?,?,?,?)", (sid, "2026-11-27", "2026-11-28T00:05:00", "2026-11-28T00:05:00"))
     status, detail = _slo_check(s, store)
     assert status in ("warn", "fail")
     assert "C" in detail and "48%" in detail
+
+
+def test_slo_check_tolerates_night_offline_loggers(tmp_path):
+    """记录仪夜间不上报（全天只报 48 个点）不该被当成丢数：按在线窗口算到位率。"""
+    from pvdiag.config import Settings
+    from pvdiag.health import _slo_check
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    s.interval_monitoring = True
+    store = Store(s.db_path, s.samples_dir)
+    for string_id, recv in (("A-pv1", 48), ("A-pv2", 47), ("A-pv3", 48)):
+        store.execute("INSERT INTO interval_quality_daily (station_id, day, string_id, received, expected, valid) "
+                      "VALUES ('A','2026-11-27',?,?,96,?)", (string_id, recv, recv))
+    store.execute("INSERT INTO interval_assessments (station_id, day, through, finished_at) VALUES "
+                  "('A','2026-11-27','2026-11-28T00:05:00','2026-11-28T00:05:00')")
+    status, detail = _slo_check(s, store)
+    assert status == "ok", detail
+    assert "在线窗口" in detail
+    store.close()
     store.close()
