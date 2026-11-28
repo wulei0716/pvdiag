@@ -518,7 +518,7 @@ WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}
 <section class="panel table-panel">
 <table><thead><tr><th>工单</th><th>电站 / 区域</th><th>原因</th><th class="num">优先级</th><th class="num">损失/天</th><th class="num">累计损失</th><th>状态</th><th>操作</th></tr></thead><tbody>
 {% for w in rows %}<tr><td><a class="id" href="/workorder/{{w.wo_id}}">{{w.wo_id}}</a><div class="small muted">{{ (w.created_at or "")[:10] }}</div></td><td>{{w.station_id}}<div class="small muted">{{w.roof_area}}</div></td><td>{{w.cause}}</td>
-<td class="num">{{w.priority|num(1)}}</td><td class="num">{{w.loss_kwh_per_day|num(1)}} kWh</td><td class="num">{{w.loss_yuan_total|num(0)}} 元</td>
+<td class="num">{{w.priority|num(1)}}{% if w.escalation_count %} <span class="chip warn" title="超 SLA 自动升级 {{w.escalation_count}} 次">↑</span>{% endif %}</td><td class="num">{{w.loss_kwh_per_day|num(1)}} kWh</td><td class="num">{{w.loss_yuan_total|num(0)}} 元</td>
 <td><span class="chip {% if w.status=='draft' %}warn{% elif w.status=='verified' %}ok{% elif w.status=='reopened' %}bad{% elif w.status=='sent' %}info{% endif %}">{{ w.status|cn }}</span></td>
 <td>{% if w.status in ['draft','reopened'] and not (w.dispatch_result or '').startswith('known:') %}<form class="inline" method="post" action="/workorder/{{w.wo_id}}/send"><button class="primary sm">确认发送</button></form>{% else %}<a class="btn sm" href="/workorder/{{w.wo_id}}">查看</a>{% endif %}</td></tr>
 {% else %}<tr><td colspan="8" class="empty">还没有工单。复核确认的异常和高置信 A/B 级会自动生成草稿。</td></tr>{% endfor %}</tbody></table>

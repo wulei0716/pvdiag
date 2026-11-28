@@ -100,6 +100,7 @@ CREATE TABLE IF NOT EXISTS reviews (
     true_cause TEXT, reject_reason TEXT, note TEXT, reviewed_at TEXT
 );
 CREATE TABLE IF NOT EXISTS workorders (
+    escalated_at TEXT, escalation_count INTEGER DEFAULT 0,
     wo_id TEXT PRIMARY KEY, station_id TEXT, roof_area TEXT, suspect_ids_json TEXT, string_ids_json TEXT,
     cause TEXT, symptom TEXT, checklist_json TEXT, loss_kwh_per_day REAL, loss_kwh_total REAL,
     loss_yuan_total REAL, priority REAL, status TEXT, channel TEXT, dispatch_result TEXT,
@@ -174,10 +175,11 @@ CREATE INDEX IF NOT EXISTS idx_ledger_date ON loss_ledger(date);
 # 当前 schema 版本：只在"需要改结构"时 +1，并同步在 _MIGRATION_STEPS 里写一步说明。
 # 老库靠 _MIGRATIONS 逐列补齐（幂等），新库直接建到最新；版本号落在 schema_migrations 表里，
 # doctor 会显示它，便于判断某个库到底升到哪一版。
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _MIGRATION_NOTES = {
     1: "初始版本化：把历史 _MIGRATIONS 的列补齐记成基线",
     2: "interval_* 表纳入列补齐（事件评价日/撤回标记/质量指标列）",
+    3: "工单 SLA 升级留痕（escalated_at / escalation_count）",
 }
 
 # 老库升级：按表逐列补齐（SQLite 的 CREATE TABLE IF NOT EXISTS 不会加新列）
@@ -192,6 +194,7 @@ _MIGRATIONS = {
     "signatures": {"outage_slots": "INTEGER", "tracker_flag": "INTEGER"},
     "model_registry": {"status": "TEXT", "holdout_json": "TEXT"},
     "pipeline_runs": {"attempt": "INTEGER"},
+    "workorders": {"escalated_at": "TEXT", "escalation_count": "INTEGER DEFAULT 0"},
     # interval 子系统：这些表是后加的，老库可能整张表不存在（PRAGMA 返回空 → 跳过），
     # 存在但缺列时补齐，否则创建索引/查询会在启动阶段直接报 no such column。
     "interval_events": {"evaluated_day": "TEXT NOT NULL DEFAULT ''"},

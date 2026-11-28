@@ -128,6 +128,7 @@ class DispatchCfg(BaseModel):
     sla_dispatch_days: int = 1           # SLA：草稿 → 派发 允许的最大天数
     sla_repair_days: int = 3             # SLA：派发 → 完工 允许的最大天数
     sla_recheck_days: int = 2            # SLA：完工 → 复查 允许的最大天数
+    sla_escalate: bool = True            # 超 SLA 自动升级（提优先级 + 告警 + 留痕），每 3 天最多一次
 
 
 class LossCfg(BaseModel):

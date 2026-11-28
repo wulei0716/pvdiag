@@ -12,6 +12,8 @@ import json
 import os
 import uuid
 from datetime import date, datetime, timedelta
+
+from ..clock import today as _today
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -112,6 +114,15 @@ class WorkOrderAgent(Agent):
                 res.alerts.append(f"{len(failed)} 张工单发送失败，已保持草稿待重试")
         elif ctx.settings.dispatch.mode in ("auto", "gated") and legacy:
             res.alerts.append(f"派单门控未放开（{gate.get('reason')}），{len(legacy)} 张新工单保持草稿待人工确认")
+        try:
+            escalated = self.escalate_sla(ctx.store, ctx.settings)
+            if escalated:
+                worst = "、".join(f"{r['wo_id']}（{r['stage']} {r['age_days']} 天）" for r in escalated[:3])
+                res.alerts.append(f"{len(escalated)} 张工单超 SLA 已自动升级优先级：{worst}"
+                                  + ("…" if len(escalated) > 3 else ""))
+        except Exception as exc:                     # 升级失败不阻断派单主流程
+            ctx.logger.warning("SLA 自动升级失败：%s", exc)
+
         days = ctx.settings.dispatch.stale_alert_days
         stale = self.stale_workorders(ctx.store, days) if days > 0 else []
         if stale:
@@ -127,6 +138,52 @@ class WorkOrderAgent(Agent):
         ctx.shared["dispatch_gate"] = gate
         res.summary = f"新建工单 {len(created)}（已发送 {sent}，模式 {effective}），草稿 {res.metrics['drafts_pending']}（等待负责人群 {route_pending}），复查 {rechecked}"
         return res
+
+    @staticmethod
+    def overdue_workorders(store, settings, limit: int = 50):
+        """超 SLA 的在办工单：草稿超派发 SLA、已派超修复 SLA、完工待复查超复查 SLA。"""
+        d = settings.dispatch
+        stages = [("草稿未派发", "draft", "created_at", d.sla_dispatch_days),
+                  ("已派未完工", "sent", "sent_at", d.sla_repair_days),
+                  ("完工待复查", "done", "closed_at", d.sla_recheck_days)]
+        out = []
+        for label, status, col, limit_days in stages:
+            rows = store.query(
+                f"SELECT wo_id, station_id, priority, {col} AS since, COALESCE(escalation_count,0) esc_count "
+                f"FROM workorders WHERE status=? AND {col} IS NOT NULL AND {col}<>''", (status,))
+            for r in rows.itertuples():
+                try:
+                    age = (_today() - date.fromisoformat(str(r.since)[:10])).days
+                except ValueError:
+                    continue
+                if age >= limit_days:
+                    out.append({"wo_id": r.wo_id, "station_id": r.station_id, "status": status, "stage": label,
+                                "age_days": age, "priority": float(r.priority or 0), "sla_days": limit_days,
+                                "escalations": int(r.esc_count or 0)})
+        return out[:limit]
+
+    @staticmethod
+    def escalate_sla(store, settings) -> List[Dict]:
+        """超 SLA 自动升级：优先级上浮 30%（至少 +1），每张单 3 天内最多升一次，并写审计。"""
+        if not getattr(settings.dispatch, "sla_escalate", True):
+            return []
+        escalated = []
+        for row in WorkOrderAgent.overdue_workorders(store, settings):
+            last = store.scalar("SELECT escalated_at FROM workorders WHERE wo_id=?", (row["wo_id"],))
+            if last:
+                try:
+                    if (_today() - date.fromisoformat(str(last)[:10])).days < 3:
+                        continue
+                except ValueError:
+                    pass
+            new_priority = round(max(row["priority"] * 1.3, row["priority"] + 1.0), 2)
+            store.execute("UPDATE workorders SET priority=?, escalated_at=?, "
+                          "escalation_count=COALESCE(escalation_count,0)+1 WHERE wo_id=?",
+                          (new_priority, _today().isoformat(), row["wo_id"]))
+            store.audit(actor="system", action="workorder.escalate", target=row["wo_id"],
+                        detail=f"{row['stage']} 超 {row['age_days']} 天，优先级 {row['priority']}→{new_priority}")
+            escalated.append({**row, "new_priority": new_priority})
+        return escalated
 
     @staticmethod
     def stale_workorders(store, days: int = 7, limit: int = 20):
