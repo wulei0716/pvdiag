@@ -12,9 +12,9 @@ from pvdiag.config import Settings
 from pvdiag.web.app import create_app
 
 PAGES = ["/", "/strings", "/review", "/workorders", "/calendar", "/timeline", "/intervals",
-         "/interval-quality", "/overview", "/funnel", "/health"]
+         "/interval-quality", "/overview", "/funnel", "/health", "/trends", "/workload"]
 FILTER_PAGES = ["/", "/strings", "/review", "/workorders", "/calendar", "/timeline", "/intervals",
-                "/interval-quality"]
+                "/interval-quality", "/trends"]
 
 
 @pytest.fixture(scope="module")

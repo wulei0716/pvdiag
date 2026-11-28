@@ -140,8 +140,10 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                  readonly_token if readonly_token is not None else os.environ.get("PVDIAG_WEB_READONLY_TOKEN"))
     from .intervals import INTERVAL_TEMPLATES, interval_router
     from .interval_quality import QUALITY_TEMPLATES, quality_router
+    from .boards import BOARDS_TEMPLATES, boards_router
     from .overview import OVERVIEW_TEMPLATES, overview_router
-    env = Environment(loader=DictLoader({**TEMPLATES, **INTERVAL_TEMPLATES, **QUALITY_TEMPLATES, **OVERVIEW_TEMPLATES}),
+    env = Environment(loader=DictLoader({**TEMPLATES, **INTERVAL_TEMPLATES, **QUALITY_TEMPLATES,
+                                        **OVERVIEW_TEMPLATES, **BOARDS_TEMPLATES}),
                       autoescape=select_autoescape(["html"]))
     env.filters["pct"] = lambda x: ("—" if _isnan(x) else f"{float(x):+.1%}")
     env.filters["num"] = lambda x, d=1: ("—" if _isnan(x) else f"{float(x):,.{d}f}")
@@ -705,6 +707,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         return JSONResponse(curve_chart(store, string_id, d or latest_date(), p["inverter_id"].iloc[0]))
 
     app.include_router(overview_router(store, settings, render))
+    app.include_router(boards_router(store, settings, render))
     app.include_router(interval_router(store, settings, render))
     app.include_router(quality_router(store, settings, render))
     return app

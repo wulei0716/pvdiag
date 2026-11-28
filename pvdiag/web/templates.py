@@ -221,6 +221,8 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <a class="item {% if active=='strings' %}on{% endif %}"{% if active=='strings' %} aria-current="page"{% endif %} href="/strings">组串热力图</a>
   <a class="item {% if active=='calendar' %}on{% endif %}"{% if active=='calendar' %} aria-current="page"{% endif %} href="/calendar">月度日历</a>
   <a class="item {% if active=='timeline' %}on{% endif %}"{% if active=='timeline' %} aria-current="page"{% endif %} href="/timeline">事件时间轴</a>
+  <a class="item {% if active=='trends' %}on{% endif %}"{% if active=='trends' %} aria-current="page"{% endif %} href="/trends">趋势看板</a>
+  <a class="item {% if active=='workload' %}on{% endif %}"{% if active=='workload' %} aria-current="page"{% endif %} href="/workload">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item {% if active=='intervals' %}on{% endif %}"{% if active=='intervals' %} aria-current="page"{% endif %} href="/intervals">15 分钟事件</a>
   <a class="item {% if active=='interval_quality' %}on{% endif %}"{% if active=='interval_quality' %} aria-current="page"{% endif %} href="/interval-quality">采集质量与验收</a>

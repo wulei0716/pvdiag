@@ -1,0 +1,182 @@
+"""趋势看板与处置效率看板：把"最近在变好还是变坏"和"人卡在哪一步"单独成页。
+
+原来看板的重点在"今天"，管理者要判断趋势得自己翻日报；工单效率只有漏斗页的停留中位数，
+没有"派发时延 / 修复周期 / 复查通过率"这些能问责的指标。
+"""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import Dict, List
+
+import pandas as pd
+from fastapi import APIRouter
+from fastapi.responses import HTMLResponse
+
+from .svgchart import bar_chart, hbar_chart, line_chart
+
+TRENDS_TEMPLATE = r"""{% extends "base.html" %}{% set active='trends' %}{% block title %}趋势看板{% endblock %}{% block body %}
+<div class="top"><h1>趋势看板</h1><span class="sub">近 {{ days }} 天：发现在变多还是变少、修复有没有跟上、钱在不在回来</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+<form class="filters" method="get" action="/trends">
+ <label class="field">观察窗口<select name="days" onchange="this.form.submit()">{% for d in window_options %}<option value="{{ d }}" {% if d==days %}selected{% endif %}>近 {{ d }} 天</option>{% endfor %}</select></label>
+</form>
+
+<div class="kpis">
+ <div class="kpi"><div class="v">{{ kpi.new_cases }}</div><div class="l">新增案例<span class="dim"> · 日均 {{ kpi.per_day }}</span></div></div>
+ <div class="kpi ok"><div class="v">{{ kpi.closed_cases }}</div><div class="l">已关闭</div></div>
+ <div class="kpi fault"><div class="v">{{ kpi.lost_yuan|num(0) }}<small>元</small></div><div class="l">新增未修复损失</div></div>
+ <div class="kpi {% if kpi.confirm_rate is not none and kpi.confirm_rate >= 0.6 %}ok{% endif %}"><div class="v">{% if kpi.confirm_rate is not none %}{{ (kpi.confirm_rate*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">复核确认率</div></div>
+</div>
+
+<section class="grid cols-2">
+ <div class="panel"><h2>每天新增案例 vs 关闭<span class="hint">两条线拉开 = 修复跟不上发现</span></h2>{{ chart_flow | safe }}</div>
+ <div class="panel"><h2>每天新增未修复损失（元）<span class="hint">当天新冒出来的钱口子</span></h2>{{ chart_loss | safe }}</div>
+</section>
+
+<section class="grid cols-2 section-gap">
+ <div class="panel"><h2>近 6 个月新增案例</h2>{{ chart_monthly | safe }}</div>
+ <div class="panel"><h2>各站未修复损失（元）</h2>{{ chart_station | safe }}</div>
+</section>
+{% endblock %}"""
+
+WORKLOAD_TEMPLATE = r"""{% extends "base.html" %}{% set active='workload' %}{% block title %}处置效率{% endblock %}{% block body %}
+<div class="top"><h1>处置效率</h1><span class="sub">派单快不快、修得慢不慢、修完复查过不过——按环节问责</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+
+<div class="kpis">
+ <div class="kpi {% if kpi.dispatch_median is not none and kpi.dispatch_median <= 1 %}ok{% endif %}"><div class="v">{% if kpi.dispatch_median is not none %}{{ kpi.dispatch_median|num(1) }}{% else %}—{% endif %}<small>天</small></div><div class="l">派发时延（创建→派发，中位）</div></div>
+ <div class="kpi low"><div class="v">{% if kpi.repair_median is not none %}{{ kpi.repair_median|num(1) }}{% else %}—{% endif %}<small>天</small></div><div class="l">修复周期（派发→完工，中位）</div></div>
+ <div class="kpi {% if kpi.recheck_pass is not none and kpi.recheck_pass >= 0.8 %}ok{% endif %}"><div class="v">{% if kpi.recheck_pass is not none %}{{ (kpi.recheck_pass*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">复查通过率</div></div>
+ <div class="kpi {% if kpi.stale %}fault{% endif %}"><div class="v">{{ kpi.stale }}</div><div class="l">超 {{ stale_days }} 天未推进</div></div>
+</div>
+
+<section class="grid cols-2">
+ <div class="panel"><h2>工单状态分布</h2>{{ chart_status | safe }}</div>
+ <div class="panel"><h2>近 8 周修复周期（中位天数）</h2>{{ chart_weekly | safe }}</div>
+</section>
+
+<section class="panel table-panel section-gap">
+ <table><thead><tr><th>工单</th><th>电站</th><th>原因</th><th class="num">已停留</th><th class="num">日损失</th><th>状态</th></tr></thead><tbody>
+ {% for r in slowest %}<tr><td><a class="id" href="/workorder/{{ r.wo_id }}">{{ r.wo_id }}</a></td><td>{{ r.station_id }}</td>
+  <td>{{ r.cause }}</td><td class="num">{{ r.age_days }} 天</td><td class="num">{{ r.loss_kwh_per_day|num(1) }} kWh</td>
+  <td><span class="chip {% if r.status=='draft' %}warn{% elif r.status=='verified' %}ok{% elif r.status=='reopened' %}bad{% else %}info{% endif %}">{{ r.status|cn }}</span></td></tr>
+ {% else %}<tr><td colspan="6"><p class="empty">没有在办工单</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+{% endblock %}"""
+
+BOARDS_TEMPLATES = {"trends.html": TRENDS_TEMPLATE, "workload.html": WORKLOAD_TEMPLATE}
+
+
+def _daily_counts(store, column: str, days: int) -> Dict[str, int]:
+    start = (date.today() - timedelta(days=days - 1)).isoformat()
+    df = store.query(f"SELECT substr({column},1,10) d, COUNT(*) n FROM workorders "
+                     f"WHERE {column} IS NOT NULL AND substr({column},1,10)>=? GROUP BY d", (start,))
+    return dict(zip(df["d"], df["n"])) if not df.empty else {}
+
+
+def boards_router(store, settings, render):
+    router = APIRouter()
+
+    @router.get("/trends", response_class=HTMLResponse)
+    def trends(days: int = 30):
+        days = max(7, min(int(days or 30), 180))
+        start = (date.today() - timedelta(days=days - 1)).isoformat()
+        axis = [(date.today() - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
+
+        new_by_day = store.query("SELECT date d, COUNT(*) n FROM suspects WHERE date>=? GROUP BY d", (start,))
+        new_map = dict(zip(new_by_day["d"], new_by_day["n"])) if not new_by_day.empty else {}
+        closed_map = _daily_counts(store, "closed_at", days)
+        sent_map = _daily_counts(store, "sent_at", days)
+        loss_map = dict(store.query(
+            "SELECT date d, SUM(lost_yuan) v FROM loss_ledger WHERE date>=? GROUP BY d", (start,)).itertuples(index=False))
+
+        flow = line_chart([x[5:] for x in axis], [
+            {"label": "新增", "data": [int(new_map.get(x, 0)) for x in axis]},
+            {"label": "关闭", "data": [int(closed_map.get(x, 0) + sent_map.get(x, 0)) for x in axis]},
+        ], "每天案例：新增 vs 关闭", "件", label_every=max(3, days // 8))
+        chart_loss = line_chart([x[5:] for x in axis],
+                                [{"label": "元", "data": [round(float(loss_map.get(x, 0)), 1) for x in axis]}],
+                                "每天新增未修复损失", "元", label_every=max(3, days // 8))
+
+        months = [(date.today().replace(day=1) - timedelta(days=31 * k)).strftime("%Y-%m") for k in range(5, -1, -1)]
+        monthly = store.query("SELECT substr(date,1,7) m, COUNT(*) n FROM suspects WHERE date>=? GROUP BY m", (months[0],))
+        mmap = dict(zip(monthly["m"], monthly["n"])) if not monthly.empty else {}
+        chart_monthly = bar_chart(months, [int(mmap.get(m, 0)) for m in months], ["clear"] * len(months),
+                                  "近 6 个月新增案例", hlines=(), y_min=0, y_max=max(1, max(mmap.values() or [1])) * 1.2)
+
+        station_loss = store.query(
+            "SELECT s.station_id, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+            "WHERE l.quantified=1 GROUP BY s.station_id ORDER BY v DESC")
+        chart_station = hbar_chart([{"label": r.station_id, "value": round(float(r.v), 1)}
+                                    for r in station_loss.itertuples()], unit=" 元") if not station_loss.empty \
+            else '<p class="empty">还没有可量化的损失</p>'
+
+        stats = store.query("SELECT decision FROM reviews WHERE reviewed_at>=?", (start,))
+        n_reviewed = int(len(stats))
+        confirm_rate = float((stats["decision"].isin(["confirm", "modify"])).mean()) if n_reviewed else None
+        lost = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE quantified=1 AND date>=?", (start,)) or 0)
+        kpi = {"new_cases": int(sum(new_map.values())), "closed_cases": int(sum(closed_map.values())),
+               "per_day": round(sum(new_map.values()) / days, 1), "lost_yuan": lost,
+               "confirm_rate": confirm_rate}
+        return render("trends.html", days=days, window_options=(7, 30, 90),
+                      kpi=kpi, chart_flow=flow, chart_loss=chart_loss,
+                      chart_monthly=chart_monthly, chart_station=chart_station)
+
+    @router.get("/workload", response_class=HTMLResponse)
+    def workload():
+        stale_days = settings.dispatch.stale_alert_days or 7
+        rows = store.query(
+            "SELECT wo_id, station_id, cause, status, priority, loss_kwh_per_day, created_at, sent_at, closed_at, "
+            "CAST(julianday(COALESCE(?,'now')) - julianday(COALESCE(created_at,'now')) AS INTEGER) age_days "
+            "FROM workorders", (date.today().isoformat(),))
+        df = rows if isinstance(rows, pd.DataFrame) else pd.DataFrame()
+
+        def med_days(start_col: str, end_col: str):
+            if df.empty:
+                return None
+            sub = df[df[start_col].notna() & df[end_col].notna()]
+            if sub.empty:
+                return None
+            delta = (pd.to_datetime(sub[end_col]) - pd.to_datetime(sub[start_col])).dt.total_seconds() / 86400
+            return round(float(delta.median()), 1) if len(delta) else None
+
+        dispatch_median = med_days("created_at", "sent_at")
+        repair_median = med_days("sent_at", "closed_at")
+        done = int((df["status"] == "done").sum()) if not df.empty else 0
+        verified = int((df["status"] == "verified").sum()) if not df.empty else 0
+        recheck_pass = (verified / (verified + done)) if (verified + done) else None
+        stale = int(((df["status"].isin(["draft", "sent", "done", "reopened"])) & (df["age_days"] >= stale_days)).sum()) \
+            if not df.empty else 0
+
+        status_counts = df["status"].value_counts().to_dict() if not df.empty else {}
+        chart_status = hbar_chart([{"label": settings_cn.get(k, k), "value": int(v)}
+                                   for k, v in status_counts.items()], unit=" 张") if status_counts \
+            else '<p class="empty">还没有工单</p>'
+
+        weekly_svg = '<p class="empty">样本不足</p>'
+        if not df.empty:
+            sub = df[df["sent_at"].notna() & df["closed_at"].notna()].copy()
+            if len(sub) >= 2:
+                sub["wk"] = pd.to_datetime(sub["closed_at"]).dt.strftime("%m-%d")
+                sub["days"] = (pd.to_datetime(sub["closed_at"]) - pd.to_datetime(sub["sent_at"])).dt.total_seconds() / 86400
+                weekly = sub.groupby("wk")["days"].median().tail(8)
+                weekly_svg = bar_chart(list(weekly.index), [round(float(v), 1) for v in weekly.values],
+                                       ["clear"] * len(weekly), "每周修复周期中位数（天）", hlines=(),
+                                       y_min=0, y_max=max(1.0, float(weekly.max()) * 1.25))
+
+        slowest = []
+        if not df.empty:
+            act = df[df["status"].isin(["draft", "sent", "done", "reopened"])].sort_values("age_days", ascending=False)
+            slowest = act.head(10)[["wo_id", "station_id", "cause", "status", "loss_kwh_per_day", "age_days"]] \
+                .fillna({"age_days": 0}).to_dict("records")
+        kpi = {"dispatch_median": dispatch_median, "repair_median": repair_median,
+               "recheck_pass": recheck_pass, "stale": stale}
+        return render("workload.html", kpi=kpi, stale_days=stale_days, slowest=slowest,
+                      chart_status=chart_status, chart_weekly=weekly_svg)
+
+    return router
+
+
+settings_cn = {"draft": "草稿", "sent": "已派发", "done": "待复查", "verified": "已复查",
+               "reopened": "重开", "closed": "已关闭"}

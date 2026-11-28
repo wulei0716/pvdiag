@@ -1,0 +1,52 @@
+"""趋势看板与处置效率看板：能不能一眼看出"在变好还是变坏""卡在哪一步"。"""
+from datetime import date, timedelta
+
+from fastapi.testclient import TestClient
+
+from pvdiag.config import Settings
+from pvdiag.storage import Store
+from pvdiag.web.app import create_app
+
+
+def _env(tmp_path):
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO stations (station_id,name,platform) VALUES ('S1','站一','csv'),('S2','站二','csv')")
+    today = date.today()
+    for k in range(10):
+        day = (today - timedelta(days=k)).isoformat()
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,dev_today,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"p{k}", "S1-INV01-pv1", "I1", "S1" if k % 2 else "S2", day, day, "string", "B", "遮挡",
+                       -0.06, 3, "reviewing"))
+        store.execute("INSERT INTO loss_ledger (string_id,date,suspect_id,lost_kwh,lost_yuan,quantified) "
+                      "VALUES ('S1-INV01-pv1',?,?,5,30,1)", (day, f"p{k}"))
+    # 一张已闭环工单（派发 2 天后完工）+ 一张卡住的草稿
+    created = (today - timedelta(days=20)).isoformat() + "T10:00:00"
+    sent = (today - timedelta(days=19)).isoformat() + "T10:00:00"
+    closed = (today - timedelta(days=17)).isoformat() + "T10:00:00"
+    store.execute("INSERT INTO workorders (wo_id,station_id,cause,status,priority,loss_kwh_per_day,created_at,sent_at,closed_at) "
+                  "VALUES ('W1','S1','遮挡','done',10,2.0,?,?,?)", (created, sent, closed))
+    store.execute("INSERT INTO workorders (wo_id,station_id,cause,status,priority,loss_kwh_per_day,created_at) "
+                  "VALUES ('W2','S2','断线','draft',5,1.0,?)", (created,))
+    store.close()
+    return s
+
+
+def test_trends_page_renders_kpis_and_charts(tmp_path):
+    client = TestClient(create_app(_env(tmp_path)))
+    html = client.get("/trends").text
+    assert "趋势看板" in html and "新增案例" in html
+    assert html.count("<svg") >= 3
+    assert "每天新增案例 vs 关闭" in html
+    assert client.get("/trends?days=7").status_code == 200
+    assert client.get("/trends?days=9999").status_code == 200       # 越界夹取
+
+
+def test_workload_page_reports_latency_and_stale(tmp_path):
+    client = TestClient(create_app(_env(tmp_path)))
+    html = client.get("/workload").text
+    assert "处置效率" in html and "派发时延" in html and "修复周期" in html
+    assert "W2" in html                                             # 卡住的草稿进"最慢"表
+    assert html.count("<svg") >= 1
