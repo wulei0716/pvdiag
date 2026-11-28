@@ -463,6 +463,7 @@ OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title
    <td class="small">{{ a.message|string|truncate(72) }}</td></tr>
   {% else %}<tr><td colspan="4"><p class="empty">没有未处理告警</p></td></tr>{% endfor %}
   </tbody></table>
+  {% if alerts | selectattr('source', 'equalto', 'ingest') | list %}<p class="small muted">采集类告警多为适配器凭据缺失：配置 <code>adapter.appkey / secret_key</code> 或对应环境变量后重跑 <code>pvdiag ingest</code>，数据恢复后告警会自动收敛。</p>{% endif %}
  </div>
 </section>
 
