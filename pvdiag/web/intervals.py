@@ -45,7 +45,7 @@ INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %
 {% for r in rows %}<tr><td class="small">{{ (r.last_at or '')[:16]|replace('T',' ') }}</td><td>{{r.station_id}}<div class="small muted">{{r.target_id}}</div></td><td><a href="/intervals/{{r.event_id}}">{{r.label}}</a></td><td><span class="chip {% if r.state in ('alarm','reopened','false_alarm') %}bad{% elif r.state in ('warning','open','received','retest') %}warn{% elif r.state in ('recovered','verified','auto_recovered') %}ok{% endif %}">{{states.get(r.state,r.state)}}</span>{% if r.withdrawn %} <span class="chip dim">已撤回</span>{% endif %}</td>
 <td>{{states.get(r.workflow,'—')}}{% if r.owner %} <span class="small muted">{{r.owner}}</span>{% endif %}</td><td><span class="chip {% if r.delivery=='sent' %}ok{% elif r.delivery in ('failed','no_route') %}bad{% elif r.delivery %}warn{% endif %}">{{delivery.get(r.delivery,'—')}}</span></td></tr>
 {% else %}<tr><td colspan="6" class="empty">此范围内暂无周期事件</td></tr>{% endfor %}</tbody></table>
-<p class="small muted" style="margin:var(--sp-3) 0 0">第 {{page}} 页 · 每页 {{per_page}} 条{% if not more %} · 已到末页{% endif %}</p>
+<p class="small muted pagerinfo">第 {{page}} 页 · 每页 {{per_page}} 条{% if not more %} · 已到末页{% endif %}</p>
 {% if page>1 %}<a class="btn sm" href="?station={{station|urlencode}}&status={{status|urlencode}}&page={{page-1}}&per_page={{per_page}}">上一页</a>{% endif %}
 {% if more %}<a class="btn sm" href="?station={{station|urlencode}}&status={{status|urlencode}}&page={{page+1}}&per_page={{per_page}}">下一页</a>{% endif %}</section>{% endblock %}"""
 

@@ -89,6 +89,7 @@ html.onb-off .onb{display:none}
 .boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
   margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
