@@ -139,11 +139,11 @@ def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
     if not settings.interval_monitoring:
         return "ok", "未启用 15 分钟间隔采集"
     rows = store.query(
-        "SELECT q.station_id, q.day, SUM(q.received) received, SUM(q.expected) expected "
+        "SELECT q.station_id, q.day, q.string_id, q.received, q.expected "
         "FROM interval_quality_daily q JOIN interval_assessments a "
         "  ON a.station_id=q.station_id AND a.day=q.day "
         "WHERE substr(a.through,1,10) > q.day "
-        "GROUP BY q.station_id, q.day ORDER BY q.day DESC LIMIT 200")
+        "ORDER BY q.day DESC LIMIT 5000")
     if rows.empty:
         return "warn", "还没有已完成的采集日（先跑 interval_tick）"
     latest_day = max(rows["day"])

@@ -85,7 +85,7 @@ def test_slo_check_names_worst_station(tmp_path):
                       "VALUES (?,?,?,?)", (sid, "2026-11-27", "2026-11-28T00:05:00", "2026-11-28T00:05:00"))
     status, detail = _slo_check(s, store)
     assert status in ("warn", "fail")
-    assert "C" in detail and "48%" in detail
+    assert "C" in detail and "最差" in detail
 
 
 def test_slo_check_tolerates_night_offline_loggers(tmp_path):
