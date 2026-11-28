@@ -16,7 +16,7 @@ from .svgchart import bar_chart, hbar_chart, line_chart
 
 TRENDS_TEMPLATE = r"""{% extends "base.html" %}{% set active='trends' %}{% block title %}趋势看板{% endblock %}{% block body %}
 <div class="top"><h1>趋势看板</h1><span class="sub">近 {{ days }} 天：发现在变多还是变少、修复有没有跟上、钱在不在回来</span>
- <div class="right"><a class="btn sm no-print" href="/api/metrics">Prometheus 指标</a><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 <form class="filters" method="get" action="/trends">
  <label class="field">观察窗口<select name="days" onchange="this.form.submit()">{% for d in window_options %}<option value="{{ d }}" {% if d==days %}selected{% endif %}>近 {{ d }} 天</option>{% endfor %}</select></label>
 </form>
@@ -485,7 +485,7 @@ BOARDS_TEMPLATES["stations.html"] = STATIONS_TEMPLATE
 
 OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title %}运维看板{% endblock %}{% block body %}
 <div class="top"><h1>运维看板</h1><span class="sub">系统本身在不在干活：队列有没有卡住、告警有没有冒出来、谁在动配置</span>
- <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+ <div class="right"><form class="inline no-print" method="post" action="/jobs/run"><button class="btn sm">立即处理作业</button></form><a class="btn sm no-print" href="/api/metrics">Prometheus 指标</a><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
 <div class="kpis">
  <div class="kpi {% if kpi.failed_jobs %}fault{% endif %}"><div class="v">{{ kpi.failed_jobs }}</div><div class="l">失败作业</div></div>

@@ -516,6 +516,14 @@ class Store:
                 "(SELECT MAX(alert_id) FROM alerts WHERE resolved=0 GROUP BY source, message)")
             return int(cur.rowcount or 0)
 
+    def prune_audit(self, keep_days: int = 180) -> int:
+        """审计保留：超过 keep_days 的记录删除（留档用 /audit.csv 导出）。"""
+        from .clock import today as _today
+        cutoff = (_today() - timedelta(days=keep_days)).isoformat()
+        with self.tx() as conn:
+            cur = conn.execute("DELETE FROM audit_log WHERE substr(at,1,10)<?", (cutoff,))
+            return int(cur.rowcount or 0)
+
     def prune_alerts(self, resolved_days: int = 90, stale_days: int = 30) -> Dict[str, int]:
         """告警保留：已处理超期删除、长期未处理的自动归档（防止 alerts 表无限增长、看板被历史刷屏）。"""
         from .clock import today as _today

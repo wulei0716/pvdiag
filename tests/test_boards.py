@@ -169,3 +169,28 @@ def test_ops_board_shows_doctor_and_recent_runs(tmp_path):
     html = TestClient(create_app(s)).get("/ops").text
     assert "自检 正常/提醒/失败" in html and "1/1/1" in html
     assert "最近巡检" in html and "有失败" in html
+
+
+def test_ops_job_run_button_executes_queue(tmp_path, monkeypatch):
+    """运维页一键处理作业：管理员能点，执行到期作业并留审计；只读账号不能写。"""
+    from pvdiag import jobs as joblib
+    s = _env(tmp_path)
+    store = Store(s.db_path, s.samples_dir)
+    store.enqueue_job("noop")
+    store.close()
+    called = {}
+
+    def fake(settings, payload):
+        called["ok"] = True
+        return "done"
+
+    monkeypatch.setitem(joblib.HANDLERS, "noop", fake)
+    c = TestClient(create_app(s))
+    assert "立即处理作业" in c.get("/ops").text
+    r = c.post("/jobs/run", headers={"Origin": "http://testserver"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/ops"
+    assert called.get("ok") is True
+    store = Store(s.db_path, s.samples_dir)
+    assert store.job_counts().get("done") == 1
+    assert any(a["action"] == "jobs.run" for a in store.recent_audit(limit=5).to_dict("records"))
+    store.close()

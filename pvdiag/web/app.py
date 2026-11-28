@@ -296,6 +296,15 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       viewers=sum(1 for a in accounts if a["role"] == "viewer"),
                       silent=sum(1 for a in accounts if a["count"] == 0))
 
+    @app.post("/jobs/run")
+    def jobs_run_now(request: Request):
+        """运维页一键处理到期作业（管理员）；失败会按退避重排，不会卡住。"""
+        from .. import jobs as _joblib
+        stats = _joblib.run_jobs(settings, store, limit=5)
+        _actor.record(store, request, "jobs.run", "",
+                      f"领取 {stats['claimed']}，成功 {stats['done']}，重排 {stats['retried']}，失败 {stats['failed']}")
+        return RedirectResponse("/ops", status_code=303)
+
     @app.get("/audit.csv")
     def audit_csv(actor: str = "", action: str = ""):
         """审计导出（留档/交接用）：UTF-8 BOM，Excel 直接打开。"""

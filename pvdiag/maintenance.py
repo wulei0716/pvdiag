@@ -42,6 +42,7 @@ def run_maintain(settings: Settings, keep: int = 7, log_mb: int = 20) -> Dict:
     try:
         pruned = store.prune_alerts()
         pruned["deduped"] = store.dedupe_open_alerts()
+        pruned["audit_deleted"] = store.prune_audit(keep_days=180)
     finally:
         store.close()
     result["alerts"] = pruned

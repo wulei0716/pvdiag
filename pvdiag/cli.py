@@ -260,6 +260,7 @@ def cmd_maintain(args):
     pruned = res["alerts"]
     print(f"告警保留：删除已处理 {pruned['deleted']} 条、归档长期未处理 {pruned['archived']} 条")
     print(f"告警去重：合并重复未处理 {pruned.get('deduped', 0)} 条")
+    print(f"审计保留：删除超过 180 天 {pruned.get('audit_deleted', 0)} 条")
 
 
 def cmd_jobs(args):

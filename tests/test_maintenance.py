@@ -106,3 +106,17 @@ def test_slo_check_tolerates_night_offline_loggers(tmp_path):
     assert "在线窗口" in detail
     store.close()
     store.close()
+
+
+def test_prune_audit_keeps_recent(tmp_path):
+    """审计保留：超过 180 天的删除，近期保留。"""
+    data = tmp_path / "data"
+    data.mkdir()
+    store = Store(data / "pvdiag.sqlite", data / "samples")
+    store.audit("张三", "review.confirm", "p1")
+    store.execute("INSERT INTO audit_log(at,actor,action,target,detail,ip) VALUES "
+                  "('2025-01-01T10:00:00+08:00','old','x','','','')")
+    assert store.prune_audit(keep_days=180) == 1
+    rows = store.recent_audit(limit=10)
+    assert len(rows) == 1 and rows.iloc[0]["actor"] == "张三"
+    store.close()
