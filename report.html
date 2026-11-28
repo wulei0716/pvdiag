@@ -110,15 +110,21 @@ html.dense .top{margin-bottom:var(--sp-5)}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
-  nav.side,.no-print,.top .right{display:none!important}
+  nav.side,.no-print,.top .right,.filters,.bulkbar,.pager{display:none!important}
   .layout{display:block}
   main{padding:0}
   body{background:#fff;color:#000}
+  .top{margin-bottom:var(--sp-4)}
+  /* 打印用单栏：两列网格在半张 A4 上会被压扁，表格溢出 */
+  .grid,.kpis{display:block!important}
+  .kpi{display:inline-block;width:30%;vertical-align:top;margin:0 2% var(--sp-4) 0}
   .panel,.kpi{border:1px solid #bbb;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
-  .panel{margin-bottom:var(--sp-4)}
+  .panel{margin-bottom:var(--sp-4);padding:var(--sp-5)}
+  .panel.table-panel{padding:0;overflow:visible}
   a{color:inherit;text-decoration:none}
   th{position:static;background:#f2f2f2}
-  table{font-size:var(--fs-2xs)}
+  table{font-size:var(--fs-2xs);width:100%;table-layout:auto;display:table}
+  .vtl{display:none!important}
   .chip{border-color:#bbb}
   svg.chart{max-width:100%;height:auto;display:block;margin:0 auto;page-break-inside:avoid}
 }
@@ -242,11 +248,11 @@ form{display:none!important}
   <a class="item " href="#">账户管理</a>
   <a class="item " href="#">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 10:30
+  <div class="foot">最近巡检日 2026-11-26<br>11-28 10:39
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 10:30</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 10:39</div>
 
 
 <div class="top"><h1>每日巡检报告</h1><span class="sub">2026-11-27</span>
