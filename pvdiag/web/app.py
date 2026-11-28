@@ -569,7 +569,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       qa=qa.pipe(recs), advice=advice, bl=bl)
 
     @app.post("/suspect/{suspect_id}/ask")
-    def suspect_ask(suspect_id: str, question: str = Form(...)):
+    def suspect_ask(request: Request, suspect_id: str, question: str = Form(...)):
         from ..llm import ask
         ask(settings, store, suspect_id, question.strip()[:300])
         _actor.record(store, request, "suspect.ask", suspect_id, question.strip()[:120])
