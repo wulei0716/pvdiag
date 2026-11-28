@@ -201,3 +201,24 @@ def test_web_code_check_detects_stale_process(tmp_path):
     fresh = (datetime.now() + timedelta(minutes=1)).strftime("%a %b %d %H:%M:%S %Y")
     status, detail = _web_code_check(s, process_start=fresh)
     assert status == "ok"
+
+
+def test_maintain_folds_stale_ingest_alerts(tmp_path):
+    """采集失败告警在数据恢复后不该常驻看板：维护时折叠掉隔天以前的 ingest 告警。"""
+    from datetime import date, timedelta
+    from pvdiag.config import Settings
+    from pvdiag.maintenance import run_maintain
+    from pvdiag.storage import Store
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    st = Store(s.db_path, s.samples_dir)
+    old = (date.today() - timedelta(days=3)).isoformat()
+    st.alert(old, "warn", "ingest", "SG-1 数据时延 3 天")
+    st.alert(date.today().isoformat(), "warn", "ingest", "SG-1 今天的失败")
+    st.close()
+    res = run_maintain(s, keep=1)
+    assert res["alerts"]["ingest_folded"] == 1
+    st = Store(s.db_path, s.samples_dir)
+    left = st.query("SELECT COUNT(*) n FROM alerts WHERE resolved=0")
+    assert int(left.iloc[0]["n"]) == 1
+    st.close()

@@ -40,8 +40,9 @@ def run_maintain(settings: Settings, keep: int = 7, log_mb: int = 20) -> Dict:
     result["rotated"] = rotate_logs(settings.data_dir / "logs", log_mb)
     store = Store(settings.db_path, settings.samples_dir)
     try:
-        pruned = store.prune_alerts()
+        pruned = store.prune_alerts(stale_days=7)
         pruned["deduped"] = store.dedupe_open_alerts()
+        pruned["ingest_folded"] = store.resolve_stale_source_alerts("ingest", days=1)
         pruned["audit_deleted"] = store.prune_audit(keep_days=180)
     finally:
         store.close()

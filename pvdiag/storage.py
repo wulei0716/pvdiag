@@ -524,6 +524,15 @@ class Store:
             cur = conn.execute("DELETE FROM audit_log WHERE substr(at,1,10)<?", (cutoff,))
             return int(cur.rowcount or 0)
 
+    def resolve_stale_source_alerts(self, source: str, days: int = 1) -> int:
+        """把某个来源的陈旧未处理告警折叠掉（如 ingest：数据新鲜度已由巡检守护，历史失败不必常驻看板）。"""
+        from .clock import today as _today
+        cutoff = (_today() - timedelta(days=days)).isoformat()
+        with self.tx() as conn:
+            cur = conn.execute("UPDATE alerts SET resolved=1 WHERE resolved=0 AND source=? AND substr(run_date,1,10)<?",
+                               (source, cutoff))
+            return int(cur.rowcount or 0)
+
     def prune_alerts(self, resolved_days: int = 90, stale_days: int = 30) -> Dict[str, int]:
         """告警保留：已处理超期删除、长期未处理的自动归档（防止 alerts 表无限增长、看板被历史刷屏）。"""
         from .clock import today as _today
