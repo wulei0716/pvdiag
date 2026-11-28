@@ -66,3 +66,22 @@ def test_alerts_are_aggregated_and_pruned(tmp_path):
     result = store.prune_alerts(resolved_days=90, stale_days=1)     # 1 天前的未处理告警视为"长期"
     assert result["deleted"] >= 1 and result["archived"] >= 2
     store.close()
+
+
+def test_slo_check_names_worst_station(tmp_path):
+    """一个站掉一半、其它站 100%：总体 94.9% 看似正常，必须点名最差站。"""
+    from pvdiag.config import Settings
+    from pvdiag.health import _slo_check
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    s.interval_monitoring = True
+    store = Store(s.db_path, s.samples_dir)
+    for sid, recv in (("A", 96), ("B", 96), ("C", 46)):
+        store.execute("INSERT INTO interval_quality_daily (station_id, day, string_id, received, expected, valid) "
+                      "VALUES (?,?,?,?,?,?)", (sid, "2026-11-27", f"{sid}-pv1", recv, 96, recv))
+        store.execute("INSERT INTO interval_assessments (station_id, day, through, finished_at) "
+                      "VALUES (?,?,?,?)", (sid, "2026-11-27", "2026-11-28T00:05:00", "2026-11-28T00:05:00"))
+    status, detail = _slo_check(s, store)
+    assert status in ("warn", "fail")
+    assert "C" in detail and "48%" in detail
+    store.close()

@@ -110,6 +110,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     # 定时任务是否还在跑：间隔 tick 心跳 + 每日巡检最后成功时间
     add("间隔调度心跳", *_heartbeat_check(settings, store))
 
+    # 采集 SLO：最近完成日的 15 分钟点数到位率（缺数时其它检查都是"看天吃饭"）
+    add("采集完整率 SLO", *_slo_check(settings, store))
+
     # 数据一致性：重复在办案例会干扰分级/损失，孤立工单说明对账没做干净
     add("数据一致性", *_consistency_check(store))
 
@@ -129,6 +132,34 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     store.executemany("INSERT INTO health_checks (run_date, name, status, detail, created_at) VALUES (?,?,?,?,?)",
                       [(run_date.isoformat(), c["name"], c["status"], c["detail"], now) for c in checks])
     return checks
+
+
+def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
+    """最近一个已完成日的采集到位率：received / expected。低于 95% 提醒、低于 80% 失败。"""
+    if not settings.interval_monitoring:
+        return "ok", "未启用 15 分钟间隔采集"
+    rows = store.query(
+        "SELECT q.station_id, q.day, SUM(q.received) received, SUM(q.expected) expected "
+        "FROM interval_quality_daily q JOIN interval_assessments a "
+        "  ON a.station_id=q.station_id AND a.day=q.day "
+        "WHERE substr(a.through,1,10) > q.day "
+        "GROUP BY q.station_id, q.day ORDER BY q.day DESC LIMIT 200")
+    if rows.empty:
+        return "warn", "还没有已完成的采集日（先跑 interval_tick）"
+    latest_day = max(rows["day"])
+    day_rows = rows[rows["day"] == latest_day]
+    total_expected = float(day_rows["expected"].sum() or 0)
+    total_received = float(day_rows["received"].sum() or 0)
+    if total_expected <= 0:
+        return "warn", f"{latest_day} 没有应到点数（配置或档案问题）"
+    ratio = total_received / total_expected
+    per_station = day_rows.groupby("station_id").agg(received=("received", "sum"), expected=("expected", "sum"))
+    per_station["ratio"] = per_station["received"] / per_station["expected"].replace(0, float("nan"))
+    worst = per_station["ratio"].idxmin() if len(per_station) else None
+    worst_ratio = float(per_station.loc[worst, "ratio"]) if worst else ratio
+    worst_txt = f"，最差 {worst} 仅 {worst_ratio:.0%}" if worst and worst_ratio < ratio - 0.02 else ""
+    status = "ok" if ratio >= 0.95 and worst_ratio >= 0.9 else ("warn" if ratio >= 0.8 and worst_ratio >= 0.6 else "fail")
+    return status, (f"{latest_day} 采集到位 {ratio:.1%}（{int(total_received)}/{int(total_expected)} 个 15 分钟点）{worst_txt}")
 
 
 def _consistency_check(store: Store) -> tuple[str, str]:
