@@ -407,12 +407,20 @@ HEALTH_TEMPLATE = r"""{% extends "base.html" %}{% set active='health' %}{% block
 </div>{% endif %}
 <section class="panel"><h2>近 30 天检查结果走势<span class="hint">失败与提醒越少越好；突然升高说明管道/数据出问题</span></h2>
   {{ trend | safe }}</section>
-{% if latest %}<section class="panel section-gap"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
-  <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
-  {% for c in latest %}<tr><td>{{ c.name }}</td>
-    <td><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='warn' %}warn{% else %}bad{% endif %}">{{ c.status }}</span></td>
+{% if latest %}{% set problems = latest | selectattr('status','ne','ok') | list %}
+<section class="panel section-gap"><h2>需要关注<span class="hint">{{ problems|length }} 项提醒/失败 · 全部通过时看下方折叠</span></h2>
+  {% if problems %}<table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
+  {% for c in problems %}<tr><td>{{ c.name }}</td>
+    <td><span class="chip {% if c.status=='warn' %}warn{% else %}bad{% endif %}">{{ c.status }}</span></td>
     <td class="small">{{ c.detail }}</td></tr>{% endfor %}
-  </tbody></table></section>{% endif %}
+  </tbody></table>{% else %}<p class="empty">本次 {{ latest|length }} 项全部通过 ✅</p>{% endif %}
+  <details class="mt-4"><summary class="small muted" style="cursor:pointer">全部 {{ latest|length }} 项检查结果</summary>
+    <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
+    {% for c in latest %}<tr><td>{{ c.name }}</td>
+      <td><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='warn' %}warn{% else %}bad{% endif %}">{{ c.status }}</span></td>
+      <td class="small">{{ c.detail }}</td></tr>{% endfor %}
+    </tbody></table></details>
+</section>{% endif %}
 {% if fails %}<section class="panel section-gap"><h2>近 30 天出现过的失败项</h2>
   <table><thead><tr><th>检查项</th><th>失败次数</th><th>最近一天</th></tr></thead><tbody>
   {% for f in fails %}<tr><td>{{ f.name }}</td><td class="num">{{ f.n }}</td><td>{{ f.last }}</td></tr>{% endfor %}
