@@ -116,3 +116,20 @@ def test_readonly_role_can_view_but_not_write(tmp_path):
     c2.post("/login", data={"token": "admin-pass"}, follow_redirects=False)
     assert c2.post("/review/X/confirm", data={"true_cause": "遮挡"}, headers={"Origin": "http://testserver"},
                    follow_redirects=False).status_code == 404
+
+
+def test_browser_404_is_friendly_html_but_api_stays_json(tmp_path):
+    """未匹配路由的 404 抛的是 Starlette 的 HTTPException；浏览器要看到带导航的错误页，API 要 JSON。"""
+    from pvdiag.config import Settings
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    c = TestClient(create_app(s))
+    html = c.get("/nope", headers={"accept": "text/html"})
+    assert html.status_code == 404 and html.headers["content-type"].startswith("text/html")
+    assert "返回看板" in html.text and "月度看板" in html.text
+    api = c.get("/api/nope")
+    assert api.status_code == 404 and api.headers["content-type"].startswith("application/json")
+    assert api.json() == {"detail": "Not Found"}
+    # 对象不存在（路由里抛 HTTPException）也走同一套页面
+    obj = c.get("/station/NOPE", headers={"accept": "text/html"})
+    assert obj.status_code == 404 and "电站不存在" in obj.text

@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, Form, HTTPException, Request
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from jinja2 import DictLoader, Environment, select_autoescape
 from contextvars import ContextVar
@@ -198,13 +199,15 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             'h1{font-size:var(--fs-xl);margin:0 0 8px}p{font-size:var(--fs-sm);color:#5f6b7a;margin:0 0 16px}'
             'a{font-size:var(--fs-sm)}</style></head><body><div class="card">'
             f'<h1>{code} · {html.escape(title)}</h1><p>{html.escape(detail)}</p>'
-            '<p><a href="/">返回看板</a> · <a href="/overview">运行总览</a></p></div></body></html>',
+            '<p><a href="/">返回看板</a> · <a href="/overview">运行总览</a> · <a href="/monthly">月度看板</a>'
+            ' · <a href="/health">系统自检</a></p></div></body></html>',
             status_code=code)
 
     # 业务异常翻译成 4xx：不把 KeyError/ValueError 变成 500 堆栈页（也不会泄漏本地路径）
-    @app.exception_handler(HTTPException)
-    async def _http_error(request: Request, exc: HTTPException):
-        """404/405/422 等默认是裸 JSON；浏览器访问时给同一套排版的错误页。"""
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(request: Request, exc: StarletteHTTPException):
+        """未匹配路由的 404 抛的是 Starlette 的 HTTPException（不是 FastAPI 的子类），
+        只注册 FastAPI 那个的话浏览器会看到裸 JSON。这里统一兜住。"""
         if request.url.path.startswith("/api") or request.headers.get("accept", "").startswith("application/json"):
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
         return alert_page(exc.status_code, "页面不存在" if exc.status_code == 404 else "请求无法完成", str(exc.detail))
