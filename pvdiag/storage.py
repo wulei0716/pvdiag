@@ -114,6 +114,18 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
     run_id INTEGER PRIMARY KEY AUTOINCREMENT, run_date TEXT, agent TEXT, status TEXT,
     started_at TEXT, finished_at TEXT, metrics_json TEXT, message TEXT
 );
+CREATE TABLE IF NOT EXISTS audit_log (
+    audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    actor TEXT,
+    action TEXT NOT NULL,
+    target TEXT,
+    detail TEXT,
+    ip TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_log(actor, at DESC);
+
 CREATE TABLE IF NOT EXISTS alerts (
     alert_id INTEGER PRIMARY KEY AUTOINCREMENT, run_date TEXT, level TEXT, source TEXT,
     message TEXT, created_at TEXT, resolved INTEGER DEFAULT 0
@@ -497,6 +509,31 @@ class Store:
             deleted = conn.execute("DELETE FROM alerts WHERE resolved=1 AND run_date<?", (old_resolved,)).rowcount or 0
             archived = conn.execute("UPDATE alerts SET resolved=1 WHERE resolved=0 AND run_date<?", (old_open,)).rowcount or 0
         return {"deleted": int(deleted), "archived": int(archived)}
+
+    def audit(self, actor: str, action: str, target: str = "", detail: str = "", ip: str = "") -> None:
+        """操作审计：谁（角色/来源）、什么时候、对什么、做了什么。"""
+        with self.tx() as conn:
+            conn.execute("INSERT INTO audit_log(at, actor, action, target, detail, ip) VALUES (?,?,?,?,?,?)",
+                         (_clock_now().isoformat(), actor, action, target, detail[:500], ip))
+
+    def recent_audit(self, limit: int = 100, actor: Optional[str] = None, action: Optional[str] = None) -> pd.DataFrame:
+        sql, args = "SELECT * FROM audit_log", []
+        clauses = []
+        if actor:
+            clauses.append("actor=?")
+            args.append(actor)
+        if action:
+            clauses.append("action LIKE ?")
+            args.append(f"%{action}%")
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY audit_id DESC LIMIT ?"
+        args.append(int(limit))
+        return self.query(sql, args)
+
+    def audit_actors(self) -> List[str]:
+        df = self.query("SELECT DISTINCT actor FROM audit_log WHERE actor IS NOT NULL ORDER BY actor")
+        return df["actor"].tolist() if not df.empty else []
 
     def resolve_alerts(self, source: Optional[str] = None, contains: Optional[str] = None) -> int:
         """条件消失时把旧告警标记为已处理（自愈）：仪表盘只显示"还没解决的"。"""

@@ -28,11 +28,10 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from jinja2 import DictLoader, Environment, select_autoescape
-from contextvars import ContextVar
-
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-_ROLE: ContextVar[str] = ContextVar("pvdiag_role", default="admin")
+from . import actor as _actor
+from .actor import ROLE as _ROLE
 
 from ..agents.base import AgentContext
 from ..agents.loss import LossAgent
@@ -225,6 +224,19 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         if request.url.path.startswith("/api"):
             return JSONResponse({"error": msg}, status_code=409)
         return alert_page(409, "请求无法处理", msg)
+
+    @app.get("/audit", response_class=HTMLResponse)
+    def audit_page(request: Request, actor: str = "", action: str = "", page: int = 1, per_page: int = 100):
+        if _ROLE.get() == "viewer":
+            raise HTTPException(403, "只读账号不能查看操作审计")
+        per_page = max(20, min(int(per_page or 100), 500))
+        page = max(1, int(page or 1))
+        total = len(store.recent_audit(limit=per_page * page, actor=actor or None, action=action or None))
+        rows = store.recent_audit(limit=per_page * page, actor=actor or None, action=action or None)
+        rows = rows.iloc[(page - 1) * per_page:] if not rows.empty else rows
+        return render("audit.html", rows=rows.pipe(recs), actors=store.audit_actors(), actor=actor, action=action,
+                      page=page, total=total, per_page=per_page,
+                      base=f"/audit?actor={actor}&action={action}&per_page={per_page}")
 
     @app.get("/healthz")
     def healthz(deep: int = 0):
@@ -496,6 +508,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                 done += 1
             except KeyError:
                 continue
+        _actor.record(store, request, "review.batch" if len(ids) > 1 else "review.batch_one",
+                      f"{action}:{len(ids)}", f"完成 {done} 条")
         back = f"/review?station={station}&grade={grade}&bulk={done}"
         return RedirectResponse(back, status_code=303)
 
@@ -503,12 +517,14 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
     def review_confirm(request: Request, suspect_id: str, true_cause: str = Form(""), note: str = Form(""),
                        reviewer: str = Form("web"), back: str = Form("/review")):
         ReviewAgent.confirm(store, suspect_id, true_cause or None, _reviewer(request, reviewer), note)
+        _actor.record(store, request, "review.confirm", suspect_id, f"原因={true_cause or '规则默认'}")
         return RedirectResponse(safe_next(back), status_code=303)
 
     @app.post("/review/{suspect_id}/reject")
     def review_reject(request: Request, suspect_id: str, reason: str = Form("其他"), note: str = Form(""),
                       reviewer: str = Form("web"), back: str = Form("/review")):
         ReviewAgent.reject(store, suspect_id, reason, _reviewer(request, reviewer), note)
+        _actor.record(store, request, "review.reject", suspect_id, f"理由={reason}")
         return RedirectResponse(safe_next(back), status_code=303)
 
     @app.get("/suspect/{suspect_id}", response_class=HTMLResponse)
@@ -556,6 +572,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
     def suspect_ask(suspect_id: str, question: str = Form(...)):
         from ..llm import ask
         ask(settings, store, suspect_id, question.strip()[:300])
+        _actor.record(store, request, "suspect.ask", suspect_id, question.strip()[:120])
         return RedirectResponse(f"/suspect/{suspect_id}", status_code=303)
 
     # ------------------------------------------------------------------ 工单
@@ -597,18 +614,19 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       recheck_days=settings.dispatch.recheck_clear_days)
 
     @app.post("/workorder/{wo_id}/send")
-    def workorder_send(wo_id: str):
+    def workorder_send(wo_id: str, request: Request):
         from ..clock import today as _today
         ctx = AgentContext(settings=settings, store=store, run_date=_today())
         try:
             WorkOrderAgent().send(ctx, wo_id)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
+        _actor.record(store, request, "workorder.send", wo_id)
         return RedirectResponse(f"/workorder/{wo_id}", status_code=303)
 
     @app.post("/workorder/{wo_id}/close")
-    def workorder_close(wo_id: str, field_cause: str = Form(...), field_action: str = Form("维修"), note: str = Form(""),
-                        done_date: str = Form("")):
+    def workorder_close(request: Request, wo_id: str, field_cause: str = Form(...), field_action: str = Form("维修"),
+                        note: str = Form(""), done_date: str = Form("")):
         chosen = None
         if done_date:
             chosen = date.fromisoformat(done_date)
@@ -618,6 +636,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             chosen = min(chosen, today)
         WorkOrderAgent.close(store, wo_id, field_cause, field_action, note,
                              done_date=chosen, recheck_clear_days=settings.dispatch.recheck_clear_days)
+        _actor.record(store, request, "workorder.close", wo_id, f"{field_cause}/{field_action}")
         return RedirectResponse(f"/workorder/{wo_id}", status_code=303)
 
     # ------------------------------------------------------------------ 报告

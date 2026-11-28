@@ -18,6 +18,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from ..agents.loss import LossAgent
 from ..agents.review import ReviewAgent
 from ..station_admin import station_summary
+from . import actor as _actor
 from .svgchart import calendar_heatmap, funnel_steps, hbar_chart, line_chart
 
 OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% block title %}运行总览{% endblock %}{% block body %}
@@ -308,7 +309,8 @@ def overview_router(store, settings, render):
     @router.post("/preventive/create")
     def preventive_create():
         from ..insights import create_preventive_drafts
-        create_preventive_drafts(store, settings, limit=20)
+        created = create_preventive_drafts(store, settings, limit=20)
+        _actor.record(store, None, "preventive.create", "", f"生成 {len(created or [])} 张草稿")
         return RedirectResponse("/workorders", status_code=303)
 
     return router

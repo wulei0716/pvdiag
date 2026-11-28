@@ -237,6 +237,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <a class="item {% if active=='interval_reports' %}on{% endif %}"{% if active=='interval_reports' %} aria-current="page"{% endif %} href="/interval-reports">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item {% if active=='autonomy' %}on{% endif %}"{% if active=='autonomy' %} aria-current="page"{% endif %} href="/autonomy">自主运行</a>
+  <a class="item {% if active=='audit' %}on{% endif %}"{% if active=='audit' %} aria-current="page"{% endif %} href="/audit">操作审计</a>
   <a class="item {% if active=='health' %}on{% endif %}"{% if active=='health' %} aria-current="page"{% endif %} href="/health">系统自检</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
@@ -644,6 +645,26 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
 
 HEATMAP_LEGEND = """<div class="legend"><span><i style="background:var(--c-cell-ok)"></i>偏差 &gt; -3%</span><span><i style="background:var(--c-cell-watch)"></i>−5% &lt; 偏差 ≤ −3%</span><span><i style="background:var(--c-cell-low)"></i>−15% &lt; 偏差 ≤ −5%</span><span><i style="background:var(--c-cell-bad)"></i>−50% &lt; 偏差 ≤ −15%</span><span><i style="background:var(--c-cell-dead)"></i>0 电流 / 偏差 ≤ −50%</span><span><i style="background:var(--c-cell-sampled)"></i>已采样 · 待基线</span><span><i style="background:var(--c-cell-na)"></i>无数据</span><span><i class="ring"></i>A 级在办</span><span><i class="ringb"></i>B 级在办</span><span>点格子看单串详情</span></div>"""
 
+AUDIT = r"""{% extends "base.html" %}{% set active='audit' %}{% block title %}操作审计{% endblock %}{% block body %}
+{% from "macros.html" import pager %}
+<div class="top"><h1>操作审计</h1><span class="sub">谁、什么时候、对哪个对象做了什么——复核/派单/关单/静默开关都留痕</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+<form class="filters" method="get" action="/audit">
+ <label class="field">操作人<select name="actor" onchange="this.form.submit()"><option value="">全部</option>{% for a in actors %}<option value="{{ a }}" {% if a==actor %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+ <label class="field grow">动作<input type="text" name="action" value="{{ action }}" placeholder="例如 review / workorder / intervals"></label>
+ <button class="sm">查询</button>
+</form>
+<section class="panel table-panel">
+ <table><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th><th>来源</th></tr></thead><tbody>
+ {% for r in rows %}<tr><td class="small">{{ r.at }}</td><td>{{ r.actor }}</td>
+  <td><span class="chip {% if 'reject' in r.action or 'switch' in r.action %}warn{% elif 'confirm' in r.action or 'close' in r.action %}ok{% else %}info{% endif %}">{{ r.action }}</span></td>
+  <td class="small">{{ r.target }}</td><td class="small muted">{{ r.detail }}</td><td class="small muted">{{ r.ip }}</td></tr>
+ {% else %}<tr><td colspan="6"><p class="empty">还没有审计记录（执行复核/派单等操作后出现）</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+{{ pager(page, (total // per_page) + (1 if total % per_page else 0), total, base) }}
+{% endblock %}"""
+
 PAGER = r"""{% macro pager(page, pages, total, base) %}
 {% if pages > 1 %}<div class="pager no-print">
   {% if page > 1 %}<a class="btn sm" href="{{ base }}&page={{ page - 1 }}">← 上一页</a>{% endif %}
@@ -652,7 +673,7 @@ PAGER = r"""{% macro pager(page, pages, total, base) %}
 </div>{% endif %}
 {% endmacro %}"""
 
-TEMPLATES = {"station.html": STATION, "macros.html": PAGER, "heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
+TEMPLATES = {"station.html": STATION, "macros.html": PAGER, "audit.html": AUDIT, "heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
              "suspect.html": SUSPECT, "workorders.html": WORKORDERS, "workorder.html": WORKORDER, "report.html": REPORT}
 
 TEMPLATES["interval_reports.html"] = r"""{% extends "base.html" %}{% set active="interval_reports" %}{% block title %}周期简报{% endblock %}{% block body %}

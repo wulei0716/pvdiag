@@ -11,6 +11,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
 from ..interval_dispatch import case_action, db_session, seven_day_effect
+from . import actor as _actor
 from .svgchart import line_chart
 
 
@@ -222,6 +223,7 @@ def interval_router(store, settings, render):
                 _import_matrix(data, db)
         except (BadZipFile, ValueError, KeyError, TypeError, OSError) as exc:
             raise HTTPException(422, "无法导入责任矩阵，请核对模板与字段。 " + str(exc)[:200]) from None
+        _actor.record(store, None, "intervals.contacts_import", matrix.filename or "", f"{len(data)} 字节")
         return RedirectResponse("/intervals/contacts", 303)
 
     @router.post("/intervals/switch")
@@ -254,6 +256,8 @@ def interval_router(store, settings, render):
                        f"原值 mute={old[0]} pause={old[1]}" + (f"；{ttl} 小时后自动恢复" if (mute or pause_cases) else "") + "）")
             store.alert(datetime.now().date(), "warn" if (int(mute) or int(pause_cases)) else "info",
                         "interval_switch", message)
+        _actor.record(store, request, "intervals.switch", scope,
+                      f"mute={int(mute)} pause={int(pause_cases)} ttl={ttl_hours}h")
         return RedirectResponse("/intervals/contacts", 303)
 
     @router.get("/intervals/{event_id}")
@@ -297,6 +301,7 @@ def interval_router(store, settings, render):
             raise HTTPException(404, "事件单不存在") from None
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
+        _actor.record(store, None, "intervals.action", event_id, f"{action} actor={actor}")
         return RedirectResponse(f"/intervals/{event_id}", 303)
 
     @router.get("/intervals/{event_id}/photos/{photo_id}")
