@@ -21,6 +21,12 @@ LLM 分析助手（复核页「分析助手」面板 + 追问，`pvdiag explain`
 
 ---
 
+## 公网演示（静态、脱敏、手机可看）
+
+- https://wulei0716.github.io/pvdiag/ （GitHub Pages，由 `pvdiag export-site` 生成）
+- 重新生成并发布：`pvdiag export-site --out /tmp/site`，把内容推到 `gh-pages` 分支即可
+- 演示站隐藏写操作、内部链接改相对路径、电站编号与名称已脱敏
+
 ## 版本 0.5.2（2026-11-28）
 
 - 可视化：运行总览 / 月度日历 / 闭环漏斗 / 事件时间轴（移动端竖排）/ 系统自检 / 单站详情（含站级 PR），
