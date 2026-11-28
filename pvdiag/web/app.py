@@ -557,8 +557,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         events = store.query("SELECT * FROM events WHERE (scope='string' AND target_id=?) OR (scope='inverter' AND target_id=?) ORDER BY event_date DESC",
                              (string_id, prof["inverter_id"]))
         return render("string.html", prof=prof, bl=bl, date=d, cases=case.pipe(recs), sigs=sig.pipe(recs),
-                      chart_svg=line_chart(chart["labels"], chart["series"], chart["title"], "A"),
-                      trend_svg=bar_chart(trend["labels"], trend["dev"], trend["weather"], "互比偏差 %（虚线 -3% / -5%）"),
+                      chart_svg=line_chart(chart["labels"], chart["series"], "", "A"),
+                      trend_svg=bar_chart(trend["labels"], trend["dev"], trend["weather"], ""),
                       events=events.pipe(recs))
 
     # ------------------------------------------------------------------ 单站详情
@@ -736,8 +736,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         except Exception as e:      # 助手失败不影响复核页
             analysis = {"text": f"分析暂不可用：{e}", "source": "error"}
         qa = store.query("SELECT note, reviewed_at FROM reviews WHERE suspect_id=? AND decision='note' ORDER BY reviewed_at DESC LIMIT 5", (suspect_id,))
-        return render("suspect.html", s=s, sig=sig, chart_svg=line_chart(chart["labels"], chart["series"], chart["title"], "A"),
-                      trend_svg=bar_chart(trend["labels"], trend["dev"], trend["weather"], "互比偏差 %（虚线 -3% / -5%）"),
+        return render("suspect.html", s=s, sig=sig, chart_svg=line_chart(chart["labels"], chart["series"], "", "A"),
+                      trend_svg=bar_chart(trend["labels"], trend["dev"], trend["weather"], ""),
                       prof=prof, reviews=reviews[reviews["decision"] != "note"].pipe(recs) if not reviews.empty else [], loss=loss,
                       causes=CAUSE_CHOICES, reasons=REJECT_REASONS,
                       proba=json.loads(s.get("proba_json") or "{}"), wo=wo.pipe(recs), next_id=nxt, analysis=analysis,
