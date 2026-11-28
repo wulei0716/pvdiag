@@ -9,7 +9,7 @@
     <string>-c</string>
     <!-- 不用 -l（登录 shell 会读用户 profile，PATH/别名/set -u 都能改变行为）；
          --backfill-days 7：Mac 睡眠/关机跨过触发点时补跑，停机 3 天也能追平 -->
-    <string>cd "__ROOT__" &amp;&amp; ./.venv/bin/pvdiag run --date "$(/bin/date -v-1d +%F)" --backfill-days 7 --settlement &amp;&amp; ./.venv/bin/pvdiag maintain --keep 7</string>
+    <string>cd "__ROOT__" &amp;&amp; ./.venv/bin/pvdiag run --date "$(/bin/date -v-1d +%F)" --backfill-days 7 --settlement; ./.venv/bin/pvdiag jobs run --limit 5</string>
   </array>
   <key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>__HOUR__</integer><key>Minute</key><integer>__MINUTE__</integer></dict>

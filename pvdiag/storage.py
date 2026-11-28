@@ -114,6 +114,20 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
     run_id INTEGER PRIMARY KEY AUTOINCREMENT, run_date TEXT, agent TEXT, status TEXT,
     started_at TEXT, finished_at TEXT, metrics_json TEXT, message TEXT
 );
+CREATE TABLE IF NOT EXISTS jobs (
+    job_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    payload TEXT,
+    run_after TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 3,
+    last_error TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_due ON jobs(status, run_after);
+
 CREATE TABLE IF NOT EXISTS audit_log (
     audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL,
@@ -509,6 +523,73 @@ class Store:
             deleted = conn.execute("DELETE FROM alerts WHERE resolved=1 AND run_date<?", (old_resolved,)).rowcount or 0
             archived = conn.execute("UPDATE alerts SET resolved=1 WHERE resolved=0 AND run_date<?", (old_open,)).rowcount or 0
         return {"deleted": int(deleted), "archived": int(archived)}
+
+    # ------------------------------------------------------------------ 作业队列
+    def enqueue_job(self, kind: str, payload: Optional[dict] = None, *, run_after: Optional[str] = None,
+                    max_attempts: int = 3) -> int:
+        """把"稍后要做的事"落库：定时任务失败/机器休眠后可以补跑，而不是等下一次触发。"""
+        now = _clock_now()
+        run_after = run_after or now.isoformat()
+        with self.tx() as conn:
+            cur = conn.execute(
+                "INSERT INTO jobs(kind, payload, run_after, status, attempts, max_attempts, created_at, updated_at) "
+                "VALUES (?,?,?,'pending',0,?,?,?)",
+                (kind, json.dumps(payload or {}, ensure_ascii=False), run_after, int(max_attempts),
+                 now.isoformat(), now.isoformat()))
+            return int(cur.lastrowid)
+
+    def claim_jobs(self, limit: int = 5, now: Optional[str] = None) -> List[dict]:
+        """原子领取到期的 pending 作业（单消费者语义：先标记 running 再返回）。"""
+        now = now or _clock_now().isoformat()
+        with self.tx() as conn:
+            rows = conn.execute(
+                "SELECT job_id FROM jobs WHERE status='pending' AND run_after<=? ORDER BY job_id LIMIT ?",
+                (now, int(limit))).fetchall()
+            ids = [r[0] for r in rows]
+            if ids:
+                marks = ",".join("?" * len(ids))
+                conn.execute(f"UPDATE jobs SET status='running', updated_at=? WHERE job_id IN ({marks})",
+                             [now, *ids])
+            claimed = []
+            for job_id in ids:
+                cur = conn.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,))
+                cols = [d[0] for d in cur.description]
+                row = cur.fetchone()
+                if row:
+                    claimed.append(dict(zip(cols, row)))
+            return claimed
+
+    def finish_job(self, job_id: int, status: str = "done", error: str = "") -> None:
+        with self.tx() as conn:
+            conn.execute("UPDATE jobs SET status=?, last_error=?, updated_at=? WHERE job_id=?",
+                         (status, error[:1000], _clock_now().isoformat(), int(job_id)))
+
+    def retry_job(self, job_id: int, error: str, delay_seconds: int = 300) -> str:
+        """失败重排：未到次数上限 → 退避后 pending；到上限 → failed。返回最终状态。"""
+        from datetime import timedelta as _td
+        with self.tx() as conn:
+            row = conn.execute("SELECT attempts, max_attempts FROM jobs WHERE job_id=?", (int(job_id),)).fetchone()
+            if not row:
+                return "missing"
+            attempts, max_attempts = int(row[0]) + 1, int(row[1])
+            status = "pending" if attempts < max_attempts else "failed"
+            run_after = (_clock_now() + _td(seconds=max(30, delay_seconds))).isoformat()
+            conn.execute("UPDATE jobs SET attempts=?, status=?, last_error=?, run_after=?, updated_at=? WHERE job_id=?",
+                         (attempts, status, error[:1000], run_after, _clock_now().isoformat(), int(job_id)))
+            return status
+
+    def recent_jobs(self, limit: int = 50, status: Optional[str] = None) -> pd.DataFrame:
+        sql, args = "SELECT * FROM jobs", []
+        if status:
+            sql += " WHERE status=?"
+            args.append(status)
+        sql += " ORDER BY job_id DESC LIMIT ?"
+        args.append(int(limit))
+        return self.query(sql, args)
+
+    def job_counts(self) -> Dict[str, int]:
+        rows = self.query("SELECT status, COUNT(*) n FROM jobs GROUP BY status")
+        return dict(zip(rows["status"], rows["n"])) if not rows.empty else {}
 
     def audit(self, actor: str, action: str, target: str = "", detail: str = "", ip: str = "") -> None:
         """操作审计：谁（角色/来源）、什么时候、对什么、做了什么。"""

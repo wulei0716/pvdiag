@@ -4,6 +4,9 @@
   pvdiag station list|remove|restore                  电站运维：看清每站有没有数据 / 级联下线（删前整站备份）/ 用备份还原
   pvdiag backup [--keep 7]                            数据库一致性快照（VACUUM INTO，含 WAL 已提交数据）并清理旧份
   pvdiag features rebuild --station X                 用已落地的 Parquet 重算日特征（改了特征口径后回溯，不用重新拉数）
+  pvdiag jobs add <kind> [--payload JSON] [--after 时间]   排队一个离线作业（backup/maintain/export_site/backfill）
+  pvdiag jobs run [--limit 5]                           处理到期作业，失败按退避重排
+  pvdiag jobs list [--status pending]                   查看作业队列
   pvdiag export-site --out site                导出静态演示站（GitHub Pages，公网手机可看）
   pvdiag maintain [--keep 7] [--log-mb 20]             每日收尾：数据库快照 + 日志轮转（接在 daily 任务末尾）
   pvdiag insights [--top 10]                          预测性维护：在办案例里"最先会出事"的通道（趋势外推 + 可信度）
@@ -244,6 +247,40 @@ def store_prune(settings):
         store.close()
 
 
+def cmd_jobs(args):
+    from . import jobs as joblib
+
+    s = _settings(args)
+    store = Store(s.db_path, s.samples_dir)
+    try:
+        if args.job_cmd == "add":
+            payload = json.loads(args.payload) if args.payload else {}
+            job_id = store.enqueue_job(args.kind, payload, run_after=args.after or None)
+            print(f"已排队 #{job_id} {args.kind}")
+        elif args.job_cmd == "run":
+            stats = joblib.run_jobs(s, store, limit=args.limit, now=args.now or None)
+            print(f"作业处理：领取 {stats['claimed']}，成功 {stats['done']}，重排 {stats['retried']}，"
+                  f"失败 {stats['failed']}，未知 {stats['unknown']}")
+        else:
+            df = store.recent_jobs(limit=args.limit, status=args.status or None)
+            if df.empty:
+                print("队列为空")
+            else:
+                print(df[["job_id", "kind", "status", "attempts", "run_after", "last_error"]].to_string(index=False))
+    finally:
+        store.close()
+
+
+def _register_jobs_queue(s):
+    """每日任务开始时把例行作业排进队列（幂等）。"""
+    from .jobs import register_default_jobs
+    store = Store(s.db_path, s.samples_dir)
+    try:
+        register_default_jobs(store)
+    finally:
+        store.close()
+
+
 def cmd_export_site(args):
     from .static_site import export_site
     s = _settings(args)
@@ -416,6 +453,12 @@ def cmd_run(args):
         # 运行级互斥：上一次巡检还没跑完（或手工 CLI 正在跑）时直接跳过这一轮，
         # 否则同一天双跑会重复建工单、互相覆盖报告。
         with file_lock(s.data_dir / ".run.lock", blocking=False):
+            # 收尾作业先排队：即使巡检中途失败（退出码 1），daily 里的 `; pvdiag jobs run`
+            # 仍会执行备份/维护，失败还会按退避重排，不用等第二天。
+            try:
+                _register_jobs_queue(s)
+            except Exception as exc:            # 排队失败不影响巡检本身
+                print(f"作业排队失败（不影响巡检）：{exc}")
             rep = p.run(_date(args.date), station_ids=[args.station] if args.station else None,
                         settlement=getattr(args, "settlement", False))
     except TimeoutError:
@@ -816,6 +859,12 @@ def main(argv=None):
     p.add_argument("--mount"); p.add_argument("--code"); p.add_argument("--start"); p.add_argument("--end")
     p.add_argument("--module-wp", type=float); p.add_argument("--typical-modules", type=int); p.add_argument("--inputs-per-mppt", type=int, default=2)
     p.add_argument("--out"); p.set_defaults(fn=cmd_platform)
+    p = add("jobs")
+    jl = p.add_subparsers(dest="job_cmd", required=True)
+    j = jl.add_parser("add"); j.add_argument("kind"); j.add_argument("--payload"); j.add_argument("--after")
+    j = jl.add_parser("run"); j.add_argument("--limit", type=int, default=5); j.add_argument("--now")
+    j = jl.add_parser("list"); j.add_argument("--limit", type=int, default=50); j.add_argument("--status")
+    p.set_defaults(fn=cmd_jobs)
     p = add("export-site"); p.add_argument("--out", default="site"); p.set_defaults(fn=cmd_export_site)
     p = add("maintain"); p.add_argument("--keep", type=int, default=7); p.add_argument("--log-mb", type=int, default=20)
     p.set_defaults(fn=cmd_maintain)

@@ -110,6 +110,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     # 定时任务是否还在跑：间隔 tick 心跳 + 每日巡检最后成功时间
     add("间隔调度心跳", *_heartbeat_check(settings, store))
 
+    # 作业队列：失败/超期未跑的作业要能被看见，否则"排了但永远不跑"没人知道
+    add("作业队列", *_jobs_check(store))
+
     # 采集 SLO：最近完成日的 15 分钟点数到位率（缺数时其它检查都是"看天吃饭"）
     add("采集完整率 SLO", *_slo_check(settings, store))
 
@@ -132,6 +135,31 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     store.executemany("INSERT INTO health_checks (run_date, name, status, detail, created_at) VALUES (?,?,?,?,?)",
                       [(run_date.isoformat(), c["name"], c["status"], c["detail"], now) for c in checks])
     return checks
+
+
+def _jobs_check(store: Store) -> tuple[str, str]:
+    """作业队列健康：有失败作业或到点未跑超过 1 小时 → 提醒。"""
+    from datetime import datetime as _dt, timedelta as _td
+    counts = store.job_counts()
+    failed = int(counts.get("failed", 0))
+    pending = store.query("SELECT run_after FROM jobs WHERE status='pending'")
+    now = _clock_now()
+    overdue = 0
+    for value in pending["run_after"] if not pending.empty else []:
+        try:
+            when = _dt.fromisoformat(str(value))
+            if when.tzinfo is None and now.tzinfo is not None:
+                when = when.replace(tzinfo=now.tzinfo)
+            if when < now - _td(hours=1):
+                overdue += 1
+        except ValueError:
+            overdue += 1
+    if failed:
+        return "warn", f"{failed} 个作业最终失败（pvdiag jobs list --status failed 查看）"
+    if overdue:
+        return "warn", f"{overdue} 个作业到点超过 1 小时未处理（pvdiag jobs run）"
+    done = int(counts.get("done", 0))
+    return "ok", f"待处理 {counts.get('pending', 0)} / 运行中 {counts.get('running', 0)} / 已完成 {done}"
 
 
 def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
