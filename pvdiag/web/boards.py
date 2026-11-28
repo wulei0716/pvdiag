@@ -214,9 +214,10 @@ def boards_router(store, settings, render):
         chart_loss = line_chart([x[8:] for x in days],
                                 [{"label": "元", "data": [round(float(loss_day_map.get(x, 0)), 1) for x in days]}],
                                 f"{month} 每日新增未修复损失", "元", label_every=5)
-        chart_station = hbar_chart([{"label": r["name"], "value": r["new_cases"]}
-                                    for r in sorted(by_station, key=lambda x: -x["new_cases"]) if r["new_cases"]],
-                                   unit=" 个") if any(r["new_cases"] for r in by_station) \
+        chart_station = hbar_chart([{"label": r["name"], "value": r["new_cases"],
+                                      "href": f"/monthly?month={month}&station={r['station_id']}"}
+                                     for r in sorted(by_station, key=lambda x: -x["new_cases"]) if r["new_cases"]],
+                                    unit=" 个", href_key="href") if any(r["new_cases"] for r in by_station) \
             else '<p class="empty">本月没有新增案例</p>'
 
         new_total = sum(int(v) for v in new_map.values())
@@ -258,8 +259,10 @@ def boards_router(store, settings, render):
         station_loss = store.query(
             "SELECT s.station_id, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
             "WHERE l.quantified=1 GROUP BY s.station_id ORDER BY v DESC")
-        chart_station = hbar_chart([{"label": r.station_id, "value": round(float(r.v), 1)}
-                                    for r in station_loss.itertuples()], unit=" 元") if not station_loss.empty \
+        chart_station = hbar_chart([{"label": r.station_id, "value": round(float(r.v), 1),
+                                     "href": f"/station/{r.station_id}"}
+                                    for r in station_loss.itertuples()], unit=" 元", href_key="href") \
+            if not station_loss.empty \
             else '<p class="empty">还没有可量化的损失</p>'
 
         stats = store.query("SELECT decision FROM reviews WHERE reviewed_at>=?", (start,))

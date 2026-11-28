@@ -71,6 +71,16 @@ class MonitorAgent(Agent):
                 res.alerts.append(f"{st} 数据时延 {lag} 天（最后数据 {last}）—— 检查拉数任务/授权/配额")
         board["ingest"] = ingest
 
+        # ---- 采集 SLO（与 doctor 同口径：相对记录仪在线窗口）
+        try:
+            from ..health import _slo_check
+            slo_status, slo_detail = _slo_check(ctx.settings, ctx.store)
+            board["collection_slo"] = {"status": slo_status, "detail": slo_detail}
+            if slo_status != "ok":
+                res.alerts.append(f"采集完整率 {slo_detail}")
+        except Exception:                     # 采集数据没就绪时不影响其它监控项
+            pass
+
         # ---- 配额 / token
         plat = ctx.store.query("SELECT key, value_json, updated_at FROM platform_state")
         quota, tokens = {}, {}

@@ -99,3 +99,15 @@ def test_stations_matrix_compares_stations(tmp_path):
     assert html.count("<tr>") >= 3              # 表头 + 两站
     assert "站一" in html and "站二" in html
     assert "9 天前" in html
+
+
+def test_station_bars_are_clickable(tmp_path):
+    """横条图可下钻：点趋势看板的站名进单站，点月度看板的站进该站当月。"""
+    s = _env(tmp_path)
+    client = TestClient(create_app(s))
+    trends = client.get("/trends").text
+    monthly = client.get("/monthly").text
+    for html in (trends, monthly):
+        assert "<a href=" in html and "svg" in html
+    assert "/station/" in trends
+    assert "month=" in monthly and "station=" in monthly

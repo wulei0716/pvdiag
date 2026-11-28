@@ -124,20 +124,28 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
     return "".join(p)
 
 
-def hbar_chart(rows: List[Dict], value_key: str = "value", label_key: str = "label", unit: str = "", width: int = 420) -> str:
-    """横向条形图（损失台账按站/按案例）"""
+def hbar_chart(rows: List[Dict], value_key: str = "value", label_key: str = "label", unit: str = "",
+               width: int = 420, href_key: str = "") -> str:
+    """横向条形图（损失台账按站/按案例）。href_key 让每一行可下钻（SVG <a> 包住整行）。"""
     if not rows:
         return '<p class="empty">暂无数据</p>'
     mx = max((r[value_key] or 0) for r in rows) or 1
     rh, gap, ml = 20, 7, 120
     height = len(rows) * (rh + gap) + 8
-    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="max-width:100%;height:auto;display:block" role="img">']
+    p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+         f'width="{width}" height="{height}" role="img">']
     for i, r in enumerate(rows):
         y = 4 + i * (rh + gap)
         w = max(2, (r[value_key] or 0) / mx * (width - ml - 90))
+        href = r.get(href_key) if href_key else ""
+        if href:
+            p.append(f'<a href="{escape(str(href))}">')
         p.append(f'<text x="{ml - 10}" y="{y + rh - 6}" text-anchor="end" class="lb">{escape(str(r[label_key]))[:22]}</text>')
-        p.append(f'<rect x="{ml}" y="{y}" width="{w:.1f}" height="{rh}" rx="3" fill="{r.get("color", "var(--c-low)")}"/>')
+        p.append(f'<rect x="{ml}" y="{y}" width="{w:.1f}" height="{rh}" rx="3" '
+                 f'fill="{r.get("color", "var(--c-low)")}"/>')
         p.append(f'<text x="{ml + w + 8:.1f}" y="{y + rh - 6}" class="lb">{r[value_key]:,.0f}{unit}</text>')
+        if href:
+            p.append("</a>")
     p.append("</svg>")
     return "".join(p)
 
