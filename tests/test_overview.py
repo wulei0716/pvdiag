@@ -39,9 +39,13 @@ def test_overview_renders_kpis_and_charts(tmp_path):
     r = client.get("/overview")
     assert r.status_code == 200
     for text in ("运行总览", "待修复损失", "已挽回损失", "在办案例", "原因分布",
-                 "这套系统怎么工作", "数据与管道健康"):
+                 "数据与管道健康", "更多分析"):
         assert text in r.text, text
-    assert r.text.count("<svg") >= 3          # 趋势/损失/原因至少三张图
+    assert r.text.count("<svg") >= 2          # 最贵案例 + 原因分布
+    # 去重后的总览不再重复趋势/站点/确认率面板
+    for gone in ("近 30 天：每天新增异常案例", "近 8 周：复核确认率", "各电站：还没修回来的损失",
+                 "这套系统怎么工作"):
+        assert gone not in r.text
     assert "{{" not in r.text                  # 模板变量没渲染残留
 
 

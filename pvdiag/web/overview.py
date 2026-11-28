@@ -44,23 +44,17 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
   <div class="kpi"><div class="v">{{ kpi.fresh_text }}</div><div class="l">数据新鲜度（最差站）</div></div>
 </div>
 
-<section class="grid cols-2">
-  <div class="panel"><h2>近 30 天：每天新增异常案例<span class="hint">按分级；A=硬故障 B=持续低发 C=档案/朝向 D=观察</span></h2>
-    {{ chart_cases | safe }}</div>
-  <div class="panel"><h2>各电站：还没修回来的损失<span class="hint">按金额排序</span></h2>
-    {{ chart_station_loss | safe }}</div>
-</section>
+<p class="small muted">更多分析：<a href="/trends">趋势看板</a> · <a href="/stations">站点矩阵</a> ·
+  <a href="/workload">处置效率</a> · <a href="/intervals">周期事件</a></p>
 
 <section class="grid cols-2 section-gap">
-  <div class="panel"><h2>近 8 周：复核确认率<span class="hint">确认率低 = 规则偏松，该收紧阈值</span></h2>
-    {{ chart_confirm | safe }}</div>
   <div class="panel"><h2>最贵的 10 个案例<span class="hint">先修这些</span></h2>
     {{ chart_top | safe }}</div>
   <div class="panel"><h2>在办案例：原因分布<span class="hint">哪类故障最常见，决定备件与人力</span></h2>
     {{ chart_cause | safe }}</div>
 </section>
 
-{% if risks %}<section class="panel" class="section-gap"><h2>最先会出事的通道<span class="hint">近 30 个晴好天线性回归外推，只看趋势稳的</span></h2>
+{% if risks %}<section class="panel section-gap"><h2>最先会出事的通道<span class="hint">近 30 个晴好天线性回归外推，只看趋势稳的</span></h2>
   <table><thead><tr><th>通道</th><th>风险</th><th>预计跌破</th><th>当前偏差</th><th>恶化速度</th><th>可信度</th></tr></thead><tbody>
   {% for r in risks %}<tr><td class="id">{{ r.string_id }}</td>
     <td><span class="chip {% if r.risk in ('已越限','高') %}warn{% else %}dim{% endif %}">{{ r.risk }}</span></td>
@@ -70,7 +64,7 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
     <td>{{ r.confidence }}</td></tr>{% endfor %}
   </tbody></table></section>{% endif %}
 
-<section class="grid cols-2 section-gap">
+<section class="section-gap">
   <div class="panel"><h2>数据与管道健康<span class="hint">技术视图：每站最后数据、连续失败、智能体状态</span></h2>
     <table><thead><tr><th>电站</th><th>最后数据</th><th>时延</th><th>状态</th><th>拉数失败</th></tr></thead><tbody>
     {% for s in stations_health %}<tr><td class="id"><a href="/station/{{ s.station_id }}">{{ s.station_id }}</a></td><td>{{ s.latest_feature or '—' }}</td>
@@ -81,38 +75,8 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
     <p class="small muted mt-4">智能体：{% for a in agents %}<span class="chip {% if a.status=='ok' %}ok{% elif a.status=='warn' %}warn{% else %}dim{% endif %}">{{ a.agent }}·{{ a.status }}</span> {% endfor %}</p>
     <p class="small muted">模型 {{ tech.model }} · 标注 {{ tech.labels }} 条 · 派单门控 {{ tech.gate_effective }}（配置 {{ tech.gate_mode }}）</p>
   </div>
-  <div class="panel"><h2>这套系统怎么工作<span class="hint">一句话：同一时刻横向比、同类天气纵向比，异常才报</span></h2>
-    {% for step in pipeline %}<div class="flow"><b>{{ step.n }}</b><div><div>{{ step.title }}</div><div class="small muted">{{ step.desc }}</div></div></div>{% endfor %}
-    <p class="small muted" class="mt-3">判定口径：晴好天 11:30–13:30 同逆变器各串电流互比，偏离 ≥5% 且连续 2 个晴好天才判 B；
-      阴影/积灰/朝向等用"曲线形状"和"晴天/阴天是否重现"区分；一切结论都能追到当日曲线与档案。</p>
-  </div>
 </section>
 {% endblock %}"""
-
-
-def _daily_case_series(store, days: int = 30) -> Dict:
-    from ..clock import today as _today
-    since = (_today() - timedelta(days=days - 1)).isoformat()
-    rows = store.query("SELECT date, grade, COUNT(*) n FROM suspects WHERE date>=? GROUP BY date, grade", (since,))
-    labels = sorted({str(d) for d in rows["date"]}) if not rows.empty else []
-    series = []
-    for grade in ("A", "B", "C", "D"):
-        m = rows[rows["grade"] == grade].set_index("date")["n"].to_dict() if not rows.empty else {}
-        series.append({"label": f"{grade} 级", "data": [int(m.get(d, 0)) for d in labels]})
-    return {"labels": [d[5:] for d in labels], "series": series}
-
-
-def _weekly_confirm_rate(store, weeks: int = 8) -> Dict:
-    from ..clock import today as _today
-    since = (_today() - timedelta(weeks=weeks)).isoformat()
-    rows = store.query("SELECT reviewed_at, decision FROM reviews "
-                       "WHERE decision IN ('confirm','modify','reject') AND reviewed_at>=? ORDER BY reviewed_at", (since,))
-    if rows.empty:
-        return {"labels": [], "rates": []}
-    df = rows.copy()
-    df["week"] = pd.to_datetime(df["reviewed_at"]).dt.to_period("W").astype(str)
-    g = df.groupby("week")["decision"].apply(lambda s: float((s != "reject").mean()))
-    return {"labels": [w.split("/")[-1] for w in g.index.tolist()], "rates": [round(float(v) * 100, 1) for v in g.tolist()]}
 
 
 def overview_router(store, settings, render):
@@ -138,19 +102,6 @@ def overview_router(store, settings, render):
         worst = min(health_records, key=lambda r: (r.get("lag_days") if r.get("lag_days") is not None else 999)) \
             if health_records else None
 
-        cases = _daily_case_series(store)
-        chart_cases = line_chart(cases["labels"], cases["series"], "每天新增案例（按分级）", "件", label_every=5) \
-            if cases["labels"] else '<p class="empty">还没有案例数据</p>'
-
-        by_station = loss.get("by_station") or {}
-        chart_station_loss = hbar_chart(
-            [{"label": k, "value": v["lost_yuan"], "color": "var(--c-fault)"} for k, v in by_station.items()],
-            unit=" 元") if by_station else '<p class="empty">没有未修复损失</p>'
-
-        weekly = _weekly_confirm_rate(store)
-        chart_confirm = line_chart(weekly["labels"], [{"label": "确认率 %", "data": weekly["rates"]}],
-                                   "每周确认率（%）", "%") if weekly["labels"] else '<p class="empty">还没有人工复核记录</p>'
-
         cause_rows = store.query(
             "SELECT rule_cause, COUNT(*) n FROM suspects WHERE status IN ('open','reviewing','confirmed','dispatched') "
             "AND grade!='已备案' GROUP BY rule_cause ORDER BY n DESC LIMIT 10")
@@ -171,15 +122,6 @@ def overview_router(store, settings, render):
         except Exception:
             agents = []
 
-        pipeline = [
-            {"n": "1", "title": "接入", "desc": "云平台/CSV 拉取 5 分钟明细，自动补缺口、失败降级、配额规划"},
-            {"n": "2", "title": "归一化互比", "desc": "晴好天中午窗口，同逆变器各串电流中位数互比（辐照/温度天然抵消）"},
-            {"n": "3", "title": "曲线签名分型", "desc": "凹陷/停机/钉死/电压异位/跟踪卡滞/朝向拟合——形状决定原因"},
-            {"n": "4", "title": "规则 + 模型判定", "desc": "可解释规则起步，标注够了自动训练、考试达标才上线"},
-            {"n": "5", "title": "人工复核", "desc": "确认/驳回成为标注，反向调阈值与训练模型"},
-            {"n": "6", "title": "工单闭环", "desc": "按屋面合并、优先级排序、门控自动开合、处理后复查归零"},
-            {"n": "7", "title": "损失台账", "desc": "按电价与峰谷时段算钱，回答「值不值得派人」"},
-        ]
         kpi = {"lost_yuan": totals.get("lost_yuan"), "recovered_yuan": (board.get("kpi") or {}).get("recovered_yuan"),
                "open_cases": (board.get("kpi") or {}).get("open_cases") or len(loss.get("by_case") or []),
                "confirm_rate_pct": (f"{stats['confirm_rate']:.0%}" if stats.get("confirm_rate") is not None else "—"),
@@ -195,10 +137,8 @@ def overview_router(store, settings, render):
                 "labels": model_info.get("n_labels") or 0,
                 "gate_effective": gate.get("effective") or "draft",
                 "gate_mode": gate.get("mode") or settings.dispatch.mode}
-        return render("overview.html", kpi=kpi, tech=tech, chart_cases=chart_cases, chart_station_loss=chart_station_loss,
-                      chart_confirm=chart_confirm, chart_top=chart_top, chart_cause=chart_cause,
-                      stations_health=health_records,
-                      agents=agents, board=board, pipeline=pipeline, risks=risks, overview=True)
+        return render("overview.html", kpi=kpi, tech=tech, chart_top=chart_top, chart_cause=chart_cause,
+                      stations_health=health_records, agents=agents, board=board, risks=risks, overview=True)
 
     @router.get("/calendar", response_class=HTMLResponse)
     def calendar_page(station: str = "", month: str = ""):
@@ -454,7 +394,7 @@ TIMELINE_TEMPLATE = r"""{% extends "base.html" %}{% set active='timeline' %}{% b
   </div></section>{% endif %}
 <section class="panel wide-timeline">{{ timeline | safe }}
   <p class="small muted" class="mt-3">每个横条 = 一条周期事件（从左到右是 0–24 点）；红=一级告警，橙=预警，绿=已恢复灰=已撤回。</p></section>
-{% if rows %}<section class="panel" class="section-gap"><h2>事件明细</h2>
+{% if rows %}<section class="panel section-gap"><h2>事件明细</h2>
   <table><thead><tr><th>对象</th><th>类型</th><th>开始</th><th>结束</th><th>状态</th></tr></thead><tbody>
   {% for r in rows %}<tr><td class="id">{{ r.target_id }}</td><td>{{ r.kind }}</td><td>{{ r.opened_at[11:16] }}</td>
     <td>{{ (r.last_at or '')[11:16] }}</td><td>{{ r.state }}</td></tr>{% endfor %}
@@ -477,13 +417,13 @@ HEALTH_TEMPLATE = r"""{% extends "base.html" %}{% set active='health' %}{% block
 </div>{% endif %}
 <section class="panel"><h2>近 30 天检查结果走势<span class="hint">失败与提醒越少越好；突然升高说明管道/数据出问题</span></h2>
   {{ trend | safe }}</section>
-{% if latest %}<section class="panel" class="section-gap"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
+{% if latest %}<section class="panel section-gap"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
   <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
   {% for c in latest %}<tr><td>{{ c.name }}</td>
     <td><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='warn' %}warn{% else %}bad{% endif %}">{{ c.status }}</span></td>
     <td class="small">{{ c.detail }}</td></tr>{% endfor %}
   </tbody></table></section>{% endif %}
-{% if fails %}<section class="panel" class="section-gap"><h2>近 30 天出现过的失败项</h2>
+{% if fails %}<section class="panel section-gap"><h2>近 30 天出现过的失败项</h2>
   <table><thead><tr><th>检查项</th><th>失败次数</th><th>最近一天</th></tr></thead><tbody>
   {% for f in fails %}<tr><td>{{ f.name }}</td><td class="num">{{ f.n }}</td><td>{{ f.last }}</td></tr>{% endfor %}
   </tbody></table></section>{% endif %}
