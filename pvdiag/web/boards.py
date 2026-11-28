@@ -49,6 +49,7 @@ WORKLOAD_TEMPLATE = r"""{% extends "base.html" %}{% set active='workload' %}{% b
  <div class="kpi {% if kpi.recheck_pass is not none and kpi.recheck_pass >= 0.8 %}ok{% endif %}"><div class="v">{% if kpi.recheck_pass is not none %}{{ (kpi.recheck_pass*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">复查通过率</div></div>
  <div class="kpi {% if kpi.stale %}fault{% endif %}"><div class="v">{{ kpi.stale }}</div><div class="l">超 {{ stale_days }} 天未推进</div></div>
  <div class="kpi {% if sla.total %}low{% endif %}"><div class="v">{{ sla.total }}<small>张</small></div><div class="l">SLA 超时（派发 {{ sla_dispatch }}d / 修复 {{ sla_repair }}d / 复查 {{ sla_recheck }}d）</div></div>
+ <div class="kpi {% if escalated.total %}low{% endif %}"><div class="v">{{ escalated.total }}<small>张</small></div><div class="l">近 {{ escalated.days }} 天已自动升级</div></div>
 </div>
 
 <section class="panel section-gap"><h2>SLA 在各阶段超时的工单<span class="hint">草稿超 {{ sla_dispatch }} 天、派发超 {{ sla_repair }} 天、完工待复查超 {{ sla_recheck }} 天</span></h2>
@@ -63,7 +64,14 @@ WORKLOAD_TEMPLATE = r"""{% extends "base.html" %}{% set active='workload' %}{% b
  <div class="panel"><h2>近 8 周修复周期（中位天数）</h2>{{ chart_weekly | safe }}</div>
 </section>
 
-<section class="panel table-panel section-gap">
+<section class="panel table-panel section-gap"><h2>最近自动升级<span class="hint">超 SLA 自动提优先级，每张单 3 天内最多升一次</span></h2>
+ <table><thead><tr><th>时间</th><th>工单</th><th>说明</th></tr></thead><tbody>
+ {% for e in escalated.rows %}<tr><td class="small">{{ e.at }}</td><td class="small">{{ e.target }}</td><td class="small muted">{{ e.detail }}</td></tr>
+ {% else %}<tr><td colspan="3"><p class="empty">近 {{ escalated.days }} 天没有自动升级</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+
+<section class="panel table-panel section-gap"><h2>停留最久的在办工单</h2>
  <table><thead><tr><th>工单</th><th>电站</th><th>原因</th><th class="num">已停留</th><th class="num">日损失</th><th>状态</th></tr></thead><tbody>
  {% for r in slowest %}<tr><td><a class="id" href="/workorder/{{ r.wo_id }}">{{ r.wo_id }}</a></td><td>{{ r.station_id }}</td>
   <td>{{ r.cause }}</td><td class="num">{{ r.age_days }} 天</td><td class="num">{{ r.loss_kwh_per_day|num(1) }} kWh</td>
@@ -360,13 +368,22 @@ def boards_router(store, settings, render):
             act = df[df["status"].isin(["draft", "sent", "done", "reopened"])].sort_values("age_days", ascending=False)
             slowest = act.head(10)[["wo_id", "station_id", "cause", "status", "loss_kwh_per_day", "age_days"]] \
                 .fillna({"age_days": 0}).to_dict("records")
+        # 自动升级情况：从审计里取（actor=system, action=workorder.escalate）
+        esc_rows = store.query(
+            "SELECT at, target, detail FROM audit_log WHERE action='workorder.escalate' AND at>=? "
+            "ORDER BY audit_id DESC LIMIT 10", ((date.today() - timedelta(days=30)).isoformat(),))
+        esc_total = int(store.scalar(
+            "SELECT COUNT(DISTINCT target) FROM audit_log WHERE action='workorder.escalate' AND at>=?",
+            ((date.today() - timedelta(days=30)).isoformat(),)) or 0)
+        escalated = {"total": esc_total, "days": 30, "rows": esc_rows.to_dict("records") if not esc_rows.empty else []}
+
         kpi = {"dispatch_median": dispatch_median, "repair_median": repair_median,
                "recheck_pass": recheck_pass, "stale": stale}
         sla = {"total": sla_total, "rows": sla_rows,
                "dispatch": settings.dispatch.sla_dispatch_days,
                "repair": settings.dispatch.sla_repair_days,
                "recheck": settings.dispatch.sla_recheck_days}
-        return render("workload.html", kpi=kpi, stale_days=stale_days, slowest=slowest, sla=sla,
+        return render("workload.html", kpi=kpi, stale_days=stale_days, slowest=slowest, sla=sla, escalated=escalated,
                       sla_dispatch=sla["dispatch"], sla_repair=sla["repair"], sla_recheck=sla["recheck"],
                       chart_status=chart_status, chart_weekly=weekly_svg)
 

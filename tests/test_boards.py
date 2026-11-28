@@ -144,3 +144,14 @@ def test_daily_markdown_includes_weekly_ops_summary():
     assert "复核 40 条" in md and "驳回率 35%" in md
     assert "静默开关变更 2 次" in md
     assert "失败作业 1 个" in md
+
+
+def test_workload_shows_recent_escalations(tmp_path):
+    """处置效率页要能看到"真的催过"：近 30 天自动升级张数与明细。"""
+    s = _env(tmp_path)
+    store = Store(s.db_path, s.samples_dir)
+    store.audit("system", "workorder.escalate", "WO-P-1", "草稿未派发 超 2 天，优先级 10.0→13.0")
+    store.close()
+    html = TestClient(create_app(s)).get("/workload").text
+    assert "已自动升级" in html and "最近自动升级" in html
+    assert "WO-P-1" in html and "13.0" in html
