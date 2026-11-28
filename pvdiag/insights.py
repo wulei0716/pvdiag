@@ -53,15 +53,26 @@ def degradation_trend(store, string_id: str, *, through: Optional[date] = None, 
     # 除以 86400e9 会把天数算成 1e-3 天，斜率放大成几千 %/天。交给 total_seconds 换算天。
     dates = pd.to_datetime(rows["date"])
     x = (dates - dates.iloc[0]).dt.total_seconds().to_numpy(dtype=float) / 86400.0
-    slope, intercept = np.polyfit(x, y, 1)
-    pred = slope * x + intercept
+    # 稳健斜率（Theil–Sen：两两斜率取中位）而不是最小二乘——个别"那天云飘过来了"的离群点
+    # 或跨季节的辐照差会把 OLS 斜率拉偏几倍，预测天数就变成了假承诺。
+    xs, ys = x.tolist(), y.tolist()
+    pair_slopes = [(ys[j] - ys[i]) / (xs[j] - xs[i]) for i in range(len(xs)) for j in range(i + 1, len(xs))
+                   if xs[j] != xs[i]]
+    slope = float(np.median(pair_slopes)) if pair_slopes else float(np.polyfit(x, y, 1)[0])
+    ols_slope, intercept = np.polyfit(x, y, 1)
+    pred = ols_slope * x + intercept
     ss_res = float(((y - pred) ** 2).sum())
     ss_tot = float(((y - y.mean()) ** 2).sum())
     r2 = 1.0 - ss_res / ss_tot if ss_tot > 1e-9 else 0.0
+    # 当前值用最近 3 个晴好天的中位，避免最后一天抖动改变风险结论
+    current = float(np.median(y[-3:])) if len(y) >= 3 else float(y[-1])
+    out["current_dev"] = round(current / 100.0, 4)
     out.update(slope_pct_per_day=round(float(slope), 3), r2=round(float(max(r2, 0.0)), 2),
                confidence=_confidence(len(y), max(r2, 0.0)))
+    if abs(slope - float(ols_slope)) > max(0.05, abs(float(ols_slope)) * 0.5):
+        out["note"] = "趋势受个别离群天影响较大（已用稳健斜率）"
     floor_pct = fault_floor * 100.0
-    if y[-1] <= floor_pct:
+    if current <= floor_pct:
         out.update(eta_days=0, risk="已越限", note="当前已低于故障阈值，等复核/派单即可")
         return out
     if slope >= -1e-6:
@@ -71,7 +82,7 @@ def degradation_trend(store, string_id: str, *, through: Optional[date] = None, 
     if out["confidence"] == "低":
         out.update(note=f"样本 {len(y)} 天、R² {out['r2']:.2f}，趋势不稳，只作参考不做预测")
         return out
-    eta = max(1.0, (y[-1] - floor_pct) / abs(slope))
+    eta = max(1.0, (current - floor_pct) / abs(slope))
     if eta > 365:
         out.update(note=f"按当前速度约 {eta:.0f} 天后才会跌破，暂不构成近期风险")
         return out

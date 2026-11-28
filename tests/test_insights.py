@@ -181,3 +181,25 @@ def test_cross_station_cases_match_by_model_and_channel(tmp_path):
     cross = cross_station_cases(store, "me", k=3)
     assert cross and cross[0]["station_id"] == "S2" and cross[0]["pv_index"] == 1
     assert cross[0]["outcome"] == "改判" and cross[0]["true_cause"] == "旁路二极管"
+
+
+def test_trend_uses_robust_slope_and_median_current(tmp_path, monkeypatch):
+    """一天数据飘了（云影/离群）不该把趋势斜率放大几倍，也不该让当前值跟着跳。"""
+    from datetime import date as _d, timedelta as _td
+    from pvdiag.insights import degradation_trend
+    s, store = _env(tmp_path, [-0.06] * 6)
+    base = _d(2026, 11, 1)
+    # 20 天：缓慢恶化 -0.05% → -0.25%，其中第 12 天突然 -3%（离群）
+    store.execute("DELETE FROM baselines")
+    for k in range(20):
+        dev = -0.0005 - 0.0001 * k
+        if k == 12:
+            dev = -0.03
+        store.execute("INSERT INTO baselines (string_id, date, weather_tag, dev_today) VALUES (?,?,?,?)",
+                      ("s1", (base + _td(days=k)).isoformat(), "clear", dev))
+    out = degradation_trend(store, "s1", through=(base + _td(days=20)), clear_days=30)
+    assert out["slope_pct_per_day"] is not None
+    # OLS 会被 -3% 拉到 -0.15%/天以上；稳健斜率应明显更小（大约 -0.01%/天）
+    assert -0.03 < out["slope_pct_per_day"] < -0.005
+    # 当前值取最近 3 天中位，不应等于最后一天
+    assert out["current_dev"] is not None and out["current_dev"] > -0.01
