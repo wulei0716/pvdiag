@@ -1,0 +1,137 @@
+"""把控制台导出成静态站点，用于 GitHub Pages 公网演示 / 手机预览。
+
+服务端渲染的页面（内联 CSS、服务端 SVG）可以整页导出；需要取舍的是：
+- 内部链接改成相对路径（静态站没有 /review 这种路由）
+- 带查询参数的链接（筛选）退化为页面本身
+- 页面上的写操作按钮在静态站里没有意义，直接隐藏
+- 真实电站名/编号做脱敏（公网可访问）
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+from fastapi.testclient import TestClient
+
+from .clock import now as _now
+from .config import Settings
+from .storage import Store
+from .web.app import create_app
+
+BANNER = (
+    '<div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);'
+    'border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">'
+    '静态演示版：交互按钮不可用，数据已脱敏 · 生成于 {ts}</div>'
+)
+DEMO_CSS = """
+.demo-banner{position:relative}
+form{display:none!important}
+"""
+
+
+def _routes(settings: Settings) -> List[Tuple[str, str]]:
+    """(后台路径, 静态文件名) 列表；顺序决定导航映射。"""
+    routes = [
+        ("/", "index.html"),
+        ("/overview", "overview.html"),
+        ("/strings", "strings.html"),
+        ("/calendar", "calendar.html"),
+        ("/timeline", "timeline.html"),
+        ("/funnel", "funnel.html"),
+        ("/review", "review.html"),
+        ("/workorders", "workorders.html"),
+        ("/intervals", "intervals.html"),
+        ("/interval-quality", "interval-quality.html"),
+        ("/autonomy", "autonomy.html"),
+        ("/health", "health.html"),
+    ]
+    store = Store(settings.db_path, settings.samples_dir)
+    try:
+        stations = store.query("SELECT station_id FROM stations ORDER BY station_id")["station_id"].tolist()
+        reports = sorted((p.name for p in settings.reports_dir.iterdir() if (p / "report.json").exists()), reverse=True) \
+            if settings.reports_dir.exists() else []
+    finally:
+        store.close()
+    for i, sid in enumerate(stations):
+        routes.append((f"/station/{sid}", f"station-{i + 1}.html"))
+    if reports:
+        routes.append((f"/report/{reports[0]}", "report.html"))
+    return routes
+
+
+def _link_map(routes: List[Tuple[str, str]]) -> Dict[str, str]:
+    mapping = {path: name for path, name in routes}
+    mapping["/reports"] = "report.html"
+    mapping["/login"] = "#"
+    return mapping
+
+
+def _anonymize(html: str, settings: Settings) -> str:
+    store = Store(settings.db_path, settings.samples_dir)
+    try:
+        rows = store.query("SELECT station_id, name FROM stations ORDER BY station_id").to_dict("records")
+    finally:
+        store.close()
+    for i, row in enumerate(rows, 1):
+        sid = str(row["station_id"])
+        html = html.replace(sid, f"DEMO-{i}")
+        name = str(row.get("name") or "")
+        if name and name != sid:
+            html = html.replace(name, f"示例电站 {i}")
+    # 组串编号里的电站前缀（可能已被替换）
+    return html
+
+
+def _rewrite_links(html: str, mapping: Dict[str, str]) -> str:
+    def repl(match: re.Match) -> str:
+        attr, url = match.group(1), match.group(2)
+        path = url.split("?", 1)[0].split("#", 1)[0]
+        target = mapping.get(path) or mapping.get(path.rstrip("/")) or "#"
+        return f'{attr}="{target}"'
+
+    html = re.sub(r'(href|action)="([^"]*)"', lambda m: repl(m) if m.group(2).startswith("/") else m.group(0), html)
+    # 静态站里没有后端处理表单
+    html = html.replace("<body ", f'<body data-demo="1" ', 1) if "<body " in html else html
+    return html
+
+
+def export_site(settings: Settings, out_dir: Path) -> Dict[str, object]:
+    out_dir = Path(out_dir)
+    if out_dir.exists():
+        for child in out_dir.iterdir():
+            if child.is_file():
+                child.unlink()
+            else:
+                import shutil
+                shutil.rmtree(child)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    client = TestClient(create_app(settings))
+    routes = _routes(settings)
+    mapping = _link_map(routes)
+    ts = _now().strftime("%Y-%m-%d %H:%M")
+    written: List[str] = []
+    failed: Dict[str, int] = {}
+    for path, name in routes:
+        resp = client.get(path)
+        if resp.status_code != 200:
+            failed[path] = resp.status_code
+            continue
+        html = resp.text
+        html = html.replace("</style>", f"{DEMO_CSS}</style>", 1)
+        html = html.replace("<main id=\"main\" tabindex=\"-1\">",
+                            "<main id=\"main\" tabindex=\"-1\">" + BANNER.format(ts=ts), 1)
+        html = _anonymize(html, settings)
+        html = _rewrite_links(html, mapping)
+        (out_dir / name).write_text(html, encoding="utf-8")
+        written.append(name)
+
+    (out_dir / ".nojekyll").write_text("", encoding="utf-8")
+    landing = out_dir / "index.html"
+    if landing.exists():
+        html = landing.read_text(encoding="utf-8")
+        html = html.replace("<title>", "<title>演示 · ", 1)
+        landing.write_text(html, encoding="utf-8")
+    return {"files": written, "failed": failed, "out": str(out_dir)}
