@@ -508,7 +508,7 @@ OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title
  <table><tbody>
   <tr><th>地址</th><td><a href="https://wulei0716.github.io/pvdiag/" target="_blank" rel="noopener">wulei0716.github.io/pvdiag</a></td></tr>
   <tr><th>最近成功推送</th><td>{% if demo.minutes is not none %}{{ demo.minutes }} 分钟前{% else %}—{% endif %}</td></tr>
-  <tr><th>快照</th><td>{{ demo.commit or '—' }} · {{ demo.pages }} 页</td></tr>
+  <tr><th>快照</th><td>{% if demo.commit %}commit {{ demo.commit }} · {{ demo.pages }} 页{% else %}未同步{% endif %}</td></tr>
   {% if demo.error %}<tr><th>最近错误</th><td class="neg">{{ demo.error }}</td></tr>{% endif %}
  </tbody></table>
 </section>
