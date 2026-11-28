@@ -248,11 +248,11 @@ form{display:none!important}
   <a class="item " href="#">账户管理</a>
   <a class="item " href="#">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 10:50
+  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:10
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 10:50</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用 · 生成于 2026-11-28 11:10</div>
 
 
 
@@ -260,7 +260,7 @@ form{display:none!important}
  <div class="right"><a class="btn sm no-print" href="#">导出 CSV</a></div></div>
 <form class="filters" method="get" action="review.html">
  <div class="seg"><a href="review.html" class="on">全部 51</a><a href="review.html" class="">A 3</a><a href="review.html" class="">B 22</a><a href="review.html" class="">C 6</a><a href="review.html" class="">D 0</a><a href="review.html" class="">E 20</a></div>
- <label class="field">电站<select name="station"><option value="">全部电站</option><option value="DEMO-1" >示例电站 1</option><option value="DEMO-2" >示例电站 2</option><option value="DEMO-3" >示例电站 3</option></select></label>
+ <label class="field">电站<select name="station"><option value="">全部电站</option><option value="SG-2081843" >慈溪市奇路胶木</option><option value="SG-2082240" >慈溪市联华毛纺织造</option><option value="SG-2126961" >安徽君科机械制造有限公司1.92MW屋顶分布式光伏发电项目</option></select></label>
  <input type="hidden" name="grade" value="">
  <label class="field grow">搜索<input type="text" name="q" value="" placeholder="组串 / 逆变器 / 案例编号" aria-label="搜索"></label>
  <button class="sm">查询</button>
@@ -281,9 +281,9 @@ form{display:none!important}
 <section class="panel table-panel">
 <table><thead><tr><th><span class="sr">选择</span></th><th>分级</th><th>对象</th><th class="num">偏差</th><th class="num">持续</th><th>规则 → AI 判定</th><th>首报</th><th>动作</th><th class="w-rule">复核</th></tr></thead><tbody>
 <tr class="sev-A">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV11-pv4@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV11-pv4@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV11-pv4@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV11-pv4@2026-11-16"></td>
 <td><span class="grade gA">A</span></td>
-<td><a class="id" href="#">DEMO-3-INV11-pv4</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV11-pv4</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-49.4%</td><td class="num">6 天</td>
 <td>档案差异/串长<div class="small muted">AI：<b class="ink">档案差异/串长</b> 80%</div></td>
 <td class="small">2026-11-16</td><td class="small">转人工复核</td>
@@ -292,9 +292,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-A">
-<td><input type="checkbox" name="ids" value="DEMO-2-INV07-pv2@2026-11-19" form="bulk" aria-label="选择 DEMO-2-INV07-pv2@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2082240-INV07-pv2@2026-11-19" form="bulk" aria-label="选择 SG-2082240-INV07-pv2@2026-11-19"></td>
 <td><span class="grade gA">A</span></td>
-<td><a class="id" href="#">DEMO-2-INV07-pv2</a><div class="small muted">DEMO-2</div></td>
+<td><a class="id" href="#">SG-2082240-INV07-pv2</a><div class="small muted">SG-2082240</div></td>
 <td class="num neg">-12.6%</td><td class="num">4 天</td>
 <td>档案差异/串长<div class="small muted">AI：<b class="ink">档案差异/串长</b> 80%</div></td>
 <td class="small">2026-11-19</td><td class="small">转人工复核</td>
@@ -303,9 +303,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-A">
-<td><input type="checkbox" name="ids" value="DEMO-2-INV07-pv3@2026-11-19" form="bulk" aria-label="选择 DEMO-2-INV07-pv3@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2082240-INV07-pv3@2026-11-19" form="bulk" aria-label="选择 SG-2082240-INV07-pv3@2026-11-19"></td>
 <td><span class="grade gA">A</span></td>
-<td><a class="id" href="#">DEMO-2-INV07-pv3</a><div class="small muted">DEMO-2</div></td>
+<td><a class="id" href="#">SG-2082240-INV07-pv3</a><div class="small muted">SG-2082240</div></td>
 <td class="num ">+0.0%</td><td class="num">0 天</td>
 <td>档案差异/串长<div class="small muted">AI：<b class="ink">档案差异/串长</b> 80%</div></td>
 <td class="small">2026-11-19</td><td class="small">转人工复核</td>
@@ -314,9 +314,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV14-pv2@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV14-pv2@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV14-pv2@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV14-pv2@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV14-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV14-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-51.6%</td><td class="num">6 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 85%</div></td>
 <td class="small">2026-11-16</td><td class="small">直接派单</td>
@@ -325,9 +325,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV17-pv8@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV17-pv8@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV17-pv8@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV17-pv8@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV17-pv8</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV17-pv8</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-50.9%</td><td class="num">6 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 85%</div></td>
 <td class="small">2026-11-16</td><td class="small">直接派单</td>
@@ -336,9 +336,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV07-pv1@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV07-pv1@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV07-pv1@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV07-pv1@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV07-pv1</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV07-pv1</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-50.3%</td><td class="num">6 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 85%</div></td>
 <td class="small">2026-11-16</td><td class="small">直接派单</td>
@@ -347,9 +347,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV08-pv9@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV08-pv9@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV08-pv9@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV08-pv9@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV08-pv9</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV08-pv9</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-49.7%</td><td class="num">6 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 85%</div></td>
 <td class="small">2026-11-16</td><td class="small">直接派单</td>
@@ -358,9 +358,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV04-pv7@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV04-pv7@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV04-pv7@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV04-pv7@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV04-pv7</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV04-pv7</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-49.3%</td><td class="num">6 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 85%</div></td>
 <td class="small">2026-11-16</td><td class="small">直接派单</td>
@@ -369,9 +369,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV01@inv@2026-11-12" form="bulk" aria-label="选择 DEMO-3-INV01@inv@2026-11-12"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV01@inv@2026-11-12" form="bulk" aria-label="选择 SG-2126961-INV01@inv@2026-11-12"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV01（整机）</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV01（整机）</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-37.5%</td><td class="num">6 天</td>
 <td>MPPT异常<div class="small muted">AI：<b class="ink">MPPT异常</b> 80%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -380,9 +380,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV05@inv@2026-11-12" form="bulk" aria-label="选择 DEMO-3-INV05@inv@2026-11-12"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV05@inv@2026-11-12" form="bulk" aria-label="选择 SG-2126961-INV05@inv@2026-11-12"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV05（整机）</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV05（整机）</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-37.3%</td><td class="num">6 天</td>
 <td>MPPT异常<div class="small muted">AI：<b class="ink">MPPT异常</b> 80%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -391,9 +391,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV02@inv@2026-11-12" form="bulk" aria-label="选择 DEMO-3-INV02@inv@2026-11-12"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV02@inv@2026-11-12" form="bulk" aria-label="选择 SG-2126961-INV02@inv@2026-11-12"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV02（整机）</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV02（整机）</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-32.3%</td><td class="num">6 天</td>
 <td>MPPT异常<div class="small muted">AI：<b class="ink">MPPT异常</b> 80%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -402,9 +402,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV07@inv@2026-11-15" form="bulk" aria-label="选择 DEMO-3-INV07@inv@2026-11-15"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV07@inv@2026-11-15" form="bulk" aria-label="选择 SG-2126961-INV07@inv@2026-11-15"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV07（整机）</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV07（整机）</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-29.0%</td><td class="num">4 天</td>
 <td>MPPT异常<div class="small muted">AI：<b class="ink">MPPT异常</b> 70%</div></td>
 <td class="small">2026-11-21</td><td class="small">转人工复核</td>
@@ -413,9 +413,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV18@inv@2026-11-15" form="bulk" aria-label="选择 DEMO-3-INV18@inv@2026-11-15"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV18@inv@2026-11-15" form="bulk" aria-label="选择 SG-2126961-INV18@inv@2026-11-15"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV18（整机）</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV18（整机）</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-12.4%</td><td class="num">4 天</td>
 <td>MPPT异常<div class="small muted">AI：<b class="ink">MPPT异常</b> 70%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -424,9 +424,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV11@inv@2026-11-24" form="bulk" aria-label="选择 DEMO-3-INV11@inv@2026-11-24"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV11@inv@2026-11-24" form="bulk" aria-label="选择 SG-2126961-INV11@inv@2026-11-24"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV11（整机）</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV11（整机）</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-9.4%</td><td class="num">3 天</td>
 <td>MPPT异常<div class="small muted">AI：<b class="ink">MPPT异常</b> 70%</div></td>
 <td class="small">2026-11-25</td><td class="small">转人工复核</td>
@@ -435,9 +435,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV16-pv7@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV16-pv7@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV16-pv7@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV16-pv7@2026-11-20"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV16-pv7</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV16-pv7</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-9.2%</td><td class="num">0 天</td>
 <td>遮挡<div class="small muted">AI：<b class="ink">遮挡</b> 50%</div></td>
 <td class="small">2026-11-20</td><td class="small">仅观察</td>
@@ -446,9 +446,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV13@inv@2026-11-23" form="bulk" aria-label="选择 DEMO-3-INV13@inv@2026-11-23"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV13@inv@2026-11-23" form="bulk" aria-label="选择 SG-2126961-INV13@inv@2026-11-23"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV13（整机）</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV13（整机）</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-9.0%</td><td class="num">2 天</td>
 <td>MPPT异常<div class="small muted">AI：<b class="ink">MPPT异常</b> 70%</div></td>
 <td class="small">2026-11-26</td><td class="small">转人工复核</td>
@@ -457,9 +457,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV05-pv2@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV05-pv2@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV05-pv2@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV05-pv2@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV05-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV05-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-6.5%</td><td class="num">5 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 55%</div></td>
 <td class="small">2026-11-16</td><td class="small">转人工复核</td>
@@ -468,9 +468,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV10-pv2@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV10-pv2@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV10-pv2@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV10-pv2@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV10-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV10-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-4.9%</td><td class="num">2 天</td>
 <td>遮挡<div class="small muted">AI：<b class="ink">遮挡</b> 75%</div></td>
 <td class="small">2026-11-16</td><td class="small">转人工复核</td>
@@ -479,9 +479,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV09-pv3@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV09-pv3@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV09-pv3@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV09-pv3@2026-11-16"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV09-pv3</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV09-pv3</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-4.0%</td><td class="num">2 天</td>
 <td>遮挡<div class="small muted">AI：<b class="ink">遮挡</b> 75%</div></td>
 <td class="small">2026-11-16</td><td class="small">转人工复核</td>
@@ -490,9 +490,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV14-pv3@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV14-pv3@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV14-pv3@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV14-pv3@2026-11-20"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV14-pv3</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV14-pv3</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-3.6%</td><td class="num">2 天</td>
 <td>遮挡<div class="small muted">AI：<b class="ink">遮挡</b> 75%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -501,9 +501,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV03-pv9@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV03-pv9@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV03-pv9@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV03-pv9@2026-11-20"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV03-pv9</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV03-pv9</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-1.5%</td><td class="num">5 天</td>
 <td>旁路二极管<div class="small muted">AI：<b class="ink">旁路二极管</b> 85%</div></td>
 <td class="small">2026-11-20</td><td class="small">直接派单</td>
@@ -512,9 +512,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV16-pv8@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV16-pv8@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV16-pv8@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV16-pv8@2026-11-20"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV16-pv8</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV16-pv8</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-0.6%</td><td class="num">1 天</td>
 <td>遮挡<div class="small muted">AI：<b class="ink">遮挡</b> 75%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -523,9 +523,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV13-pv9@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV13-pv9@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV13-pv9@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV13-pv9@2026-11-20"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV13-pv9</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV13-pv9</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">+0.0%</td><td class="num">1 天</td>
 <td>遮挡<div class="small muted">AI：<b class="ink">遮挡</b> 75%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -534,9 +534,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV15-pv7@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV15-pv7@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV15-pv7@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV15-pv7@2026-11-20"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV15-pv7</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV15-pv7</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">+0.0%</td><td class="num">2 天</td>
 <td>旁路二极管<div class="small muted">AI：<b class="ink">旁路二极管</b> 75%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -545,9 +545,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-B">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV16-pv6@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV16-pv6@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV16-pv6@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV16-pv6@2026-11-20"></td>
 <td><span class="grade gB">B</span></td>
-<td><a class="id" href="#">DEMO-3-INV16-pv6</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV16-pv6</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">+0.5%</td><td class="num">1 天</td>
 <td>遮挡<div class="small muted">AI：<b class="ink">遮挡</b> 68%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -556,9 +556,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-C">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV10-pv1@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV10-pv1@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV10-pv1@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV10-pv1@2026-11-16"></td>
 <td><span class="grade gC">C</span></td>
-<td><a class="id" href="#">DEMO-3-INV10-pv1</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV10-pv1</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-100.0%</td><td class="num">4 天</td>
 <td>档案差异/串长<div class="small muted">AI：<b class="ink">档案差异/串长</b> 63%</div></td>
 <td class="small">2026-11-16</td><td class="small">转人工复核</td>
@@ -567,9 +567,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-C">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV01-pv5@2026-11-19" form="bulk" aria-label="选择 DEMO-1-INV01-pv5@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV01-pv5@2026-11-19" form="bulk" aria-label="选择 SG-2081843-INV01-pv5@2026-11-19"></td>
 <td><span class="grade gC">C</span></td>
-<td><a class="id" href="#">DEMO-1-INV01-pv5</a><div class="small muted">DEMO-1</div></td>
+<td><a class="id" href="#">SG-2081843-INV01-pv5</a><div class="small muted">SG-2081843</div></td>
 <td class="num neg">-7.7%</td><td class="num">4 天</td>
 <td>朝向差异<div class="small muted">AI：<b class="ink">朝向差异</b> 70%</div></td>
 <td class="small">2026-11-19</td><td class="small">转人工复核</td>
@@ -578,9 +578,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-C">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV12-pv3@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV12-pv3@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV12-pv3@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV12-pv3@2026-11-16"></td>
 <td><span class="grade gC">C</span></td>
-<td><a class="id" href="#">DEMO-3-INV12-pv3</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV12-pv3</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-5.7%</td><td class="num">2 天</td>
 <td>朝向差异<div class="small muted">AI：<b class="ink">朝向差异</b> 70%</div></td>
 <td class="small">2026-11-16</td><td class="small">转人工复核</td>
@@ -589,9 +589,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-C">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV05-pv2@2026-11-20" form="bulk" aria-label="选择 DEMO-1-INV05-pv2@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV05-pv2@2026-11-20" form="bulk" aria-label="选择 SG-2081843-INV05-pv2@2026-11-20"></td>
 <td><span class="grade gC">C</span></td>
-<td><a class="id" href="#">DEMO-1-INV05-pv2</a><div class="small muted">DEMO-1</div></td>
+<td><a class="id" href="#">SG-2081843-INV05-pv2</a><div class="small muted">SG-2081843</div></td>
 <td class="num neg">-5.5%</td><td class="num">0 天</td>
 <td>朝向差异<div class="small muted">AI：<b class="ink">朝向差异</b> 70%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -600,9 +600,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-C">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV01-pv2@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV01-pv2@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV01-pv2@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV01-pv2@2026-11-20"></td>
 <td><span class="grade gC">C</span></td>
-<td><a class="id" href="#">DEMO-3-INV01-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV01-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-4.0%</td><td class="num">0 天</td>
 <td>朝向差异<div class="small muted">AI：<b class="ink">朝向差异</b> 70%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -611,9 +611,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-C">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV01-pv1@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV01-pv1@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV01-pv1@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV01-pv1@2026-11-20"></td>
 <td><span class="grade gC">C</span></td>
-<td><a class="id" href="#">DEMO-3-INV01-pv1</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV01-pv1</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-2.3%</td><td class="num">1 天</td>
 <td>朝向差异<div class="small muted">AI：<b class="ink">朝向差异</b> 63%</div></td>
 <td class="small">2026-11-20</td><td class="small">转人工复核</td>
@@ -622,9 +622,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV01-pv7@novel@2026-11-25" form="bulk" aria-label="选择 DEMO-3-INV01-pv7@novel@2026-11-25"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV01-pv7@novel@2026-11-25" form="bulk" aria-label="选择 SG-2126961-INV01-pv7@novel@2026-11-25"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV01-pv7</a><div class="small muted">DEMO-3 · <span class="chip warn">低置信</span></div></td>
+<td><a class="id" href="#">SG-2126961-INV01-pv7</a><div class="small muted">SG-2126961 · <span class="chip warn">低置信</span></div></td>
 <td class="num ">—</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-25</td><td class="small">仅观察</td>
@@ -633,9 +633,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV05-pv6@novel@2026-11-26" form="bulk" aria-label="选择 DEMO-1-INV05-pv6@novel@2026-11-26"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV05-pv6@novel@2026-11-26" form="bulk" aria-label="选择 SG-2081843-INV05-pv6@novel@2026-11-26"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-1-INV05-pv6</a><div class="small muted">DEMO-1 · <span class="chip warn">低置信</span></div></td>
+<td><a class="id" href="#">SG-2081843-INV05-pv6</a><div class="small muted">SG-2081843 · <span class="chip warn">低置信</span></div></td>
 <td class="num ">—</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 22%</div></td>
 <td class="small">2026-11-26</td><td class="small">仅观察</td>
@@ -644,9 +644,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV05-pv5@novel@2026-11-26" form="bulk" aria-label="选择 DEMO-1-INV05-pv5@novel@2026-11-26"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV05-pv5@novel@2026-11-26" form="bulk" aria-label="选择 SG-2081843-INV05-pv5@novel@2026-11-26"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-1-INV05-pv5</a><div class="small muted">DEMO-1 · <span class="chip warn">低置信</span></div></td>
+<td><a class="id" href="#">SG-2081843-INV05-pv5</a><div class="small muted">SG-2081843 · <span class="chip warn">低置信</span></div></td>
 <td class="num ">—</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 22%</div></td>
 <td class="small">2026-11-26</td><td class="small">仅观察</td>
@@ -655,9 +655,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-2-INV03-pv1@novel@2026-11-26" form="bulk" aria-label="选择 DEMO-2-INV03-pv1@novel@2026-11-26"></td>
+<td><input type="checkbox" name="ids" value="SG-2082240-INV03-pv1@novel@2026-11-26" form="bulk" aria-label="选择 SG-2082240-INV03-pv1@novel@2026-11-26"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-2-INV03-pv1</a><div class="small muted">DEMO-2 · <span class="chip warn">低置信</span></div></td>
+<td><a class="id" href="#">SG-2082240-INV03-pv1</a><div class="small muted">SG-2082240 · <span class="chip warn">低置信</span></div></td>
 <td class="num ">—</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 22%</div></td>
 <td class="small">2026-11-26</td><td class="small">仅观察</td>
@@ -666,9 +666,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV09-pv2@2026-11-16" form="bulk" aria-label="选择 DEMO-3-INV09-pv2@2026-11-16"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV09-pv2@2026-11-16" form="bulk" aria-label="选择 SG-2126961-INV09-pv2@2026-11-16"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV09-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV09-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-48.0%</td><td class="num">6 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-16</td><td class="small">仅观察</td>
@@ -677,9 +677,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV18-pv9@2026-11-24" form="bulk" aria-label="选择 DEMO-3-INV18-pv9@2026-11-24"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV18-pv9@2026-11-24" form="bulk" aria-label="选择 SG-2126961-INV18-pv9@2026-11-24"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV18-pv9</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV18-pv9</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-25.6%</td><td class="num">3 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-24</td><td class="small">仅观察</td>
@@ -688,9 +688,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-2-INV02-pv2@2026-11-19" form="bulk" aria-label="选择 DEMO-2-INV02-pv2@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2082240-INV02-pv2@2026-11-19" form="bulk" aria-label="选择 SG-2082240-INV02-pv2@2026-11-19"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-2-INV02-pv2</a><div class="small muted">DEMO-2</div></td>
+<td><a class="id" href="#">SG-2082240-INV02-pv2</a><div class="small muted">SG-2082240</div></td>
 <td class="num neg">-19.2%</td><td class="num">4 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-19</td><td class="small">仅观察</td>
@@ -699,9 +699,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-2-INV03-pv3@2026-11-19" form="bulk" aria-label="选择 DEMO-2-INV03-pv3@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2082240-INV03-pv3@2026-11-19" form="bulk" aria-label="选择 SG-2082240-INV03-pv3@2026-11-19"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-2-INV03-pv3</a><div class="small muted">DEMO-2</div></td>
+<td><a class="id" href="#">SG-2082240-INV03-pv3</a><div class="small muted">SG-2082240</div></td>
 <td class="num neg">-17.7%</td><td class="num">4 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-19</td><td class="small">仅观察</td>
@@ -710,9 +710,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV01-pv7@2026-11-19" form="bulk" aria-label="选择 DEMO-1-INV01-pv7@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV01-pv7@2026-11-19" form="bulk" aria-label="选择 SG-2081843-INV01-pv7@2026-11-19"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-1-INV01-pv7</a><div class="small muted">DEMO-1</div></td>
+<td><a class="id" href="#">SG-2081843-INV01-pv7</a><div class="small muted">SG-2081843</div></td>
 <td class="num neg">-9.8%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-19</td><td class="small">仅观察</td>
@@ -721,9 +721,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV18-pv8@2026-11-24" form="bulk" aria-label="选择 DEMO-3-INV18-pv8@2026-11-24"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV18-pv8@2026-11-24" form="bulk" aria-label="选择 SG-2126961-INV18-pv8@2026-11-24"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV18-pv8</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV18-pv8</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-9.6%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-24</td><td class="small">仅观察</td>
@@ -732,9 +732,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV01-pv8@2026-11-19" form="bulk" aria-label="选择 DEMO-1-INV01-pv8@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV01-pv8@2026-11-19" form="bulk" aria-label="选择 SG-2081843-INV01-pv8@2026-11-19"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-1-INV01-pv8</a><div class="small muted">DEMO-1</div></td>
+<td><a class="id" href="#">SG-2081843-INV01-pv8</a><div class="small muted">SG-2081843</div></td>
 <td class="num neg">-8.0%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-19</td><td class="small">仅观察</td>
@@ -743,9 +743,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV01-pv5@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV01-pv5@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV01-pv5@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV01-pv5@2026-11-20"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV01-pv5</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV01-pv5</a><div class="small muted">SG-2126961</div></td>
 <td class="num neg">-5.7%</td><td class="num">0 天</td>
 <td>旁路二极管<div class="small muted">AI：<b class="ink">旁路二极管</b> 30%</div></td>
 <td class="small">2026-11-20</td><td class="small">仅观察</td>
@@ -754,9 +754,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV05-pv9@2026-11-20" form="bulk" aria-label="选择 DEMO-1-INV05-pv9@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV05-pv9@2026-11-20" form="bulk" aria-label="选择 SG-2081843-INV05-pv9@2026-11-20"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-1-INV05-pv9</a><div class="small muted">DEMO-1</div></td>
+<td><a class="id" href="#">SG-2081843-INV05-pv9</a><div class="small muted">SG-2081843</div></td>
 <td class="num ">-4.9%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 27%</div></td>
 <td class="small">2026-11-20</td><td class="small">仅观察</td>
@@ -765,9 +765,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV18-pv5@2026-11-24" form="bulk" aria-label="选择 DEMO-3-INV18-pv5@2026-11-24"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV18-pv5@2026-11-24" form="bulk" aria-label="选择 SG-2126961-INV18-pv5@2026-11-24"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV18-pv5</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV18-pv5</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-4.9%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 27%</div></td>
 <td class="small">2026-11-24</td><td class="small">仅观察</td>
@@ -776,9 +776,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV12-pv2@2026-11-20" form="bulk" aria-label="选择 DEMO-3-INV12-pv2@2026-11-20"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV12-pv2@2026-11-20" form="bulk" aria-label="选择 SG-2126961-INV12-pv2@2026-11-20"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV12-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV12-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-4.7%</td><td class="num">1 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-20</td><td class="small">仅观察</td>
@@ -787,9 +787,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-1-INV05-pv1@2026-11-19" form="bulk" aria-label="选择 DEMO-1-INV05-pv1@2026-11-19"></td>
+<td><input type="checkbox" name="ids" value="SG-2081843-INV05-pv1@2026-11-19" form="bulk" aria-label="选择 SG-2081843-INV05-pv1@2026-11-19"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-1-INV05-pv1</a><div class="small muted">DEMO-1</div></td>
+<td><a class="id" href="#">SG-2081843-INV05-pv1</a><div class="small muted">SG-2081843</div></td>
 <td class="num ">-4.2%</td><td class="num">2 天</td>
 <td>旁路二极管<div class="small muted">AI：<b class="ink">旁路二极管</b> 30%</div></td>
 <td class="small">2026-11-19</td><td class="small">仅观察</td>
@@ -798,9 +798,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV02-pv2@2026-11-26" form="bulk" aria-label="选择 DEMO-3-INV02-pv2@2026-11-26"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV02-pv2@2026-11-26" form="bulk" aria-label="选择 SG-2126961-INV02-pv2@2026-11-26"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV02-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV02-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-3.5%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-26</td><td class="small">仅观察</td>
@@ -809,9 +809,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV18-pv2@2026-11-25" form="bulk" aria-label="选择 DEMO-3-INV18-pv2@2026-11-25"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV18-pv2@2026-11-25" form="bulk" aria-label="选择 SG-2126961-INV18-pv2@2026-11-25"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV18-pv2</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV18-pv2</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-3.3%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-25</td><td class="small">仅观察</td>
@@ -820,9 +820,9 @@ form{display:none!important}
 <form class="inline mt-1" method="post" action="#"><input type="hidden" name="back" value="/review?station=&grade=">
 <select name="reason" aria-label="驳回原因"><option>云影</option><option>限发</option><option>数据脏</option><option>已备案遮挡</option><option>停机/检修</option><option>其他</option></select><button class="danger sm">驳回</button></form></td>
 </tr><tr class="sev-E">
-<td><input type="checkbox" name="ids" value="DEMO-3-INV10-pv3@2026-11-26" form="bulk" aria-label="选择 DEMO-3-INV10-pv3@2026-11-26"></td>
+<td><input type="checkbox" name="ids" value="SG-2126961-INV10-pv3@2026-11-26" form="bulk" aria-label="选择 SG-2126961-INV10-pv3@2026-11-26"></td>
 <td><span class="grade gE">E</span></td>
-<td><a class="id" href="#">DEMO-3-INV10-pv3</a><div class="small muted">DEMO-3</div></td>
+<td><a class="id" href="#">SG-2126961-INV10-pv3</a><div class="small muted">SG-2126961</div></td>
 <td class="num ">-3.1%</td><td class="num">0 天</td>
 <td>未知<div class="small muted">AI：<b class="ink">未知</b> 30%</div></td>
 <td class="small">2026-11-26</td><td class="small">仅观察</td>
