@@ -856,18 +856,15 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         lines += ["# HELP pvdiag_jobs 作业队列状态计数", "# TYPE pvdiag_jobs gauge"]
         for status_name in ("pending", "running", "done", "failed"):
             lines.append(f'pvdiag_jobs{{status="{status_name}"}} {int(counts.get(status_name, 0))}')
-        try:
-            from ..health import run_health_checks
-            from ..clock import today as _today
-            checks = run_health_checks(settings, store, _today())
-            failed = sum(1 for c in checks if c[0] == "fail")
-            warned = sum(1 for c in checks if c[0] == "warn")
-            lines += ["# HELP pvdiag_doctor 自检项数（按状态）", "# TYPE pvdiag_doctor gauge",
-                      f'pvdiag_doctor{{status="ok"}} {len(checks) - failed - warned}',
-                      f'pvdiag_doctor{{status="warn"}} {warned}',
-                      f'pvdiag_doctor{{status="fail"}} {failed}']
-        except Exception:                    # 自检失败不能把 /metrics 变成 500
-            pass
+        # 自检指标读最近一次落库结果（不在这里重跑全量检查：抓取应廉价、可高频）
+        last_health = store.scalar("SELECT MAX(run_date) FROM health_checks")
+        if last_health:
+            rows = store.query("SELECT status, COUNT(*) n FROM health_checks WHERE run_date=? GROUP BY status",
+                               (last_health,))
+            rec = {r.status: int(r.n) for r in rows.itertuples()}
+            lines += ["# HELP pvdiag_doctor 自检项数（按状态）", "# TYPE pvdiag_doctor gauge"]
+            for status_name in ("ok", "warn", "fail"):
+                lines.append(f'pvdiag_doctor{{status="{status_name}"}} {rec.get(status_name, 0)}')
         return PlainTextResponse("\n".join(lines) + "\n",
                                  media_type="text/plain; version=0.0.4; charset=utf-8")
 

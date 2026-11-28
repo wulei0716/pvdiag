@@ -204,6 +204,8 @@ def test_prometheus_metrics_endpoint(tmp_path):
                   "'2026-11-20','string','B','遮挡',-0.06,3,'reviewing')")
     store.execute("INSERT INTO loss_ledger (string_id,date,suspect_id,lost_kwh,lost_yuan,quantified) "
                   "VALUES ('S1-I-pv1','2026-11-26','p1',5,30,1)")
+    store.execute("INSERT INTO health_checks (run_date,name,status,detail,created_at) VALUES "
+                  "('2026-11-26','a','ok','x','t'),('2026-11-26','b','warn','x','t'),('2026-11-26','c','fail','x','t')")
     store.close()
 
     c = TestClient(create_app(s))
