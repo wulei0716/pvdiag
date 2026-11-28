@@ -163,9 +163,18 @@ def test_overview_onboarding_guide_is_dismissible(tmp_path):
     assert "pv-onb" in html and "html.onb-off .onb{display:none}" in html
 
 
-def test_home_cards_grouped_and_nav_order():
+def _tmp_app(tmp_path):
+    from pvdiag.config import Settings as _S
+    from pvdiag.storage import Store as _Store
+    s = _S(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    return s, TestClient(create_app(s)), _Store(s.db_path, s.samples_dir)
+
+
+def test_home_cards_grouped_and_nav_order(tmp_path):
     """首页 16 张卡按三组展示；导航里处置效率在处置闭环组（信息架构精简后）。"""
-    html = TestClient(create_app(Settings.load())).get("/").text
+    _s, c, _st = _tmp_app(tmp_path)
+    html = c.get("/").text
     for cap in ("① 概览与定位", "② 处置与质量", "③ 系统与报告"):
         assert cap in html
     assert html.count('class="boothub-item"') == 16
@@ -173,9 +182,16 @@ def test_home_cards_grouped_and_nav_order():
     assert nav.index("闭环漏斗") < nav.index("处置效率") < nav.index("每日报告")
 
 
-def test_review_actions_collapsed_and_form_still_posts():
+def test_review_actions_collapsed_and_form_still_posts(tmp_path):
     """复核行内操作收进 <details>：行高降下来，但确认/驳回表单与字段仍在（可直接提交）。"""
-    html = TestClient(create_app(Settings.load())).get("/review").text
+    _s, c, st = _tmp_app(tmp_path)
+    from datetime import date
+    st.execute("INSERT INTO stations (station_id,name,platform) VALUES ('S1','站一','csv')")
+    st.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+               "rule_cause,dev_today,persist_days,status) VALUES ('p1','S1-INV01-pv1','I1','S1',?,?,?,?,?,?,?,?)",
+               (date.today().isoformat(), date.today().isoformat(), "string", "B", "遮挡", -0.06, 3, "reviewing"))
+    st.close()
+    html = c.get("/review").text
     assert '<details class="rowact">' in html
     assert 'name="true_cause"' in html and 'name="reason"' in html
     assert 'formaction="/review/' in html
@@ -183,9 +199,21 @@ def test_review_actions_collapsed_and_form_still_posts():
 
 def test_intervals_per_page_selector(tmp_path):
     """周期事件支持 50/100/200 每页；非法值回落到 100。"""
-    c = TestClient(create_app(Settings.load()))
+    _s, c, st = _tmp_app(tmp_path)
+    from datetime import date, timedelta
+    day = (date.today() - timedelta(days=1)).isoformat()
+    rows = []
+    for i in range(120):
+        rows.append((f"E{i}", "S1", "string", f"S1-INV01-pv{i}", "I1", "zero_output", "warning",
+                     f"{day}T10:00:00", f"{day}T10:00:00", f"{day}T10:00:00", 2, '{"label":"掉零"}', day, 0))
+    st._conn.executemany("INSERT INTO interval_events (event_id,station_id,scope,target_id,inverter_id,kind,state,"
+                         "opened_at,last_at,triggered_at,severity,evidence_json,evaluated_day,withdrawn) "
+                         "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    st._conn.commit()
+    st.close()
     pages = {pp: c.get(f"/intervals?per_page={pp}").text.count("<tr>") for pp in (50, 100, 200)}
-    assert pages[50] == 51 and pages[100] == 101 and pages[200] == 201
+    # 共 120 条：50 → 表头+50、100 → 表头+100、200 → 只有 120 条可用
+    assert pages[50] == 51 and pages[100] == 101 and pages[200] == 121
     assert c.get("/intervals?per_page=37").text.count("<tr>") == 101
 
 

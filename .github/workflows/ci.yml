@@ -93,6 +93,8 @@ jobs:
           cache: pip
       - name: Install
         run: pip install -e ".[web,dev]"
+      - name: 初始化配置（soak 需要 config.yaml；仓库里只有 example）
+        run: pvdiag init --data-dir ./data
       - name: 连续运行压测（120 天 · 2 站，模拟复核员/主管/现场）
         run: pvdiag soak --days 120 --stations 2 --out ./soak
       - uses: actions/upload-artifact@v4

@@ -179,7 +179,12 @@ def test_charts_and_tables_cannot_overflow():
         assert all(-1 <= c <= width + 1 for c in coords), name
 
     # 3) 样式兜底
-    css = TestClient(create_app(Settings.load())).get("/overview").text.split("<style>")[1].split("</style>")[0]
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as tmp:
+        s0 = Settings(data_dir=Path(tmp) / "data")
+        s0.ensure_dirs()
+        css = TestClient(create_app(s0)).get("/overview").text.split("<style>")[1].split("</style>")[0]
     assert "svg{max-width:100%}" in css
     assert "svg.heat{max-width:100%" in css and "display:block" in css.split("svg.heat{")[1][:120]
     assert "@media (max-width:1100px)" in css and "table{display:block;overflow-x:auto" in css
@@ -233,10 +238,15 @@ def _tag_balance(html_text: str) -> int:
 
 def test_all_pages_have_balanced_tags():
     """模板结构必须闭合平衡——工单页曾因多余的 </div> 把表格挤出 main（页面看起来空白）。"""
-    c = TestClient(create_app(Settings.load()))
-    for path in PAGES:
-        html_text = c.get(path).text
-        assert _tag_balance(html_text) == 0, f"{path} 标签未闭合平衡"
-        # 表格必须在 main 内：工单页曾把 table 落在 main 外，截图一片空白
-        if "<table" in html_text:
-            assert html_text.rfind("<table") < html_text.index("</main>"), f"{path} 表格落在 main 之外"
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as tmp:
+        s0 = Settings(data_dir=Path(tmp) / "data")
+        s0.ensure_dirs()
+        c = TestClient(create_app(s0))
+        for path in PAGES:
+            html_text = c.get(path).text
+            assert _tag_balance(html_text) == 0, f"{path} 标签未闭合平衡"
+            # 表格必须在 main 内：工单页曾把 table 落在 main 外，截图一片空白
+            if "<table" in html_text:
+                assert html_text.rfind("<table") < html_text.index("</main>"), f"{path} 表格落在 main 之外"
