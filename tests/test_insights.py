@@ -203,3 +203,25 @@ def test_trend_uses_robust_slope_and_median_current(tmp_path, monkeypatch):
     assert -0.03 < out["slope_pct_per_day"] < -0.005
     # 当前值取最近 3 天中位，不应等于最后一天
     assert out["current_dev"] is not None and out["current_dev"] > -0.01
+
+
+def test_trend_filters_low_irradiance_outliers(tmp_path):
+    """跨季节样本：低辐照晴好天不参与斜率，否则冬季几天能把趋势拉成"衰减"。"""
+    from pvdiag.insights import degradation_trend
+    s, store = _env(tmp_path, [])
+    store.execute("DELETE FROM baselines")
+    base = DAY - timedelta(days=19)
+    for k in range(20):
+        d = (base + timedelta(days=k)).isoformat()
+        dev = -0.01 - 0.002 * k                       # 每天 -0.2%
+        irr = 4.0
+        if k in (6, 13):                              # 两个低辐照晴天，偏差莫名偏低
+            dev = -0.06
+            irr = 1.6
+        store.execute("INSERT INTO baselines (string_id,date,weather_tag,dev_today) VALUES ('s1',?,'clear',?)", (d, dev))
+        store.execute("INSERT INTO station_daily (station_id,date,noon_power,peak_ref,noon_cv,weather_tag,"
+                      "irradiance_kwh_m2,irradiance_source) VALUES ('S1',?,10,10,0.1,'clear',?, 'measured')",
+                      (d, irr))
+    out = degradation_trend(store, "s1", through=DAY, clear_days=30)
+    assert out["slope_pct_per_day"] is not None
+    assert -0.35 < out["slope_pct_per_day"] < -0.1      # 稳健斜率约 -0.2%/天，低辐照两天不应把斜率拉大

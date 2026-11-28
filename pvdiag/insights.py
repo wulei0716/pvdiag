@@ -34,8 +34,11 @@ def degradation_trend(store, string_id: str, *, through: Optional[date] = None, 
     """对一条组串的晴好天互比偏差做线性趋势拟合，给出"预计几天后跌破阈值"。"""
     through = through or date.today()
     rows = store.query(
-        "SELECT date, dev_today FROM baselines WHERE string_id=? AND weather_tag='clear' "
-        "AND dev_today IS NOT NULL AND date<=? ORDER BY date DESC LIMIT ?",
+        "SELECT b.date, b.dev_today, sd.irradiance_kwh_m2 irr FROM baselines b "
+        "LEFT JOIN strings st ON st.string_id=b.string_id "
+        "LEFT JOIN station_daily sd ON sd.station_id=st.station_id AND sd.date=b.date "
+        "WHERE b.string_id=? AND b.weather_tag='clear' AND b.dev_today IS NOT NULL AND b.date<=? "
+        "ORDER BY b.date DESC LIMIT ?",
         (string_id, through.isoformat(), clear_days))
     out: Dict[str, Any] = {"string_id": string_id, "n": int(len(rows)), "slope_pct_per_day": None,
                            "r2": None, "eta_days": None, "risk": "—", "confidence": "—",
@@ -44,6 +47,16 @@ def degradation_trend(store, string_id: str, *, through: Optional[date] = None, 
         out["note"] = "没有晴好天基线样本"
         return out
     rows = rows.iloc[::-1]                                   # 时间正序
+    # 季节/辐照可比性：只保留辐照落在窗口 0.6~1.4 倍中位数的晴好天。
+    # 冬天一个低辐照晴天和夏天的晴天不可直接比（组件温度、入射角都不同），
+    # 不筛的话跨季节样本会把斜率拉偏；没有辐照数据时退回全部样本（保持旧行为）。
+    irr = pd.to_numeric(rows.get("irr"), errors="coerce") if "irr" in rows else None
+    if irr is not None and irr.notna().sum() >= max(4, len(rows) // 2):
+        med = float(irr.median())
+        if med > 0:
+            keep = irr.isna() | irr.between(med * 0.6, med * 1.4)
+            if int(keep.sum()) >= 4:
+                rows = rows[keep].reset_index(drop=True)
     y = rows["dev_today"].to_numpy(dtype=float) * 100.0      # 转成 % 更好读
     out["current_dev"] = round(float(y[-1]) / 100.0, 4)
     if len(y) < 4:
