@@ -110,6 +110,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     # 定时任务是否还在跑：间隔 tick 心跳 + 每日巡检最后成功时间
     add("间隔调度心跳", *_heartbeat_check(settings, store))
 
+    # 数据一致性：重复在办案例会干扰分级/损失，孤立工单说明对账没做干净
+    add("数据一致性", *_consistency_check(store))
+
     # 时区：ZoneInfo 解析 + 进程 TZ 是否与配置一致（不一致会让"今天"错开一天）
     add("时区", *_timezone_check(settings))
 
@@ -126,6 +129,25 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     store.executemany("INSERT INTO health_checks (run_date, name, status, detail, created_at) VALUES (?,?,?,?,?)",
                       [(run_date.isoformat(), c["name"], c["status"], c["detail"], now) for c in checks])
     return checks
+
+
+def _consistency_check(store: Store) -> tuple[str, str]:
+    dup_cases = int(store.scalar(
+        "SELECT COUNT(*) FROM (SELECT station_id,string_id FROM suspects "
+        "WHERE scope='string' AND status IN ('open','reviewing') AND string_id IS NOT NULL AND string_id<>'' "
+        "GROUP BY station_id,string_id HAVING COUNT(*)>1)") or 0)
+    orphan = int(store.scalar(
+        "SELECT COUNT(*) FROM workorders w WHERE COALESCE(w.suspect_ids_json,'') NOT IN ('','[]') "
+        "AND NOT EXISTS (SELECT 1 FROM suspects s WHERE instr(w.suspect_ids_json, s.suspect_id)>0)") or 0)
+    dup_alerts = int(store.scalar(
+        "SELECT COUNT(*) FROM (SELECT 1 FROM alerts WHERE resolved=0 GROUP BY source,message HAVING COUNT(*)>1)") or 0)
+    if dup_cases:
+        return "fail", f"{dup_cases} 个组串存在多条在办案例（分级/损失会重复计算）"
+    if orphan:
+        return "warn", f"{orphan} 张工单引用的案例已不存在"
+    if dup_alerts:
+        return "warn", f"{dup_alerts} 组重复未处理告警（pvdiag maintain 可合并）"
+    return "ok", "无重复在办案例 / 无孤立工单 / 无重复告警"
 
 
 def _heartbeat_check(settings: Settings, store: Store) -> tuple[str, str]:

@@ -237,7 +237,9 @@ def store_prune(settings):
     from .storage import Store
     store = Store(settings.db_path, settings.samples_dir)
     try:
-        return store.prune_alerts()
+        result = store.prune_alerts()
+        result["deduped"] = store.dedupe_open_alerts()
+        return result
     finally:
         store.close()
 
@@ -276,6 +278,7 @@ def cmd_maintain(args):
     print(f"日志轮转：{len(rotated)} 个" + (f"（{'、'.join(rotated)}）" if rotated else ""))
     pruned = store_prune(s)
     print(f"告警保留：删除已处理 {pruned['deleted']} 条、归档长期未处理 {pruned['archived']} 条")
+    print(f"告警去重：合并重复未处理 {pruned.get('deduped', 0)} 条")
 
 
 def cmd_insights(args):

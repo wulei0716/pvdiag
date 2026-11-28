@@ -238,3 +238,20 @@ def test_report_diff_compares_key_metrics():
     assert diff["待复核"]["delta"] == 4
     assert "草稿工单" not in diff                 # 草稿数没变就不显示
     assert report_diff(cur, {}) == []
+
+
+def test_doctor_flags_duplicate_active_cases(tmp_path):
+    """同一组串两条在办案例会让分级与损失重复计算：doctor 要判失败。"""
+    from pvdiag.health import _consistency_check
+    settings = Settings(data_dir=tmp_path / "data")
+    settings.ensure_dirs()
+    _seed(settings)
+    store = Store(settings.db_path, settings.samples_dir)
+    for i in range(2):
+        store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                      "rule_cause,dev_today,persist_days,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (f"dup{i}", "S1-INV01-pv1", "S1-INV01", "S1", "2026-11-26", "2026-11-20", "string", "B",
+                       "遮挡", -0.06, 3, "reviewing"))
+    status, detail = _consistency_check(store)
+    assert status == "fail" and "组串" in detail
+    store.close()

@@ -45,3 +45,37 @@ def test_resolve_alerts_marks_only_matching_rows(tmp_path):
     # 已 resolved 的同一条件可以重新上报（不会因为去重被吞）
     store.alert("2026-11-28", "warn", "ingest", "T01 拉取失败：HTTP 403")
     assert store.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") == 2
+
+
+def test_duplicate_alert_updates_date_and_dedupe(tmp_path):
+    """同一未处理告警重复写只刷新日期不新增；历史重复可由 maintain 合并。"""
+    from pvdiag.storage import Store
+    s = Store(tmp_path / "pvdiag.sqlite", tmp_path / "samples")
+    s.alert("2026-11-01", "warn", "baseline", "冷启动")
+    s.alert("2026-11-02", "warn", "baseline", "冷启动")
+    assert s.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") == 1
+    assert s.scalar("SELECT run_date FROM alerts WHERE resolved=0") == "2026-11-02"
+    # 模拟历史遗留的重复行：去重只留最新
+    s.execute("INSERT INTO alerts (run_date,level,source,message,created_at,resolved) VALUES "
+              "('2026-10-01','warn','baseline','冷启动','x',0),('2026-10-02','warn','baseline','冷启动','x',0)")
+    assert s.dedupe_open_alerts() == 2
+    assert s.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") == 1
+    s.close()
+
+
+def test_successful_push_is_resolved_info(tmp_path, monkeypatch):
+    """推送成功不该变成"未处理告警"（否则看板越积越多）。"""
+    from datetime import date
+    from pvdiag.config import Settings
+    from pvdiag.notify import Notifier
+    from pvdiag.storage import Store
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    n = Notifier(s, store)
+    monkeypatch.setattr(n, "_deliver", lambda run_date, body: "outbox:ok")
+    assert n.send(date(2026, 11, 26), "关键事件", ["[error] 管道断了"], level="error")
+    row = store.query("SELECT level, resolved FROM alerts WHERE source='notify'")
+    assert len(row) == 1 and int(row["resolved"].iloc[0]) == 1
+    assert store.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") == 0
+    store.close()

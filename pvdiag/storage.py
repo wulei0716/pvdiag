@@ -472,9 +472,20 @@ class Store:
             dup = conn.execute("SELECT 1 FROM alerts WHERE resolved=0 AND source=? AND message=? LIMIT 1",
                                (source, message)).fetchone()
             if dup:
+                # 同一条未处理告警：把日期/级别刷成最新，看板显示"最近一次"
+                conn.execute("UPDATE alerts SET run_date=?, level=?, created_at=? WHERE resolved=0 AND source=? AND message=?",
+                             (_d(run_date), level, _clock_now().isoformat(), source, message))
                 return
             conn.execute("INSERT INTO alerts (run_date, level, source, message, created_at) VALUES (?,?,?,?,?)",
                          (_d(run_date), level, source, message, _clock_now().isoformat()))
+
+    def dedupe_open_alerts(self) -> int:
+        """同一(来源,消息)只留最新一条未处理；历史重复的标记为已处理（不删除，保留审计）。"""
+        with self.tx() as conn:
+            cur = conn.execute(
+                "UPDATE alerts SET resolved=1 WHERE resolved=0 AND alert_id NOT IN "
+                "(SELECT MAX(alert_id) FROM alerts WHERE resolved=0 GROUP BY source, message)")
+            return int(cur.rowcount or 0)
 
     def prune_alerts(self, resolved_days: int = 90, stale_days: int = 30) -> Dict[str, int]:
         """告警保留：已处理超期删除、长期未处理的自动归档（防止 alerts 表无限增长、看板被历史刷屏）。"""

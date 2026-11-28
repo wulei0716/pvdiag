@@ -54,7 +54,9 @@ class Notifier:
             return None
         result = self._deliver(run_date, body)
         self.store.set_state(f"notify:sent:{fp}", {"at": _clock_now().isoformat(), "title": title, "result": result})
-        self.store.execute("INSERT INTO alerts (run_date, level, source, message, created_at) VALUES (?,?,?,?,?)",
+        # 推送成功是信息性记录，不是待办：直接 resolved=1，避免看板"未处理告警"越积越多
+        self.store.execute("INSERT INTO alerts (run_date, level, source, message, created_at, resolved) "
+                           "VALUES (?,?,?,?,?,1)",
                            (run_date.isoformat(), "info", "notify", f"已推送「{title}」→ {result}", _clock_now().isoformat()))
         return result
 
