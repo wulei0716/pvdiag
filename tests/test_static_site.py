@@ -29,6 +29,7 @@ def test_export_writes_relative_anonymized_site(tmp_path):
 
     index = (out / "index.html").read_text(encoding="utf-8")
     assert "静态快照" in index and "每 30 分钟自动更新" in index   # 顶部横幅
+    assert "数据截止" in index                                   # 横幅标注数据日期
     assert "form{display:none!important}" in index     # 写操作在静态站里隐藏
     stations_page = (out / "stations.html").read_text(encoding="utf-8")
     assert "SG-2081843" not in stations_page and "金桥园区" not in stations_page   # 脱敏

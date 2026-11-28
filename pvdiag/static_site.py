@@ -132,6 +132,11 @@ def export_site(settings: Settings, out_dir: Path, *, anonymize: bool = True) ->
     routes = _routes(settings)
     mapping = _link_map(routes)
     ts = _now().strftime("%Y-%m-%d %H:%M")
+    store = Store(settings.db_path, settings.samples_dir)
+    try:
+        data_date = store.scalar("SELECT MAX(date) FROM station_daily") or "—"
+    finally:
+        store.close()
     written: List[str] = []
     failed: Dict[str, int] = {}
     for path, name in routes:
@@ -141,7 +146,7 @@ def export_site(settings: Settings, out_dir: Path, *, anonymize: bool = True) ->
             continue
         html = resp.text
         html = html.replace("</style>", f"{DEMO_CSS}</style>", 1)
-        note = NOTE_MASKED if anonymize else NOTE_REAL
+        note = (NOTE_MASKED if anonymize else NOTE_REAL) + f"，数据截止 {data_date}"
         html = html.replace("<main id=\"main\" tabindex=\"-1\">",
                             "<main id=\"main\" tabindex=\"-1\">" + BANNER.format(ts=ts, note=note), 1)
         # 先改链接再脱敏：链接映射用的是真实站号（/station/SG-xxx → station-1.html），
