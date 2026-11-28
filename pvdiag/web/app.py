@@ -272,6 +272,46 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       page=page, total=total, per_page=per_page,
                       base=f"/audit?actor={actor}&action={action}&per_page={per_page}")
 
+    @app.get("/admin/users", response_class=HTMLResponse)
+    def admin_users(request: Request):
+        """账户一览：只读展示 + 最近操作活跃度；增删仍走 config.yaml（不在这里写配置，避免渲染请求改权限）。"""
+        if _ROLE.get() == "viewer":
+            raise HTTPException(403, "只读账号不能查看账户管理")
+        from datetime import datetime as _dt, timedelta as _td
+        since = (_dt.now() - _td(days=30)).isoformat()
+        people = getattr(getattr(settings, "web", None), "users", None) or []
+        accounts = []
+        for u in people:
+            name = getattr(u, "name", "") or (u.get("name") if isinstance(u, dict) else "")
+            role = getattr(u, "role", "admin") or "admin"
+            token = getattr(u, "token", "") or (u.get("token") if isinstance(u, dict) else "")
+            masked = (token[:4] + "…" + token[-2:]) if token and len(token) > 8 else "****"
+            row = store.query("SELECT COUNT(*) n, MAX(at) last_at FROM audit_log WHERE actor=? AND at>=?",
+                              (name, since)).iloc[0]
+            last = store.query("SELECT action FROM audit_log WHERE actor=? ORDER BY audit_id DESC LIMIT 1", (name,))
+            accounts.append({"name": name, "role": role, "masked": masked, "count": int(row["n"] or 0),
+                             "last_at": row["last_at"], "last_action": last.iloc[0]["action"] if not last.empty else ""})
+        return render("users.html", accounts=accounts,
+                      admins=sum(1 for a in accounts if a["role"] == "admin"),
+                      viewers=sum(1 for a in accounts if a["role"] == "viewer"),
+                      silent=sum(1 for a in accounts if a["count"] == 0))
+
+    @app.get("/audit.csv")
+    def audit_csv(actor: str = "", action: str = ""):
+        """审计导出（留档/交接用）：UTF-8 BOM，Excel 直接打开。"""
+        import csv as _csv
+        import io as _io
+        if _ROLE.get() == "viewer":
+            raise HTTPException(403, "只读账号不能导出审计")
+        rows = store.recent_audit(limit=5000, actor=actor or None, action=action or None)
+        buf = _io.StringIO()
+        writer = _csv.writer(buf)
+        writer.writerow(["时间", "操作人", "动作", "对象", "详情", "来源IP"])
+        for r in rows.to_dict("records"):
+            writer.writerow([r.get("at"), r.get("actor"), r.get("action"), r.get("target"), r.get("detail"), r.get("ip")])
+        return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="audit-{date.today().isoformat()}.csv"'})
+
     @app.get("/healthz")
     def healthz(deep: int = 0):
         """探活：给 supervisor/monit 用。默认只做 SELECT 1（快、不占锁）；

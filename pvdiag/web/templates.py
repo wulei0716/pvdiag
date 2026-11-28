@@ -238,6 +238,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <div class="navcap">系统</div>
   <a class="item {% if active=='autonomy' %}on{% endif %}"{% if active=='autonomy' %} aria-current="page"{% endif %} href="/autonomy">自主运行</a>
   <a class="item {% if active=='ops' %}on{% endif %}"{% if active=='ops' %} aria-current="page"{% endif %} href="/ops">运维看板</a>
+  <a class="item {% if active=='users' %}on{% endif %}"{% if active=='users' %} aria-current="page"{% endif %} href="/admin/users">账户管理</a>
   <a class="item {% if active=='audit' %}on{% endif %}"{% if active=='audit' %} aria-current="page"{% endif %} href="/audit">操作审计</a>
   <a class="item {% if active=='health' %}on{% endif %}"{% if active=='health' %} aria-current="page"{% endif %} href="/health">系统自检</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}
@@ -667,6 +668,40 @@ AUDIT = r"""{% extends "base.html" %}{% set active='audit' %}{% block title %}�
 {{ pager(page, (total // per_page) + (1 if total % per_page else 0), total, base) }}
 {% endblock %}"""
 
+USERS = r"""{% extends "base.html" %}{% set active='users' %}{% block title %}账户管理{% endblock %}{% block body %}
+<div class="top"><h1>账户管理</h1><span class="sub">按人账户：谁在用、什么角色、最近有没有操作（增删在 config.yaml 的 web.users）</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+
+<div class="kpis">
+ <div class="kpi"><div class="v">{{ accounts|length }}</div><div class="l">账户数</div></div>
+ <div class="kpi"><div class="v">{{ admins }}</div><div class="l">管理员</div></div>
+ <div class="kpi"><div class="v">{{ viewers }}</div><div class="l">只读</div></div>
+ <div class="kpi {% if silent %}low{% endif %}"><div class="v">{{ silent }}</div><div class="l">近 30 天无操作账户</div></div>
+</div>
+
+<section class="panel table-panel">
+ <table><thead><tr><th>姓名</th><th>角色</th><th>口令</th><th class="num">近 30 天操作</th><th>最近操作</th></tr></thead><tbody>
+ {% for a in accounts %}<tr>
+  <td>{{ a.name }}</td>
+  <td><span class="chip {% if a.role=='admin' %}info{% else %}warn{% endif %}">{{ a.role }}</span></td>
+  <td class="small muted">{{ a.masked }}</td>
+  <td class="num">{{ a.count }}</td>
+  <td class="small">{{ a.last_at or '—' }} {% if a.last_action %}<span class="muted">· {{ a.last_action }}</span>{% endif %}</td>
+ </tr>{% else %}<tr><td colspan="5"><p class="empty">还没有配置按人账户：当前使用共享口令（web.users 为空）</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+
+<section class="panel section-gap"><h2>怎么增删账户</h2>
+<pre class="small" style="margin:0"><code># config.yaml
+web:
+  users:
+    - {name: 张三, token: &lt;长随机串&gt;, role: admin}
+    - {name: 李四, token: &lt;另一个长随机串&gt;, role: viewer}</code></pre>
+<p class="small muted mt-4">改完重启控制台生效（launchctl kickstart -k gui/$(id -u)/com.pvdiag.web）。吊销某人 = 删掉他那一条；他的历史操作仍在审计里可查。</p>
+<p class="small muted"><a href="/audit.csv">导出全部审计 CSV</a> · <a href="/audit">按人/动作筛选审计</a></p>
+</section>
+{% endblock %}"""
+
 PAGER = r"""{% macro pager(page, pages, total, base) %}
 {% if pages > 1 %}<div class="pager no-print">
   {% if page > 1 %}<a class="btn sm" href="{{ base }}&page={{ page - 1 }}">← 上一页</a>{% endif %}
@@ -675,7 +710,7 @@ PAGER = r"""{% macro pager(page, pages, total, base) %}
 </div>{% endif %}
 {% endmacro %}"""
 
-TEMPLATES = {"station.html": STATION, "macros.html": PAGER, "audit.html": AUDIT, "heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
+TEMPLATES = {"station.html": STATION, "macros.html": PAGER, "audit.html": AUDIT, "users.html": USERS, "heatmap_legend.html": HEATMAP_LEGEND, "base.html": BASE, "autonomy.html": AUTONOMY, "index.html": INDEX, "strings.html": STRINGS, "string.html": STRING, "review.html": REVIEW,
              "suspect.html": SUSPECT, "workorders.html": WORKORDERS, "workorder.html": WORKORDER, "report.html": REPORT}
 
 TEMPLATES["interval_reports.html"] = r"""{% extends "base.html" %}{% set active="interval_reports" %}{% block title %}周期简报{% endblock %}{% block body %}
