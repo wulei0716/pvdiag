@@ -110,6 +110,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     # 定时任务是否还在跑：间隔 tick 心跳 + 每日巡检最后成功时间
     add("间隔调度心跳", *_heartbeat_check(settings, store))
 
+    # launchd 任务是否都还在（被卸载/重装后最容易漏的就是这个）
+    add("定时任务", *_launchd_check())
+
     # 公网快照：定时任务如果停了，公网看到的就是旧数据（真实数据模式下尤其误导）
     add("公网快照", *_demo_sync_check(settings))
 
@@ -202,6 +205,24 @@ def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
     status = "ok" if ratio >= 0.95 and worst_ratio >= 0.9 else ("warn" if ratio >= 0.8 and worst_ratio >= 0.6 else "fail")
     note = f"，在线窗口 {window} 个 15 分钟点" if window < 90 else ""
     return status, f"{latest_day} 采集到位 {ratio:.1%}（相对在线窗口）{worst_txt}{note}"
+
+
+LAUNCHD_LABELS = ("com.pvdiag.web", "com.pvdiag.daily", "com.pvdiag.intervals", "com.pvdiag.demo")
+
+
+def _launchd_check(labels: tuple = LAUNCHD_LABELS, runner=None) -> tuple[str, str]:
+    """四个 launchd 任务是否都已加载（卸载/重装后最常见的"静默停摆"来源）。"""
+    import subprocess
+    import sys
+    if runner is None:
+        if sys.platform != "darwin":
+            return "ok", "非 macOS，跳过 launchd 检查"
+        runner = lambda label: subprocess.run(["launchctl", "print", f"gui/{__import__('os').getuid()}/{label}"],
+                                              capture_output=True, text=True, timeout=10).returncode == 0
+    missing = [x for x in labels if not runner(x)]
+    if missing:
+        return "warn", "未加载：" + "、".join(missing) + "（launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<label>.plist）"
+    return "ok", f"{len(labels)} 个任务均已加载"
 
 
 def _demo_sync_check(settings: Settings) -> tuple[str, str]:

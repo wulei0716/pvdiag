@@ -172,3 +172,13 @@ def test_demo_sync_error_is_surfaced(tmp_path):
                                           encoding="utf-8")
     status, detail = _demo_sync_check(s)
     assert status == "warn" and "最近一次同步失败" in detail and "128" in detail
+
+
+def test_launchd_check_reports_missing_agents():
+    """定时任务检查：全部加载 → ok；缺一个 → 点名提醒（用注入 runner 避免依赖本机 launchd）。"""
+    from pvdiag.health import _launchd_check
+    labels = ("a", "b", "c")
+    status, detail = _launchd_check(labels, runner=lambda x: True)
+    assert status == "ok" and "3 个任务" in detail
+    status, detail = _launchd_check(labels, runner=lambda x: x != "c")
+    assert status == "warn" and "未加载：c" in detail
