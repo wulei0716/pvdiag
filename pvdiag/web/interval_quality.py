@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException
 
-from .svgchart import hbar_chart, line_chart
 
 
 SOURCE_LABELS = {

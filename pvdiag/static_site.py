@@ -9,9 +9,8 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 import warnings
 
@@ -108,7 +107,7 @@ def _rewrite_links(html: str, mapping: Dict[str, str]) -> str:
 
     html = re.sub(r'(href|action)="([^"]*)"', lambda m: repl(m) if m.group(2).startswith("/") else m.group(0), html)
     # 静态站里没有后端处理表单
-    html = html.replace("<body ", f'<body data-demo="1" ', 1) if "<body " in html else html
+    html = html.replace("<body ", '<body data-demo="1" ', 1) if "<body " in html else html
     return html
 
 

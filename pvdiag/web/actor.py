@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 from contextvars import ContextVar
-from typing import Optional
 
 ROLE: ContextVar[str] = ContextVar("pvdiag_role", default="admin")
 ACTOR: ContextVar[str] = ContextVar("pvdiag_actor", default="")

@@ -420,7 +420,6 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
     def index():
         """首页 = 看板目录 + 6 个摘要数字：不重复各看板的明细，只告诉人"去哪看"。"""
         d = latest_date()
-        rep = report_json(d) if d else {}
         q = review_queue()
         by_grade = q["grade"].value_counts().to_dict() if not q.empty else {}
         pending = int(len(q))
@@ -444,7 +443,6 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         n_stations = int(len(store.stations()))
         n_strings = int(store.scalar("SELECT COUNT(*) FROM strings") or 0)
         month = (d or date.today().isoformat())[:7]
-        month_cases = int(store.scalar("SELECT COUNT(*) FROM suspects WHERE substr(date,1,7)=?", (month,)) or 0)
         month_loss = float(store.scalar(
             "SELECT SUM(l.lost_yuan) FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
             "WHERE l.quantified=1 AND substr(l.date,1,7)=?", (month,)) or 0)
@@ -460,9 +458,6 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         report_dates = sorted((x.name for x in settings.reports_dir.iterdir() if (x / "report.json").exists()),
                               reverse=True) if settings.reports_dir.exists() else []
         gate = store.get_state("dispatch:gate") or {}
-        import datetime as _dt
-        from ..clock import now as _now
-
         def _active_jobs():
             rows = store.query("SELECT COUNT(*) n FROM jobs WHERE status IN ('pending','running')")
             return int(rows.iloc[0]["n"] or 0) if not rows.empty else 0
@@ -805,7 +800,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         chosen = None
         if done_date:
             chosen = date.fromisoformat(done_date)
-            today = _today()
+            today = date.today()
             if chosen > today:            # 未来日期会把基线分段切到未来，后续偏差全错
                 raise HTTPException(422, "完成日期不能晚于今天")
             chosen = min(chosen, today)

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Dict, List
+from typing import Dict
 
 import pandas as pd
 from fastapi import APIRouter
@@ -249,7 +249,6 @@ def boards_router(store, settings, render):
         new_by_day = store.query("SELECT date d, COUNT(*) n FROM suspects WHERE date>=? GROUP BY d", (start,))
         new_map = dict(zip(new_by_day["d"], new_by_day["n"])) if not new_by_day.empty else {}
         closed_map = _daily_counts(store, "closed_at", days)
-        sent_map = _daily_counts(store, "sent_at", days)
         loss_map = dict(store.query(
             "SELECT date d, SUM(lost_yuan) v FROM loss_ledger WHERE date>=? GROUP BY d", (start,)).itertuples(index=False))
 
@@ -322,8 +321,6 @@ def boards_router(store, settings, render):
         recheck_pass = (verified / (verified + done)) if (verified + done) else None
         stale = int(((df["status"].isin(["draft", "sent", "done", "reopened"])) & (df["age_days"] >= stale_days)).sum()) \
             if not df.empty else 0
-
-        status_counts = df["status"].value_counts().to_dict() if not df.empty else {}
 
         weekly_svg = '<p class="empty">样本不足</p>'
         if not df.empty:

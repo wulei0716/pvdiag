@@ -8,10 +8,8 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
-from typing import Dict, List
+from datetime import date, timedelta
 
-import pandas as pd
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, RedirectResponse
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List
 
@@ -342,7 +342,6 @@ def _heartbeat_check(settings: Settings, store: Store) -> tuple[str, str]:
 
 
 def _timezone_check(settings: Settings) -> tuple[str, str]:
-    import time
     try:
         from zoneinfo import ZoneInfo
         ZoneInfo(settings.timezone)

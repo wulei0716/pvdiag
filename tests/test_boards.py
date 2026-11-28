@@ -208,3 +208,11 @@ def test_ops_public_snapshot_panel_and_error(tmp_path):
     (logs / "demo.last_error").write_text(json.dumps({"at": now.isoformat(), "code": 128}), encoding="utf-8")
     err_html = TestClient(create_app(s)).get("/ops").text
     assert "上次同步失败" in err_html and "128" in err_html
+
+
+def test_workorder_close_future_date_rejected_without_nameerror(tmp_path):
+    """回填完成日期曾引用未定义的 _today()（NameError → 500）；未来日期应在碰数据库前就被 422 拒绝。"""
+    client = TestClient(create_app(_env(tmp_path)))
+    r = client.post("/workorder/NOPE/close", headers={"Origin": "http://testserver"},
+                    data={"field_cause": "遮挡", "field_action": "清洗", "done_date": "2999-01-01"})
+    assert r.status_code == 422

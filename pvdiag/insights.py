@@ -11,7 +11,7 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -216,7 +216,6 @@ def create_preventive_drafts(store, settings, *, limit: int = 10, max_eta_days: 
     for r in preventive_candidates(store, settings, limit=limit, max_eta_days=max_eta_days):
         sid = r["string_id"]
         prof = store.query("SELECT inverter_id, roof_area FROM strings WHERE string_id=?", (sid,))
-        inv = prof["inverter_id"].iloc[0] if not prof.empty else ""
         roof = (prof["roof_area"].iloc[0] if not prof.empty else "") or "位置待补"
         wo_id = "WO-P-" + pd.util.hash_pandas_object(pd.Series([sid]), index=False).iloc[0].astype(str)[:12] \
             if hasattr(pd.util, "hash_pandas_object") else f"WO-P-{abs(hash(sid)) % 10**12}"
