@@ -120,3 +120,17 @@ def test_real_data_mode_keeps_station_ids(tmp_path):
     mhtml = (masked / "index.html").read_text(encoding="utf-8")
     assert "数据已脱敏" in mhtml
     assert "SG-2081843" not in (masked / "stations.html").read_text(encoding="utf-8")
+
+
+def test_export_includes_ops_audit_and_users_but_no_tokens(tmp_path):
+    """完整版导出：运维/审计/账户页都在；账户页只有脱敏口令、不出现原文。"""
+    s = _env(tmp_path)
+    s.web.users = [{"name": "张三", "token": "secret-token-1234", "role": "admin"}]
+    out = tmp_path / "site"
+    result = export_site(s, out)
+    assert {"ops.html", "audit.html", "users.html"} <= set(result["files"])
+    users = (out / "users.html").read_text(encoding="utf-8")
+    assert "secret-token-1234" not in users
+    assert "张三" in users
+    for name in ("ops.html", "audit.html"):
+        assert (out / name).exists()

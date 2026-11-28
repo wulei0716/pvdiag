@@ -31,7 +31,7 @@ LLM 分析助手（复核页「分析助手」面板 + 追问，`pvdiag explain`
 
 ## 公网演示（静态、脱敏、手机可看）
 
-- https://wulei0716.github.io/pvdiag/ （GitHub Pages，**当前使用真实电站实时数据、未脱敏**）
+- https://wulei0716.github.io/pvdiag/ （GitHub Pages，23 页完整版，**当前使用真实电站实时数据、未脱敏**）
 - 自动更新：`com.pvdiag.demo` launchd 任务每 30 分钟用最新数据重建并推送 `gh-pages`
   （脚本 `deploy/sync_demo.sh`，日志 `data/logs/demo.log`）
 - 手动重建：`./deploy/sync_demo.sh`（真实数据）或 `pvdiag export-site --out /tmp/site`（脱敏版）

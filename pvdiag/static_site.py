@@ -52,6 +52,10 @@ def _routes(settings: Settings) -> List[Tuple[str, str]]:
         ("/workload", "workload.html"),
         ("/autonomy", "autonomy.html"),
         ("/health", "health.html"),
+        # 完整版：运维、审计、账户也导出（账户页口令是脱敏的；页面写操作在静态站不可用）
+        ("/ops", "ops.html"),
+        ("/audit", "audit.html"),
+        ("/admin/users", "users.html"),
     ]
     store = Store(settings.db_path, settings.samples_dir)
     try:
@@ -116,6 +120,15 @@ def export_site(settings: Settings, out_dir: Path, *, anonymize: bool = True) ->
     out_dir.mkdir(parents=True, exist_ok=True)
 
     client = TestClient(create_app(settings))
+    # 配了按人账户时，运维/审计/账户页需要登录：用第一个管理员账户登进去再导出，
+    # 否则导出的会是登录页（看起来"页面存在"，实际是空的）。
+    users = getattr(getattr(settings, "web", None), "users", None) or []
+    admin = next((u for u in users if (getattr(u, "role", "") or (u.get("role") if isinstance(u, dict) else "")) == "admin"),
+                 users[0] if users else None)
+    if admin is not None:
+        token = getattr(admin, "token", None) or (admin.get("token") if isinstance(admin, dict) else "")
+        if token:
+            client.post("/login", data={"token": token}, follow_redirects=False)
     routes = _routes(settings)
     mapping = _link_map(routes)
     ts = _now().strftime("%Y-%m-%d %H:%M")
