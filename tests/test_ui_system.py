@@ -160,3 +160,13 @@ def test_overview_onboarding_guide_is_dismissible(tmp_path):
     assert 'id="onb"' in html and html.count("<li>") >= 3
     assert "/review" in html and "/funnel" in html
     assert "pv-onb" in html and "html.onb-off .onb{display:none}" in html
+
+
+def test_home_cards_grouped_and_nav_order():
+    """首页 16 张卡按三组展示；导航里处置效率在处置闭环组（信息架构精简后）。"""
+    html = TestClient(create_app(Settings.load())).get("/").text
+    for cap in ("① 概览与定位", "② 处置与质量", "③ 系统与报告"):
+        assert cap in html
+    assert html.count('class="boothub-item"') == 16
+    nav = html.split('<nav class="side"')[1].split("</nav>")[0]
+    assert nav.index("闭环漏斗") < nav.index("处置效率") < nav.index("每日报告")

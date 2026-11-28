@@ -29,9 +29,17 @@ LLM 分析助手（复核页「分析助手」面板 + 追问，`pvdiag explain`
 - **Excel**：日报页「导出 Excel」→ 概览/嫌疑/工单/损失四张表（`/report/{date}.xlsx`）
 - **CSV**：工单、复核队列、审计记录均可按当前筛选导出
 
+## 信息架构（精简后）
+
+- 主流程 17 个入口，首页按 **① 概览与定位 / ② 处置与质量 / ③ 系统与报告** 三组卡片导航
+- 已合并：月度看板 → 趋势看板（`/monthly` 303 跳转）；周期简报/操作审计/账户管理从对应页面进入
+- 去重：总览不再重复趋势/站点/确认率面板；漏斗去掉与总览重复的预防性建议；报告去掉智能体运行；
+  自检页只突出异常项，通过项折叠；告警按"问题"计数（重试/连续第 N 次不重复计）
+- 细节：`docs/系统评估与优化报告.md` §八 第 110–118 轮
+
 ## 公网演示（静态、脱敏、手机可看）
 
-- https://wulei0716.github.io/pvdiag/ （GitHub Pages，23 页完整版，**当前使用真实电站实时数据、未脱敏**）
+- https://wulei0716.github.io/pvdiag/ （GitHub Pages，22 页完整版，**当前使用真实电站实时数据、未脱敏**）
 - 自动更新：`com.pvdiag.demo` launchd 任务每 30 分钟用最新数据重建并推送 `gh-pages`
   （脚本 `deploy/sync_demo.sh`，日志 `data/logs/demo.log`）
 - 手动重建：`./deploy/sync_demo.sh`（真实数据）或 `pvdiag export-site --out /tmp/site`（脱敏版）
