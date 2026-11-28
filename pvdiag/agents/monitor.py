@@ -152,9 +152,11 @@ class MonitorAgent(Agent):
         res.metrics = {"alerts": len(res.alerts), "health_fail": hs["fail"], **{k: v for k, v in board["kpi"].items() if isinstance(v, (int, float))}}
         res.artifacts = board
         ctx.shared["board"] = board
+        res.summary = (f"误报率 {board['kpi'].get('false_alarm_rate')}，发现时延 {board['kpi'].get('detection_latency_days')} 天，"
+                       f"待修复损失 {board['kpi'].get('open_loss_yuan')} 元，告警 {len(res.alerts)}，"
+                       f"自检 {hs['ok']}✓/{hs['warn']}⚠/{hs['fail']}✖")
         if board.get("collection_slo"):
             res.summary = f"{res.summary}；采集：{board['collection_slo']['detail'][:60]}"
-                       f"待修复损失 {board['kpi'].get('open_loss_yuan')} 元，告警 {len(res.alerts)}，自检 {hs['ok']}✓/{hs['warn']}⚠/{hs['fail']}✖")
 
         # ---- 关键事件推送（人必须知道的：管道 error、自检 fail、门控开合、模型上线/降级、参数生效/回滚）
         self.push_digest(ctx, res, hs)
