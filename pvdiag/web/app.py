@@ -835,6 +835,42 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                       health_date=hd, ingest=ingest, pushed=pushed.pipe(recs), calib=calib, cold=cold)
 
     # ------------------------------------------------------------------ JSON API
+    @app.get("/api/metrics")
+    def api_metrics():
+        """Prometheus 文本格式指标：给监控系统抓（受口令保护，公网部署时反代可只放行本机）。"""
+        lines = ["# HELP pvdiag_suspects 按分级的在办案例数", "# TYPE pvdiag_suspects gauge"]
+        row = store.query("SELECT grade, COUNT(*) n FROM suspects WHERE status IN ('open','reviewing') GROUP BY grade")
+        for r in row.itertuples():
+            lines.append(f'pvdiag_suspects{{grade="{r.grade}"}} {int(r.n)}')
+        lines += ["# HELP pvdiag_workorders 按状态的工单数", "# TYPE pvdiag_workorders gauge"]
+        row = store.query("SELECT status, COUNT(*) n FROM workorders GROUP BY status")
+        for r in row.itertuples():
+            lines.append(f'pvdiag_workorders{{status="{r.status}"}} {int(r.n)}')
+        lost = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE quantified=1") or 0)
+        lines += ["# HELP pvdiag_loss_yuan 累计未修复损失（元）", "# TYPE pvdiag_loss_yuan gauge",
+                  f"pvdiag_loss_yuan {lost:.1f}"]
+        alerts = int(store.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") or 0)
+        lines += ["# HELP pvdiag_open_alerts 未处理告警数", "# TYPE pvdiag_open_alerts gauge",
+                  f"pvdiag_open_alerts {alerts}"]
+        counts = store.job_counts()
+        lines += ["# HELP pvdiag_jobs 作业队列状态计数", "# TYPE pvdiag_jobs gauge"]
+        for status_name in ("pending", "running", "done", "failed"):
+            lines.append(f'pvdiag_jobs{{status="{status_name}"}} {int(counts.get(status_name, 0))}')
+        try:
+            from ..health import run_health_checks
+            from ..clock import today as _today
+            checks = run_health_checks(settings, store, _today())
+            failed = sum(1 for c in checks if c[0] == "fail")
+            warned = sum(1 for c in checks if c[0] == "warn")
+            lines += ["# HELP pvdiag_doctor 自检项数（按状态）", "# TYPE pvdiag_doctor gauge",
+                      f'pvdiag_doctor{{status="ok"}} {len(checks) - failed - warned}',
+                      f'pvdiag_doctor{{status="warn"}} {warned}',
+                      f'pvdiag_doctor{{status="fail"}} {failed}']
+        except Exception:                    # 自检失败不能把 /metrics 变成 500
+            pass
+        return PlainTextResponse("\n".join(lines) + "\n",
+                                 media_type="text/plain; version=0.0.4; charset=utf-8")
+
     @app.get("/api/queue")
     def api_queue(station: Optional[str] = None):
         return JSONResponse(json.loads(review_queue(station).to_json(orient="records", force_ascii=False)))

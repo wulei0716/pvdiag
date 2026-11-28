@@ -187,3 +187,31 @@ def test_security_headers_and_login_throttle(tmp_path):
     codes = [c.post("/login", data={"token": "bad"}).status_code for _ in range(9)]
     assert codes[:8] == [401] * 8 and codes[8] == 429
     assert c.post("/login", data={"token": "good-pass"}).status_code == 429   # 限流期内正确口令也挡住
+
+
+def test_prometheus_metrics_endpoint(tmp_path):
+    """/api/metrics 给监控系统抓：Prometheus 文本格式，且受口令保护。"""
+    from pvdiag.config import Settings
+    from pvdiag.agents.profile import ProfileAgent
+    import pandas as pd
+    from pvdiag.storage import Store
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO stations (station_id,name,platform) VALUES ('S1','站','csv')")
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,status) VALUES ('p1','S1-I-pv1','I','S1','2026-11-26',"
+                  "'2026-11-20','string','B','遮挡',-0.06,3,'reviewing')")
+    store.execute("INSERT INTO loss_ledger (string_id,date,suspect_id,lost_kwh,lost_yuan,quantified) "
+                  "VALUES ('S1-I-pv1','2026-11-26','p1',5,30,1)")
+    store.close()
+
+    c = TestClient(create_app(s))
+    r = c.get("/api/metrics")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
+    assert 'pvdiag_suspects{grade="B"} 1' in r.text
+    assert "pvdiag_loss_yuan 30.0" in r.text
+    assert "pvdiag_jobs{" in r.text and "pvdiag_doctor{" in r.text
+
+    guarded = TestClient(create_app(s, token="admin-pass"))
+    assert guarded.get("/api/metrics").status_code == 401       # 有口令时必须带 cookie

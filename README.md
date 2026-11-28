@@ -301,6 +301,9 @@ web:
 2. **限流**：登录失败已按 IP 限流（5 分钟内 8 次失败 → 429）；公网入口建议再加代理层限流（如 Caddy `rate_limit`）。
 3. **安全头**：应用已返回 CSP / X-Frame-Options / Referrer-Policy / nosniff；反代不要覆盖这些头。
 
+**监控对接**：`/api/metrics` 提供 Prometheus 文本指标（在办案例按分级、工单按状态、未修复损失、
+未处理告警、作业队列、自检项）。有口令时需带登录 cookie，建议反代只放行内网抓取。
+
 **控制台访问口令**（默认只绑 127.0.0.1；一旦上内网必须加）
 ```bash
 export PVDIAG_WEB_TOKEN='<管理员口令>'          # 或 pvdiag serve --token '<口令>'
