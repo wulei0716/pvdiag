@@ -51,7 +51,7 @@ def test_print_styles_and_buttons(tmp_path):
     assert "@media print" in html
     assert ".no-print" in html and "window.print()" in html
     css = html.split("<style>")[1].split("</style>")[0]
-    assert "nav.side,.no-print,.top .right{display:none" in css
+    assert "nav.side,.no-print,.top .right,.filters" in css
     assert "break-inside:avoid" in css
 
 
