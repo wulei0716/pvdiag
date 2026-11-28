@@ -394,7 +394,7 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 
 STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title %}{{ st.name or st.station_id }}{% endblock %}{% block body %}
 <div class="top"><h1>{{ st.name or st.station_id }}</h1><span class="sub">{{ st.station_id }} · {{ st.platform }} · {{ st.region or '—' }} · 装机 {{ st.capacity_kwp or '—' }} kWp</span>
-  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm" href="/strings?station={{ st.station_id }}">组串热力图</a><a class="btn sm" href="/calendar?station={{ st.station_id }}">月度日历</a><a class="btn sm" href="/">← 看板</a></div></div>
+  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="/report/{{ date }}.xlsx">导出 Excel</a><a class="btn sm" href="/strings?station={{ st.station_id }}">组串热力图</a><a class="btn sm" href="/calendar?station={{ st.station_id }}">月度日历</a><a class="btn sm" href="/">← 看板</a></div></div>
 <div class="kpis">
   <div class="kpi fault"><div class="v">{{ kpi.lost_yuan | num(0) }}<small>元</small></div><div class="l">待修复损失</div></div>
   <div class="kpi low"><div class="v">{{ kpi.open_cases }}</div><div class="l">在办案例</div></div>
@@ -555,7 +555,7 @@ WORKORDER = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}{
 
 REPORT = r"""{% extends "base.html" %}{% set active='report' %}{% block title %}每日报告{% endblock %}{% block body %}
 <div class="top"><h1>每日巡检报告</h1><span class="sub">{{ date or '—' }}</span>
- <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><form class="inline no-print" method="get" action="/reports" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form></div></div>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="/report/{{ date }}.xlsx">导出 Excel</a><form class="inline no-print" method="get" action="/reports" onsubmit="location.href='/report/'+this.d.value;return false"><select name="d" onchange="location.href='/report/'+this.value">{% for x in dates %}<option {% if x==date %}selected{% endif %}>{{x}}</option>{% endfor %}</select></form></div></div>
 {% if not r %}<section class="panel"><p class="empty">还没有报告。运行 <code>pvdiag run</code> 后生成。</p></section>{% else %}
 {% if diff %}<section class="panel no-print" style="margin-bottom:var(--sp-7)"><h2>与上一份报告（{{ prev_day }}）相比</h2>
  <table><thead><tr><th>指标</th><th class="num">本份</th><th class="num">上一份</th><th class="num">变化</th></tr></thead><tbody>
@@ -649,7 +649,7 @@ HEATMAP_LEGEND = """<div class="legend"><span><i style="background:var(--c-cell-
 AUDIT = r"""{% extends "base.html" %}{% set active='audit' %}{% block title %}操作审计{% endblock %}{% block body %}
 {% from "macros.html" import pager %}
 <div class="top"><h1>操作审计</h1><span class="sub">谁、什么时候、对哪个对象做了什么——复核/派单/关单/静默开关都留痕</span>
- <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="/report/{{ date }}.xlsx">导出 Excel</a></div></div>
 <form class="filters" method="get" action="/audit">
  <label class="field">操作人<select name="actor" onchange="this.form.submit()"><option value="">全部</option>{% for a in actors %}<option value="{{ a }}" {% if a==actor %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
  <label class="field grow">动作<input type="text" name="action" value="{{ action }}" placeholder="例如 review / workorder / intervals"></label>

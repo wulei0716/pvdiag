@@ -774,6 +774,17 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
+    @app.get("/report/{d}.xlsx")
+    def report_xlsx(d: str):
+        from ..report_xlsx import build_report_xlsx
+        r = report_json(d)
+        if not r:
+            raise HTTPException(404, "无该日报告")
+        content = build_report_xlsx(r, date=d)
+        return Response(content,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="pvdiag-{d}.xlsx"'})
+
     @app.get("/report/{d}", response_class=HTMLResponse)
     def report(d: str):
         r = report_json(d)
