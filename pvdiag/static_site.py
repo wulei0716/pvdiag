@@ -13,7 +13,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from fastapi.testclient import TestClient
+import warnings
+
+with warnings.catch_warnings():
+    # 导出只用到 TestClient 的同步调用；这条 Deprecation 提示会污染 sync_demo.log，导入时静音
+    warnings.filterwarnings("ignore", message=r".*httpx.*starlette\.testclient.*")
+    from fastapi.testclient import TestClient
 
 from .clock import now as _now
 from .config import Settings
