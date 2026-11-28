@@ -384,36 +384,6 @@ settings_cn = {"draft": "草稿", "sent": "已派发", "done": "待复查", "ver
                "reopened": "重开", "closed": "已关闭"}
 
 
-MONTHLY_TEMPLATE_REMOVED = r"""{% extends "base.html" %}{% set active='monthly' %}{% block title %}月度看板{% endblock %}{% block body %}
-<div class="top"><h1>月度看板</h1><span class="sub">{{ month }} · 这个月发现了多少、修好多少、还剩多少钱没回来</span>
- <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
-<form class="filters" method="get" action="/monthly">
- <label class="field">月份<select name="month" onchange="this.form.submit()">{% for m in months %}<option value="{{ m }}" {% if m==month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
- <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部电站</option>{% for x in stations %}<option value="{{ x.station_id }}" {% if x.station_id==station %}selected{% endif %}>{{ x.name or x.station_id }}</option>{% endfor %}</select></label>
-</form>
-
-<div class="kpis">
- <div class="kpi"><div class="v">{{ kpi.new_cases }}</div><div class="l">本月新增案例</div></div>
- <div class="kpi ok"><div class="v">{{ kpi.closed_wo }}</div><div class="l">本月关闭工单</div></div>
- <div class="kpi fault"><div class="v">{{ kpi.lost_yuan|num(0) }}<small>元</small></div><div class="l">本月新增未修复损失</div></div>
- <div class="kpi ok"><div class="v">{{ kpi.recovered_yuan|num(0) }}<small>元</small></div><div class="l">本月挽回</div></div>
- <div class="kpi {% if kpi.confirm_rate is not none and kpi.confirm_rate >= 0.6 %}ok{% endif %}"><div class="v">{% if kpi.confirm_rate is not none %}{{ (kpi.confirm_rate*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">复核确认率</div></div>
-</div>
-
-<section class="grid cols-2">
- <div class="panel"><h2>每日新增未修复损失（元）</h2>{{ chart_loss | safe }}</div>
- <div class="panel"><h2>各站本月新增案例</h2>{{ chart_station | safe }}</div>
-</section>
-
-<section class="panel table-panel section-gap">
- <table><thead><tr><th>电站</th><th class="num">新增案例</th><th class="num">关闭工单</th><th class="num">新增损失（元）</th><th class="num">确认率</th></tr></thead><tbody>
- {% for r in by_station %}<tr><td>{{ r.name }}</td><td class="num">{{ r.new_cases }}</td><td class="num">{{ r.closed_wo }}</td>
-  <td class="num">{{ r.lost_yuan|num(0) }}</td><td class="num">{% if r.confirm_rate is not none %}{{ (r.confirm_rate*100)|num(0) }}%{% else %}—{% endif %}</td></tr>
- {% else %}<tr><td colspan="5"><p class="empty">这个月还没有数据</p></td></tr>{% endfor %}
- </tbody></table>
-</section>
-{% endblock %}"""
-
 
 
 def _month_range(month: str):

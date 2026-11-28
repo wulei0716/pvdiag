@@ -244,8 +244,8 @@ QUALITY_TEMPLATES = {"interval_quality.html": r"""{% extends "base.html" %}
 {% for s in report.stations %}<tr><td>{{s.name}}<div class="small muted">{{s.station_id}}</div></td><td>{{s.mode}}</td>
 <td>{{s.sample_date or '暂无数据'}}</td><td>{{s.evaluated_day or '待判定'}}</td>
 <td>{{percent(s.completeness)}}<div class="small muted">{% if s.expected %}{{s.received}} / {{s.expected}} 槽{% endif %}</div></td>
-<td>{{percent(s.valid_rate)}}</td><td>{{s.source_label}}{% if s.attempted_at %}<div class="small muted">{{s.attempted_at|replace('T',' ')}}</div>{% endif %}
-{% if s.retry_at %}<div class="small muted">重试 {{s.retry_at|replace('T',' ')}}</div>{% endif %}</td></tr>
+<td>{{percent(s.valid_rate)}}</td><td>{{s.source_label}}{% if s.attempted_at %}<div class="small muted">{{ (s.attempted_at or '')[:16]|replace('T',' ') }}</div>{% endif %}
+{% if s.retry_at %}<div class="small muted">重试 {{ (s.retry_at or '')[:16]|replace('T',' ') }}</div>{% endif %}</td></tr>
 {% else %}<tr><td colspan="7" class="empty">暂无电站</td></tr>{% endfor %}</tbody></table></div>
 <p class="small muted">完整率按已收到时槽占比计算，有效率按 valid 时槽占比计算。T-1 电站使用上一自然日的历史数据。</p></section>
 <section class="panel"><h2>{{report.month}} 验收指标</h2><div style="overflow:auto"><table>
