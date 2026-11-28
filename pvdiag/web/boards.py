@@ -295,7 +295,7 @@ def boards_router(store, settings, render):
         loss_day_map = dict(zip(loss_day["d"], loss_day["v"])) if not loss_day.empty else {}
         chart_loss = line_chart([x[8:] for x in days],
                                 [{"label": "元", "data": [round(float(loss_day_map.get(x, 0)), 1) for x in days]}],
-                                "", "元")
+                                "", "元", width=560)
         chart_station = hbar_chart([{"label": r["name"], "value": r["new_cases"],
                                       "href": f"/monthly?month={month}&station={r['station_id']}"}
                                      for r in sorted(by_station, key=lambda x: -x["new_cases"]) if r["new_cases"]],
@@ -327,10 +327,10 @@ def boards_router(store, settings, render):
         flow = line_chart([x[5:] for x in axis], [
             {"label": "新增", "data": [int(new_map.get(x, 0)) for x in axis]},
             {"label": "关闭", "data": [int(closed_map.get(x, 0)) for x in axis]},
-        ], "", "件")
+        ], "", "件", width=560)
         chart_loss = line_chart([x[5:] for x in axis],
                                 [{"label": "元", "data": [round(float(loss_map.get(x, 0)), 1) for x in axis]}],
-                                "", "元")
+                                "", "元", width=560)
 
         def _last_months(n: int = 6):
             cur = date.today().replace(day=1)
@@ -346,7 +346,7 @@ def boards_router(store, settings, render):
         chart_monthly = bar_chart(months, [int(mmap.get(m, 0)) for m in months], ["clear"] * len(months),
                                   "", hlines=(), y_min=0,
                                   y_max=max(1, max(mmap.values() or [1])) * 1.2,
-                                  y_suffix="", show_weather=False)
+                                  y_suffix="", show_weather=False, width=560)
 
         station_loss = store.query(
             "SELECT s.station_id, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "

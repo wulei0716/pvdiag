@@ -120,6 +120,12 @@ html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
 
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
+
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
   nav.side,.no-print,.top .right,.filters,.bulkbar,.pager{display:none!important}
@@ -139,9 +145,6 @@ html.dense .top{margin-bottom:var(--sp-5)}
   .vtl{display:none!important}
   .chip{border-color:#bbb}
   svg.chart{max-width:100%;height:auto;display:block;margin:0 auto;page-break-inside:avoid}
-svg.heat{max-width:100%;height:auto;display:block}
-svg{max-width:100%}
-.filters select,.filters input{max-width:100%}
 }
 
 /* 手机：表格横向滚动、KPI 两列、导航横排、面板紧凑 */
