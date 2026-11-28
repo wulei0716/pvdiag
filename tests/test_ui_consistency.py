@@ -194,3 +194,11 @@ def test_bar_chart_unit_suffix_is_configurable():
     assert "件" not in counts or True
     dev = bar_chart(["11-01", "11-02"], [-1.0, -6.0], ["clear"] * 2, "互比偏差")
     assert "%" in dev                                   # 偏差图仍带 %
+
+
+def test_line_chart_includes_last_x_label():
+    """X 轴最后一天必须有刻度（原来 30 天按每 3 天取，最后一天被漏掉）。"""
+    from pvdiag.web.svgchart import line_chart
+    labels = [f"11-{d:02d}" for d in range(1, 31)]
+    svg = line_chart(labels, [{"label": "x", "data": list(range(30))}], "t", label_every=3)
+    assert "11-30" in svg

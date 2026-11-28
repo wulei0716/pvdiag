@@ -68,10 +68,16 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
         y = sy(t)
         p.append(f'<line x1="{ml}" y1="{y:.1f}" x2="{ml + W}" y2="{y:.1f}" class="grid"/>')
         p.append(f'<text x="{ml - 6}" y="{y + 4:.1f}" text-anchor="end" class="ax">{t:g}</text>')
-    for i, lab in enumerate(labels):
-        if i % label_every == 0:
-            anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
-            p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab))}</text>')
+    show = list(range(0, len(labels), label_every))
+    if labels and show[-1] != len(labels) - 1:      # 最后一天也要有刻度；太挤就替换掉前一个
+        if show and len(labels) - 1 - show[-1] < label_every:
+            show[-1] = len(labels) - 1
+        else:
+            show.append(len(labels) - 1)
+    for i in show:
+        lab = labels[i]
+        anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
+        p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab))}</text>')
     if y_label:
         p.append(f'<text x="{ml - 6}" y="{mt - 8}" text-anchor="end" class="ax">{escape(y_label)}</text>')
     p.append(f'<line x1="{ml}" y1="{mt + H}" x2="{ml + W}" y2="{mt + H}" class="axis"/>')
@@ -143,10 +149,17 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
         p.append(f'<rect x="{sx(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{max(h, 1):.1f}" fill="{color}" rx="1">'
                  f'<title>{tip}</title></rect>')
     step = max(1, n // 8)
-    for i, lab in enumerate(labels):
-        if i % step == 0:
-            anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
-            p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab)[5:])}</text>')
+    show = list(range(0, n, step))
+    if n and show[-1] != n - 1:
+        if show and n - 1 - show[-1] < step:
+            show[-1] = n - 1
+        else:
+            show.append(n - 1)
+    for i in show:
+        if i >= len(labels):
+            continue
+        anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
+        p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(labels[i])[5:])}</text>')
     if show_weather:
         x = ml
         for c, t in (("var(--c-clear)", "晴好天"), ("var(--c-cloudy)", "多云"), ("var(--c-dim)", "阴雨/缺数据")):
