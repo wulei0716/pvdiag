@@ -127,10 +127,28 @@ def boards_router(store, settings, render):
                     for r in run_rows.itertuples()]
         except Exception:
             runs = []
+        # 公网快照：读 sync_demo.sh 写的成功标记（和 doctor 同一口径）
+        demo = {"minutes": None, "commit": "", "pages": 0, "stale": True}
+        try:
+            import json as _json
+            from datetime import datetime as _dtm
+            mark = settings.data_dir / "logs" / "demo.last_ok"
+            if mark.exists():
+                info = _json.loads(mark.read_text(encoding="utf-8"))
+                raw = str(info.get("at"))
+                if len(raw) >= 5 and raw[-5] in "+-" and raw[-3] != ":":
+                    raw = raw[:-2] + ":" + raw[-2:]
+                at = _dtm.fromisoformat(raw)
+                now = _dtm.now(at.tzinfo)
+                minutes = int((now - at).total_seconds() // 60)
+                demo = {"minutes": minutes, "commit": info.get("commit", ""),
+                        "pages": int(info.get("pages", 0)), "stale": minutes > 180}
+        except Exception:
+            pass
         kpi = {"failed_jobs": int(counts.get("failed", 0)), "pending_jobs": int(counts.get("pending", 0)),
                "open_alerts": int(len(alerts)), "audits_7d": audits_7d, "muted": muted,
                "doctor_ok": doctor["ok"], "doctor_warn": doctor["warn"], "doctor_fail": doctor["fail"]}
-        return render("ops.html", kpi=kpi, jobs=jobs, alerts=alerts, audits=audits, runs=runs)
+        return render("ops.html", kpi=kpi, jobs=jobs, alerts=alerts, audits=audits, runs=runs, demo=demo)
 
     @router.get("/stations", response_class=HTMLResponse)
     def stations_matrix():
@@ -494,6 +512,7 @@ OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title
  <div class="kpi"><div class="v">{{ kpi.audits_7d }}</div><div class="l">近 7 天操作</div></div>
  <div class="kpi {% if kpi.muted %}low{% endif %}"><div class="v">{{ kpi.muted }}</div><div class="l">生效中的静默开关</div></div>
  <div class="kpi {% if kpi.doctor_fail %}fault{% elif kpi.doctor_warn %}low{% endif %}"><div class="v">{{ kpi.doctor_ok }}/{{ kpi.doctor_warn }}/{{ kpi.doctor_fail }}</div><div class="l">自检 正常/提醒/失败</div></div>
+ <div class="kpi {% if demo.stale %}low{% endif %}"><div class="v">{% if demo.minutes is not none %}{{ demo.minutes }}<small>分</small>{% else %}—{% endif %}</div><div class="l">公网快照：{% if demo.commit %}commit {{ demo.commit }}{% else %}未同步{% endif %}</div></div>
 </div>
 
 <section class="panel"><h2>最近巡检</h2>

@@ -194,3 +194,17 @@ def test_ops_job_run_button_executes_queue(tmp_path, monkeypatch):
     assert store.job_counts().get("done") == 1
     assert any(a["action"] == "jobs.run" for a in store.recent_audit(limit=5).to_dict("records"))
     store.close()
+
+
+def test_ops_shows_public_snapshot_status(tmp_path):
+    """运维页要能看到公网快照的新鲜度（和 doctor 同一份成功标记）。"""
+    import json
+    from datetime import datetime
+    s = _env(tmp_path)
+    logs = s.data_dir / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / "demo.last_ok").write_text(json.dumps({
+        "at": datetime.now().astimezone().replace(microsecond=0).isoformat(),
+        "commit": "abc1234", "pages": 20}), encoding="utf-8")
+    html = TestClient(create_app(s)).get("/ops").text
+    assert "公网快照" in html and "commit abc1234" in html
