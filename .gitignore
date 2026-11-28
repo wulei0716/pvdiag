@@ -22,3 +22,4 @@ hw_*.json
 gl_*.json
 *_token*.json
 *_secret*.json
+.deploy-gh-pages/

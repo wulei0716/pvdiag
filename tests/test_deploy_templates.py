@@ -24,3 +24,13 @@ def test_plist_command_points_at_venv_executable():
     text = (DEPLOY / "com.pvdiag.daily.plist.template").read_text(encoding="utf-8")
     assert "./.venv/bin/pvdiag" in text
     assert "source" not in text.split("<string>cd")[0]     # 不再依赖 source activate
+
+
+def test_demo_sync_plist_template_is_safe():
+    """公网快照同步的 launchd 模板：占位符齐全、无零宽字符、每 30 分钟一次。"""
+    from pathlib import Path
+    raw = Path("deploy/com.pvdiag.demo.plist.template").read_text(encoding="utf-8")
+    assert "\u200b" not in raw
+    assert "__ROOT__" in raw and "__TZ__" in raw and "__HOME__" in raw
+    assert "<integer>1800</integer>" in raw
+    assert "sync_demo.sh" in raw

@@ -7,7 +7,7 @@
   pvdiag jobs add <kind> [--payload JSON] [--after 时间]   排队一个离线作业（backup/maintain/export_site/backfill）
   pvdiag jobs run [--limit 5]                           处理到期作业，失败按退避重排
   pvdiag jobs list [--status pending]                   查看作业队列
-  pvdiag export-site --out site                导出静态演示站（GitHub Pages，公网手机可看）
+  pvdiag export-site --out site [--real-data]                导出静态演示站（GitHub Pages，公网手机可看）
   pvdiag maintain [--keep 7] [--log-mb 20]             每日收尾：数据库快照 + 日志轮转（接在 daily 任务末尾）
   pvdiag insights [--top 10]                          预测性维护：在办案例里"最先会出事"的通道（趋势外推 + 可信度）
   pvdiag preventive [--create]                        给"预测会坏"的通道生成草稿工单（默认只看不建，--create 才落库）
@@ -300,7 +300,7 @@ def _register_jobs_queue(s):
 def cmd_export_site(args):
     from .static_site import export_site
     s = _settings(args)
-    result = export_site(s, Path(args.out))
+    result = export_site(s, Path(args.out), anonymize=not getattr(args, "real_data", False))
     print(f"已导出 {len(result['files'])} 个页面到 {result['out']}")
     if result["failed"]:
         print("失败页面：" + "、".join(f"{k}({v})" for k, v in result["failed"].items()))
@@ -854,7 +854,10 @@ def main(argv=None):
     j = jl.add_parser("run"); j.add_argument("--limit", type=int, default=5); j.add_argument("--now")
     j = jl.add_parser("list"); j.add_argument("--limit", type=int, default=50); j.add_argument("--status")
     p.set_defaults(fn=cmd_jobs)
-    p = add("export-site"); p.add_argument("--out", default="site"); p.set_defaults(fn=cmd_export_site)
+    p = add("export-site"); p.add_argument("--out", default="site")
+    p.add_argument("--real-data", action="store_true",
+                   help="真实数据不脱敏（公网可见！）；默认脱敏")
+    p.set_defaults(fn=cmd_export_site)
     p = add("maintain"); p.add_argument("--keep", type=int, default=7); p.add_argument("--log-mb", type=int, default=20)
     p.set_defaults(fn=cmd_maintain)
     p = add("insights"); p.add_argument("--top", type=int, default=10); p.set_defaults(fn=cmd_insights)

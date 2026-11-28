@@ -120,3 +120,19 @@ def test_prune_audit_keeps_recent(tmp_path):
     rows = store.recent_audit(limit=10)
     assert len(rows) == 1 and rows.iloc[0]["actor"] == "张三"
     store.close()
+
+
+def test_demo_sync_check_reports_freshness(tmp_path):
+    """公网快照新鲜度：没有日志要提醒；刚同步过（<3 小时）判正常。"""
+    import os
+    from pvdiag.config import Settings
+    from pvdiag.health import _demo_sync_check
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    status, detail = _demo_sync_check(s)
+    assert status == "warn" and "还没有" in detail
+    (s.data_dir / "logs").mkdir(parents=True, exist_ok=True)
+    log = s.data_dir / "logs" / "demo.log"
+    log.write_text("ok\n", encoding="utf-8")
+    status, detail = _demo_sync_check(s)
+    assert status == "ok" and "最近同步" in detail

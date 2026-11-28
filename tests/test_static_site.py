@@ -28,7 +28,7 @@ def test_export_writes_relative_anonymized_site(tmp_path):
     assert not result["failed"], result["failed"]
 
     index = (out / "index.html").read_text(encoding="utf-8")
-    assert "静态演示版" in index                       # 顶部横幅
+    assert "静态快照" in index                       # 顶部横幅
     assert "form{display:none!important}" in index     # 写操作在静态站里隐藏
     assert "SG-2081843" not in index and "金桥园区" not in index   # 脱敏
     assert "DEMO-1" in index
@@ -102,3 +102,18 @@ def test_exported_demo_links_resolve_and_mobile_ready(tmp_path):
             if target in ("", "#"):
                 continue
             assert target in files, f"{page.name} 指向了不存在的文件：{href}"
+
+
+def test_real_data_mode_keeps_station_ids(tmp_path):
+    """--real-data：公网快照用真实电站数据（不脱敏），横幅与脱敏模式不同。"""
+    s = _env(tmp_path)
+    real = tmp_path / "real"
+    export_site(s, real, anonymize=False)
+    html = (real / "index.html").read_text(encoding="utf-8")
+    assert "SG-2081843" in html or "金桥园区" in html
+    assert "真实电站实时数据" in html and "数据已脱敏" not in html
+
+    masked = tmp_path / "masked"
+    export_site(s, masked, anonymize=True)
+    mhtml = (masked / "index.html").read_text(encoding="utf-8")
+    assert "SG-2081843" not in mhtml and "数据已脱敏" in mhtml

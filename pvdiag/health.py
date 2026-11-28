@@ -110,6 +110,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     # 定时任务是否还在跑：间隔 tick 心跳 + 每日巡检最后成功时间
     add("间隔调度心跳", *_heartbeat_check(settings, store))
 
+    # 公网快照：定时任务如果停了，公网看到的就是旧数据（真实数据模式下尤其误导）
+    add("公网快照", *_demo_sync_check(settings))
+
     # 作业队列：失败/超期未跑的作业要能被看见，否则"排了但永远不跑"没人知道
     add("作业队列", *_jobs_check(store))
 
@@ -199,6 +202,20 @@ def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
     status = "ok" if ratio >= 0.95 and worst_ratio >= 0.9 else ("warn" if ratio >= 0.8 and worst_ratio >= 0.6 else "fail")
     note = f"，在线窗口 {window} 个 15 分钟点" if window < 90 else ""
     return status, f"{latest_day} 采集到位 {ratio:.1%}（相对在线窗口）{worst_txt}{note}"
+
+
+def _demo_sync_check(settings: Settings) -> tuple[str, str]:
+    """公网静态快照的新鲜度：看 demo.log 的最后修改时间（launchd 每 30 分钟同步一次）。"""
+    from datetime import datetime as _dt, timedelta as _td
+    log = settings.data_dir / "logs" / "demo.log"
+    if not log.exists():
+        return "warn", "还没有公网快照同步记录（launchctl list | grep pvdiag.demo）"
+    age = _clock_now() - _dt.fromtimestamp(log.stat().st_mtime, tz=_clock_now().tzinfo)
+    minutes = age.total_seconds() / 60
+    text = f"最近同步 {minutes:.0f} 分钟前（每 30 分钟一次）"
+    if minutes > 180:
+        return "warn", text + "：同步任务可能停了"
+    return "ok", text
 
 
 def _consistency_check(store: Store) -> tuple[str, str]:

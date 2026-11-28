@@ -23,8 +23,10 @@ from .web.app import create_app
 BANNER = (
     '<div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);'
     'border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">'
-    '静态演示版：交互按钮不可用，数据已脱敏 · 生成于 {ts}</div>'
+    '{note} · 生成于 {ts}</div>'
 )
+NOTE_MASKED = "静态快照：交互按钮不可用，数据已脱敏"
+NOTE_REAL = "静态快照（真实电站实时数据）：交互按钮不可用"
 DEMO_CSS = """
 .demo-banner{position:relative}
 form{display:none!important}
@@ -102,7 +104,7 @@ def _rewrite_links(html: str, mapping: Dict[str, str]) -> str:
     return html
 
 
-def export_site(settings: Settings, out_dir: Path) -> Dict[str, object]:
+def export_site(settings: Settings, out_dir: Path, *, anonymize: bool = True) -> Dict[str, object]:
     out_dir = Path(out_dir)
     if out_dir.exists():
         for child in out_dir.iterdir():
@@ -126,12 +128,14 @@ def export_site(settings: Settings, out_dir: Path) -> Dict[str, object]:
             continue
         html = resp.text
         html = html.replace("</style>", f"{DEMO_CSS}</style>", 1)
+        note = NOTE_MASKED if anonymize else NOTE_REAL
         html = html.replace("<main id=\"main\" tabindex=\"-1\">",
-                            "<main id=\"main\" tabindex=\"-1\">" + BANNER.format(ts=ts), 1)
+                            "<main id=\"main\" tabindex=\"-1\">" + BANNER.format(ts=ts, note=note), 1)
         # 先改链接再脱敏：链接映射用的是真实站号（/station/SG-xxx → station-1.html），
         # 先脱敏会把站号换成 DEMO-n，链接就映射不到了。
         html = _rewrite_links(html, mapping)
-        html = _anonymize(html, settings)
+        if anonymize:
+            html = _anonymize(html, settings)
         (out_dir / name).write_text(html, encoding="utf-8")
         written.append(name)
 
