@@ -350,7 +350,7 @@ STRING = r"""{% extends "base.html" %}{% set active='strings' %}{% block title %
 REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}复核队列{% endblock %}{% block body %}
 {% from "macros.html" import pager %}
 <div class="top"><h1>复核队列</h1><span class="sub">{{ rows|length }} 条 · 一屏看全，清单式批量复核</span>
- <div class="right"></div></div>
+ <div class="right"><a class="btn sm no-print" href="/review.csv?station={{ station }}&grade={{ grade }}&q={{ q }}">导出 CSV</a></div></div>
 <form class="filters" method="get" action="/review">
  <div class="seg"><a href="/review?station={{station}}" class="{% if not grade %}on{% endif %}">全部 {{ counts.values()|sum }}</a>{% for g in ['A','B','C','D','E'] %}<a href="/review?station={{station}}&grade={{g}}" class="{% if g==grade %}on{% endif %}">{{g}} {{ counts.get(g,0) }}</a>{% endfor %}</div>
  <label class="field">电站<select name="station"><option value="">全部电站</option>{% for s in stations %}<option value="{{s.station_id}}" {% if s.station_id==station %}selected{% endif %}>{{ s.name or s.station_id }}</option>{% endfor %}</select></label>
@@ -508,7 +508,7 @@ SUSPECT = r"""{% extends "base.html" %}{% set active='review' %}{% block title %
 WORKORDERS = r"""{% extends "base.html" %}{% set active='wo' %}{% block title %}工单{% endblock %}{% block body %}
 {% from "macros.html" import pager %}
 <div class="top"><h1>工单</h1><span class="sub">草稿 → 已派发 → 待复查 → 复查归零 / 重开</span>
- <div class="right"></div></div>
+ <div class="right"><a class="btn sm no-print" href="/workorders.csv?status={{ status }}&q={{ q or '' }}">导出 CSV</a></div></div>
 <form class="filters" method="get" action="/workorders">
  <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部 {{ counts.values()|sum }}</option>{% for x in ['draft','sent','done','verified','reopened'] %}<option value="{{x}}" {% if x==status %}selected{% endif %}>{{ x|cn }} {{ counts.get(x,0) }}</option>{% endfor %}</select></label>
  <label class="field grow">搜索<input type="text" name="q" value="{{ q or '' }}" placeholder="工单 / 电站 / 区域 / 原因" aria-label="搜索工单"></label>

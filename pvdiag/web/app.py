@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, Form, HTTPException, Request
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from jinja2 import DictLoader, Environment, select_autoescape
 from contextvars import ContextVar
 
@@ -632,10 +632,69 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         return render("interval_reports.html", kind=period, dates=history.end_day.tolist(), report=record,
                       rows=json.loads(record["payload_json"]) if record else [])
 
+    def _workorder_rows(status: str, needle: str):
+        sql, args = "SELECT * FROM workorders", []
+        clauses = []
+        if status:
+            clauses.append("status=?")
+            args.append(status)
+        if needle:
+            clauses.append("(wo_id LIKE ? OR station_id LIKE ? OR roof_area LIKE ? OR cause LIKE ? OR symptom LIKE ?)")
+            args.extend([f"%{needle}%"] * 5)
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += (" ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'reopened' THEN 1 WHEN 'sent' THEN 2 "
+                "WHEN 'done' THEN 3 ELSE 4 END, priority DESC")
+        return store.query(sql, args)
+
+    @app.get("/workorders.csv")
+    def workorders_csv(status: str = "", q: str = ""):
+        """导出当前筛选的工单（Excel 可直接打开：UTF-8 BOM + 逗号分隔）。"""
+        import csv as _csv
+        import io as _io
+        rows = _workorder_rows(status, (q or "").strip())
+        buf = _io.StringIO()
+        writer = _csv.writer(buf)
+        writer.writerow(["工单", "电站", "区域", "原因", "状态", "优先级", "日损失(kWh)", "累计损失(元)",
+                         "创建", "派发", "完工", "现场原因", "处理动作"])
+        for r in rows.itertuples():
+            writer.writerow([r.wo_id, r.station_id, r.roof_area, r.cause, r.status, r.priority,
+                             r.loss_kwh_per_day, r.loss_yuan_total, r.created_at, r.sent_at, r.closed_at,
+                             getattr(r, "field_cause", ""), getattr(r, "field_action", "")])
+        name = f"workorders-{date.today().isoformat()}.csv"
+        return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
     @app.get("/reports", response_class=HTMLResponse)
     def reports():
         dates = sorted([p.name for p in settings.reports_dir.iterdir() if (p / "report.json").exists()], reverse=True) if settings.reports_dir.exists() else []
         return RedirectResponse(f"/report/{dates[0]}", status_code=303) if dates else render("report.html", r={}, dates=[], date=None)
+
+    @app.get("/review.csv")
+    def review_csv(station: str = "", grade: str = "", q: str = ""):
+        """导出复核队列（当前筛选条件），给周会用。"""
+        import csv as _csv
+        import io as _io
+        everything = review_queue(station or None)
+        frame = everything[everything["grade"] == grade] if grade and not everything.empty else everything
+        needle = (q or "").strip()
+        if needle and not frame.empty:
+            hit = frame["string_id"].fillna("").str.contains(needle, case=False, regex=False) | \
+                  frame["inverter_id"].fillna("").str.contains(needle, case=False, regex=False) | \
+                  frame["suspect_id"].fillna("").str.contains(needle, case=False, regex=False)
+            frame = frame[hit]
+        buf = _io.StringIO()
+        writer = _csv.writer(buf)
+        writer.writerow(["案例编号", "电站", "对象", "分级", "规则原因", "AI原因", "偏差(%)", "持续天数", "首报", "状态"])
+        for r in frame.to_dict("records"):
+            dev = r.get("dev_today")
+            writer.writerow([r.get("suspect_id"), r.get("station_id"), r.get("string_id") or r.get("inverter_id"),
+                             r.get("grade"), r.get("rule_cause"), r.get("ai_cause"),
+                             round(float(dev) * 100, 2) if dev is not None and pd.notna(dev) else "",
+                             r.get("persist_days"), r.get("date"), r.get("status")])
+        name = f"review-{date.today().isoformat()}.csv"
+        return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     @app.get("/report/{d}", response_class=HTMLResponse)
     def report(d: str):
