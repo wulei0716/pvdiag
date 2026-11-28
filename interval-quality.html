@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item on" aria-current="page" href="interval-quality.html">采集质量与验收</a>
@@ -246,26 +265,24 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-05 04:04
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-05 04:04</div>
 
 
 
-<div class="top"><h1>数据质量与验收</h1><span class="sub">采集完整率 / 冻结 / 多源不一致 / 对时超差，按站与通道排名；只统计已完成日</span><div class="right"></div></div>
+<div class="top"><h1>数据质量与验收</h1><span class="sub">采集完整率 / 冻结 / 多源不一致 / 对时超差，按站与通道排名；只统计已完成日</span><div class="right"><a class="btn sm" href="intervals.html">周期事件</a><a class="btn sm" href="ops.html">运维看板</a></div></div>
 <form class="filters" method="get" action="interval-quality.html">
- <label class="field">统计月份<input type="month" name="month" value="2026-11" required></label>
+ <label class="field">统计月份<input type="month" name="month" value="2026-12" required></label>
  <label class="field">电站<select name="station"><option value="">全部</option><option value="SG-2081843" >慈溪市奇路胶木</option><option value="SG-2082240" >慈溪市联华毛纺织造</option><option value="SG-2126961" >安徽君科机械制造有限公司1.92MW屋顶分布式光伏发电项目</option></select></label>
  <button class="sm">查询</button>
 </form>
@@ -273,57 +290,55 @@ form{display:none!important}
 <section class="panel"><h2>当前采集与判定进度</h2><div style="overflow:auto">
 <table><thead><tr><th>电站</th><th>历史通道</th><th>最后采样日</th><th>最后判定日</th><th>完整率</th><th>有效率</th><th>最近采集</th></tr></thead><tbody>
 <tr><td>安徽君科机械制造有限公司1.92MW屋顶分布式光伏发电项目<div class="small muted">SG-2126961</div></td><td>T-1</td>
-<td>2026-11-27</td><td>2026-11-27</td>
+<td>2026-12-04</td><td>2026-12-04</td>
 <td>100.0%<div class="small muted">15552 / 15552 槽</div></td>
-<td>43.7%</td><td>已采集<div class="small muted">2026-11-28 08:41:33.574611</div>
+<td>43.8%</td><td>已采集<div class="small muted">2026-12-05 00:21</div>
 </td></tr>
 <tr><td>慈溪市奇路胶木<div class="small muted">SG-2081843</div></td><td>T-1</td>
-<td>2026-11-27</td><td>2026-11-27</td>
+<td>2026-12-04</td><td>2026-12-04</td>
 <td>100.0%<div class="small muted">1728 / 1728 槽</div></td>
-<td>43.8%</td><td>已采集<div class="small muted">2026-11-28 08:41:33.574611</div>
+<td>43.8%</td><td>已采集<div class="small muted">2026-12-05 00:21</div>
 </td></tr>
 <tr><td>慈溪市联华毛纺织造<div class="small muted">SG-2082240</div></td><td>T-1</td>
-<td>2026-11-27</td><td>2026-11-27</td>
-<td>49.2%<div class="small muted">944 / 1920 槽</div></td>
-<td>42.5%</td><td>已采集<div class="small muted">2026-11-28 08:41:33.574611</div>
+<td>2026-12-04</td><td>2026-12-04</td>
+<td>47.9%<div class="small muted">920 / 1920 槽</div></td>
+<td>43.1%</td><td>已采集<div class="small muted">2026-12-05 00:21</div>
 </td></tr>
 </tbody></table></div>
 <p class="small muted">完整率按已收到时槽占比计算，有效率按 valid 时槽占比计算。T-1 电站使用上一自然日的历史数据。</p></section>
-<section class="panel"><h2>2026-11 验收指标</h2><div style="overflow:auto"><table>
+<section class="panel"><h2>2026-12 验收指标</h2><div style="overflow:auto"><table>
 <thead><tr><th>验收项</th><th>目标</th><th>实测</th><th>分子 / 分母</th><th>统计依据</th></tr></thead><tbody>
-<tr><td>采集完整率</td><td>≥99%</td><td><strong>95.0%</strong></td>
-<td>259081 / 272640</td><td>已运行 51 个站日，在已建档且进入评价的窗口内按时槽加权。未运行站日另待核对。</td></tr><tr><td>清洗抽检准确率</td><td>≥99%</td><td><strong>待验证</strong></td>
+<tr><td>采集完整率</td><td>≥99%</td><td><strong>94.8%</strong></td>
+<td>54600 / 57600</td><td>已运行 9 个站日，在已建档且进入评价的窗口内按时槽加权。未运行站日另待核对。</td></tr><tr><td>清洗抽检准确率</td><td>≥99%</td><td><strong>待验证</strong></td>
 <td>—</td><td>需要两周试运行及 2,000 个有效时槽的独立人工抽检。</td></tr><tr><td>查准率</td><td>≥90%</td><td><strong>待验证</strong></td>
 <td>0 / 0</td><td>经现场反馈并复测通过 0 起，现场认定误报 0 起。实际进入现场流程 0 起。</td></tr><tr><td>误报率</td><td>≤20%</td><td><strong>待验证</strong></td>
 <td>0 / 0</td><td>经现场反馈并复测通过 0 起，现场认定误报 0 起。实际进入现场流程 0 起。</td></tr><tr><td>45 分钟内送达率</td><td>异常至送达 ≤45 分钟</td><td><strong>待验证</strong></td>
-<td>0 / 0</td><td>按已进入在线流程的一级、二级即时事件，从异常首槽至渠道确认送达。超时仍未送达 0 起。</td></tr><tr><td>日终按时完成率</td><td>≥99.5%</td><td><strong>100.0%</strong></td>
-<td>6 / 6</td><td>按已登记站日统计，次日 08:00 截止。已记录按时结算 6 个站日。</td></tr><tr><td>电量核对达标率</td><td>单次偏差 &lt;0.5%</td><td><strong>待验证</strong></td>
+<td>0 / 0</td><td>按已进入在线流程的一级、二级即时事件，从异常首槽至渠道确认送达。超时仍未送达 0 起。</td></tr><tr><td>日终按时完成率</td><td>≥99.5%</td><td><strong>0.0%</strong></td>
+<td>0 / 9</td><td>按已登记站日统计，次日 08:00 截止。已记录按时结算 0 个站日。</td></tr><tr><td>电量核对达标率</td><td>单次偏差 &lt;0.5%</td><td><strong>待验证</strong></td>
 <td>0 / 0</td><td>已获得同设备同口径日累计计数器的核对记录。</td></tr><tr><td>消缺闭环率</td><td>≥90%</td><td><strong>待验证</strong></td>
 <td>0 / 0</td><td>现场流程中完成消缺回填且复测通过的事件占比。</td></tr><tr><td>对时超差槽数</td><td>0</td><td><strong>待验证</strong></td>
 <td>0 / 0</td><td>仅计有源端对时偏移证据的时槽，超差门槛为 5 秒。</td></tr>
 </tbody></table></div></section>
 <section class="panel"><h2>采集点待检修 <span class="hint">截至各站本期最后一个完整日，连续三个自然日发电时段有效率低于 95%</span></h2>
 <p class="empty">暂无符合连续三天条件的测点</p></section>
-<section class="panel"><h2>近 14 天周期事件 <span class="hint">共 244 件；数据质量差的时候事件通常同步变多</span></h2>
- <div class="grid cols-2"><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" width="640" height="260" role="img" aria-label="近 14 天周期事件（件/天）"><text x="44" y="15" class="t">近 14 天周期事件（件/天）</text><line x1="44" y1="224.0" x2="628" y2="224.0" class="grid"/><text x="38" y="228.0" text-anchor="end" class="ax">0</text><line x1="44" y1="179.3" x2="628" y2="179.3" class="grid"/><text x="38" y="183.3" text-anchor="end" class="ax">10</text><line x1="44" y1="134.6" x2="628" y2="134.6" class="grid"/><text x="38" y="138.6" text-anchor="end" class="ax">20</text><line x1="44" y1="89.9" x2="628" y2="89.9" class="grid"/><text x="38" y="93.9" text-anchor="end" class="ax">30</text><line x1="44" y1="45.1" x2="628" y2="45.1" class="grid"/><text x="38" y="49.1" text-anchor="end" class="ax">40</text><text x="44.0" y="238" text-anchor="middle" class="ax">11-15</text><text x="133.8" y="238" text-anchor="middle" class="ax">11-17</text><text x="223.7" y="238" text-anchor="middle" class="ax">11-19</text><text x="313.5" y="238" text-anchor="middle" class="ax">11-21</text><text x="403.4" y="238" text-anchor="middle" class="ax">11-23</text><text x="493.2" y="238" text-anchor="middle" class="ax">11-25</text><text x="583.1" y="238" text-anchor="middle" class="ax">11-27</text><text x="38" y="18" text-anchor="end" class="ax">件</text><line x1="44" y1="224" x2="628" y2="224" class="axis"/><path d="M44.0 219.5 L88.9 192.7 L133.8 201.6 L178.8 201.6 L223.7 103.3 L268.6 49.6 L313.5 85.4 L358.5 152.5 L403.4 188.2 L448.3 152.5 L493.2 107.7 L538.2 40.7 L583.1 125.6 L628.0 224.0 " fill="none" stroke="var(--c-fault)" stroke-width="2.4" stroke-linejoin="round"/><rect x="44" y="249" width="14" height="3" fill="var(--c-fault)"/><text x="62" y="253" class="lg">事件</text></svg><div><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 143" width="420" height="143" role="img"><text x="110" y="18" text-anchor="end" class="lb">group_common</text><rect x="120" y="4" width="210.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="18" class="lb">117 件</text><text x="110" y="45" text-anchor="end" class="lb">peer_current</text><rect x="120" y="31" width="179.5" height="20" rx="3" fill="var(--c-low)"/><text x="307.5" y="45" class="lb">100 件</text><text x="110" y="72" text-anchor="end" class="lb">device_frozen</text><rect x="120" y="58" width="23.3" height="20" rx="3" fill="var(--c-low)"/><text x="151.3" y="72" class="lb">13 件</text><text x="110" y="99" text-anchor="end" class="lb">voltage_deviation</text><rect x="120" y="85" width="19.7" height="20" rx="3" fill="var(--c-low)"/><text x="147.7" y="99" class="lb">11 件</text><text x="110" y="126" text-anchor="end" class="lb">inverter_gap</text><rect x="120" y="112" width="5.4" height="20" rx="3" fill="var(--c-low)"/><text x="133.4" y="126" class="lb">3 件</text></svg></div></div></section>
 
 <section class="panel"><h2>本月质量问题最多的测点 <span class="hint">按受影响的 15 分钟时槽数排名，各取前十</span></h2><div class="grid cols-2">
 <div><h3>冻结</h3>
 <table><thead><tr><th>电站</th><th>通道</th><th>时槽数</th></tr></thead><tbody>
-<tr><td>SG-2082240</td><td>SG-2082240-INV07-pv1</td><td>8</td></tr><tr><td>SG-2082240</td><td>SG-2082240-INV07-pv2</td><td>8</td></tr><tr><td>SG-2082240</td><td>SG-2082240-INV07-pv3</td><td>8</td></tr><tr><td>SG-2082240</td><td>SG-2082240-INV03-pv1</td><td>6</td></tr><tr><td>SG-2082240</td><td>SG-2082240-INV03-pv2</td><td>6</td></tr><tr><td>SG-2082240</td><td>SG-2082240-INV03-pv3</td><td>6</td></tr><tr><td>SG-2082240</td><td>SG-2082240-INV03-pv4</td><td>5</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV04-pv1</td><td>5</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV04-pv2</td><td>5</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV04-pv3</td><td>5</td></tr></tbody></table>
+<tr><td>SG-2126961</td><td>SG-2126961-INV09-pv1</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv2</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv3</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv4</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv5</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv6</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv7</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv8</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV09-pv9</td><td>7</td></tr><tr><td>SG-2126961</td><td>SG-2126961-INV11-pv1</td><td>4</td></tr></tbody></table>
 </div><div><h3>无效值</h3>
 <p class="small muted">本期无记录</p></div><div><h3>夜间漂移</h3>
 <p class="small muted">本期无记录</p></div><div><h3>多源不一致</h3>
 <p class="small muted">本期无记录</p></div></div></section>
 <section class="panel"><h2>日结与趋势数据覆盖</h2><table><thead><tr>
 <th>指标</th><th>有计算结果 / 已登记</th><th>达到预警或告警</th></tr></thead><tbody><tr>
-<td>逆变器日效率</td><td>0 / 425</td><td>0</td></tr><tr>
-<td>年衰减</td><td>0 / 2840</td><td>0</td></tr><tr>
-<td>直流积分电量</td><td>2840 / 2840</td><td>0</td></tr><tr>
-<td>设备日电量核对</td><td>0 / 425</td><td>0</td></tr><tr>
-<td>同 MPPT 日失配</td><td>0 / 425</td><td>0</td></tr><tr>
-<td>日 STC 电流</td><td>0 / 2840</td><td>0</td></tr><tr>
-<td>理论达成率</td><td>0 / 2840</td><td>0</td></tr></tbody></table>
+<td>逆变器日效率</td><td>0 / 75</td><td>0</td></tr><tr>
+<td>年衰减</td><td>0 / 600</td><td>0</td></tr><tr>
+<td>直流积分电量</td><td>600 / 600</td><td>0</td></tr><tr>
+<td>设备日电量核对</td><td>0 / 75</td><td>0</td></tr><tr>
+<td>同 MPPT 日失配</td><td>0 / 75</td><td>0</td></tr><tr>
+<td>日 STC 电流</td><td>0 / 600</td><td>0</td></tr><tr>
+<td>理论达成率</td><td>0 / 600</td><td>0</td></tr></tbody></table>
 </section></div>
 </main>
 </div>

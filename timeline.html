@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item on" aria-current="page" href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,51 +265,49 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-05 04:04
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-05 04:04</div>
 
 
 <div class="top"><h1>事件时间轴</h1><span class="sub">同一天哪几条通道一起出问题、各持续多久</span>
   <div class="right"></div></div>
 <form class="filters" method="get" action="timeline.html">
  <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="SG-2081843" selected>慈溪市奇路胶木</option><option value="SG-2082240" >慈溪市联华毛纺织造</option><option value="SG-2126961" >安徽君科机械制造有限公司1.92MW屋顶分布式光伏发电项目</option></select></label>
- <label class="field">日期<select name="day" onchange="this.form.submit()"><option value="2026-11-26" selected>2026-11-26</option><option value="2026-11-22" >2026-11-22</option><option value="2026-11-21" >2026-11-21</option><option value="2026-11-20" >2026-11-20</option><option value="2026-11-19" >2026-11-19</option><option value="2026-11-18" >2026-11-18</option><option value="2026-11-16" >2026-11-16</option><option value="2026-11-14" >2026-11-14</option><option value="2026-11-12" >2026-11-12</option><option value="2026-11-11" >2026-11-11</option></select></label>
+ <label class="field">日期<select name="day" onchange="this.form.submit()"><option value="2026-12-04" selected>2026-12-04</option><option value="2026-12-03" >2026-12-03</option><option value="2026-12-01" >2026-12-01</option><option value="2026-11-30" >2026-11-30</option><option value="2026-11-29" >2026-11-29</option><option value="2026-11-26" >2026-11-26</option><option value="2026-11-22" >2026-11-22</option><option value="2026-11-21" >2026-11-21</option><option value="2026-11-20" >2026-11-20</option><option value="2026-11-19" >2026-11-19</option><option value="2026-11-18" >2026-11-18</option><option value="2026-11-16" >2026-11-16</option><option value="2026-11-14" >2026-11-14</option><option value="2026-11-12" >2026-11-12</option></select></label>
 </form>
 <section class="panel vtl-panel"><h2>当天事件（按时间）<span class="hint">手机视图：每行一条，条内长度=持续时长</span></h2>
   <div class="vtl">
-    <div class="vtl-row"><div class="vtl-time">11:00–15:45</div>
-      <div class="vtl-main"><div class="vtl-target">SG-2081843-INV05-pv8 <span class="small muted">voltage_deviation</span></div>
-        <div class="vtl-track"><span class="vtl-bar" style="left:45.83%;width:19.79%;background:var(--c-ok)"></span></div>
-      </div><div class="vtl-dur small muted">285 分</div></div>
-    <div class="vtl-row"><div class="vtl-time">14:30–09:00</div>
-      <div class="vtl-main"><div class="vtl-target">SG-2081843-INV01 <span class="small muted">group_common</span></div>
-        <div class="vtl-track"><span class="vtl-bar" style="left:60.42%;width:39.58%;background:var(--c-ok)"></span></div>
-      </div><div class="vtl-dur small muted">1110 分</div></div>
-    <div class="vtl-row"><div class="vtl-time">15:15–09:00</div>
+    <div class="vtl-row"><div class="vtl-time">13:15–09:00</div>
+      <div class="vtl-main"><div class="vtl-target">SG-2081843-INV01 <span class="small muted">device_frozen</span></div>
+        <div class="vtl-track"><span class="vtl-bar" style="left:55.21%;width:44.79%;background:var(--c-ok)"></span></div>
+      </div><div class="vtl-dur small muted">1185 分</div></div>
+    <div class="vtl-row"><div class="vtl-time">15:00–09:00</div>
       <div class="vtl-main"><div class="vtl-target">SG-2081843-INV05 <span class="small muted">group_common</span></div>
-        <div class="vtl-track"><span class="vtl-bar" style="left:63.54%;width:36.46%;background:var(--c-ok)"></span></div>
-      </div><div class="vtl-dur small muted">1065 分</div></div>
+        <div class="vtl-track"><span class="vtl-bar" style="left:62.5%;width:37.5%;background:var(--c-ok)"></span></div>
+      </div><div class="vtl-dur small muted">1080 分</div></div>
+    <div class="vtl-row"><div class="vtl-time">14:15–16:15</div>
+      <div class="vtl-main"><div class="vtl-target">SG-2081843-INV01 <span class="small muted">group_common</span></div>
+        <div class="vtl-track"><span class="vtl-bar" style="left:59.38%;width:8.33%;background:var(--c-low)"></span></div>
+      </div><div class="vtl-dur small muted">120 分</div></div>
   </div></section>
-<section class="panel wide-timeline"><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 120" width="780" height="120" role="img" aria-label="事件时间轴 2026-11-26"><line x1="132.0" y1="18" x2="132.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="132.0" y="14" text-anchor="middle" class="ax">00</text><line x1="184.8" y1="18" x2="184.8" y2="106" stroke="var(--line)" stroke-width="1"/><text x="184.8" y="14" text-anchor="middle" class="ax">02</text><line x1="237.7" y1="18" x2="237.7" y2="106" stroke="var(--line)" stroke-width="1"/><text x="237.7" y="14" text-anchor="middle" class="ax">04</text><line x1="290.5" y1="18" x2="290.5" y2="106" stroke="var(--line)" stroke-width="1"/><text x="290.5" y="14" text-anchor="middle" class="ax">06</text><line x1="343.3" y1="18" x2="343.3" y2="106" stroke="var(--line)" stroke-width="1"/><text x="343.3" y="14" text-anchor="middle" class="ax">08</text><line x1="396.2" y1="18" x2="396.2" y2="106" stroke="var(--line)" stroke-width="1"/><text x="396.2" y="14" text-anchor="middle" class="ax">10</text><line x1="449.0" y1="18" x2="449.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="449.0" y="14" text-anchor="middle" class="ax">12</text><line x1="501.8" y1="18" x2="501.8" y2="106" stroke="var(--line)" stroke-width="1"/><text x="501.8" y="14" text-anchor="middle" class="ax">14</text><line x1="554.7" y1="18" x2="554.7" y2="106" stroke="var(--line)" stroke-width="1"/><text x="554.7" y="14" text-anchor="middle" class="ax">16</text><line x1="607.5" y1="18" x2="607.5" y2="106" stroke="var(--line)" stroke-width="1"/><text x="607.5" y="14" text-anchor="middle" class="ax">18</text><line x1="660.3" y1="18" x2="660.3" y2="106" stroke="var(--line)" stroke-width="1"/><text x="660.3" y="14" text-anchor="middle" class="ax">20</text><line x1="713.2" y1="18" x2="713.2" y2="106" stroke="var(--line)" stroke-width="1"/><text x="713.2" y="14" text-anchor="middle" class="ax">22</text><line x1="766.0" y1="18" x2="766.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="766.0" y="14" text-anchor="middle" class="ax">24</text><text x="124" y="39" text-anchor="end" class="lb">SG-2081843-INV05-p</text><rect x="422.6" y="24" width="125.5" height="22" rx="3" fill="var(--c-ok)" opacity="0.9"><title>voltage_deviation 11:00–15:45（recovered）</title></rect><text x="124" y="65" text-anchor="end" class="lb">SG-2081843-INV01</text><rect x="515.0" y="50" width="251.0" height="22" rx="3" fill="var(--c-ok)" opacity="0.9"><title>group_common 14:30–09:00（recovered）</title></rect><text x="124" y="91" text-anchor="end" class="lb">SG-2081843-INV05</text><rect x="534.9" y="76" width="231.1" height="22" rx="3" fill="var(--c-ok)" opacity="0.9"><title>group_common 15:15–09:00（recovered）</title></rect></svg>
+<section class="panel wide-timeline"><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 120" width="780" height="120" role="img" aria-label="事件时间轴 2026-12-04"><line x1="150.0" y1="18" x2="150.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="150.0" y="14" text-anchor="start" class="ax">00</text><line x1="201.3" y1="18" x2="201.3" y2="106" stroke="var(--line)" stroke-width="1"/><text x="201.3" y="14" text-anchor="middle" class="ax">02</text><line x1="252.7" y1="18" x2="252.7" y2="106" stroke="var(--line)" stroke-width="1"/><text x="252.7" y="14" text-anchor="middle" class="ax">04</text><line x1="304.0" y1="18" x2="304.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="304.0" y="14" text-anchor="middle" class="ax">06</text><line x1="355.3" y1="18" x2="355.3" y2="106" stroke="var(--line)" stroke-width="1"/><text x="355.3" y="14" text-anchor="middle" class="ax">08</text><line x1="406.7" y1="18" x2="406.7" y2="106" stroke="var(--line)" stroke-width="1"/><text x="406.7" y="14" text-anchor="middle" class="ax">10</text><line x1="458.0" y1="18" x2="458.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="458.0" y="14" text-anchor="middle" class="ax">12</text><line x1="509.3" y1="18" x2="509.3" y2="106" stroke="var(--line)" stroke-width="1"/><text x="509.3" y="14" text-anchor="middle" class="ax">14</text><line x1="560.7" y1="18" x2="560.7" y2="106" stroke="var(--line)" stroke-width="1"/><text x="560.7" y="14" text-anchor="middle" class="ax">16</text><line x1="612.0" y1="18" x2="612.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="612.0" y="14" text-anchor="middle" class="ax">18</text><line x1="663.3" y1="18" x2="663.3" y2="106" stroke="var(--line)" stroke-width="1"/><text x="663.3" y="14" text-anchor="middle" class="ax">20</text><line x1="714.7" y1="18" x2="714.7" y2="106" stroke="var(--line)" stroke-width="1"/><text x="714.7" y="14" text-anchor="middle" class="ax">22</text><line x1="766.0" y1="18" x2="766.0" y2="106" stroke="var(--line)" stroke-width="1"/><text x="766.0" y="14" text-anchor="end" class="ax">24</text><text x="142" y="39" text-anchor="end" class="lb">SG-2081843-INV01</text><rect x="150.0" y="24" width="231.0" height="22" rx="3" fill="var(--c-ok)" opacity="0.9"><title>device_frozen 13:15–09:00（recovered）</title></rect><text x="142" y="65" text-anchor="end" class="lb">SG-2081843-INV05</text><rect x="150.0" y="50" width="231.0" height="22" rx="3" fill="var(--c-ok)" opacity="0.9"><title>group_common 15:00–09:00（recovered）</title></rect><text x="142" y="91" text-anchor="end" class="lb">SG-2081843-INV01</text><rect x="515.8" y="76" width="51.3" height="22" rx="3" fill="var(--c-low)" opacity="0.9"><title>group_common 14:15–16:15（warning）</title></rect></svg>
   <p class="small muted" class="mt-3">每个横条 = 一条周期事件（从左到右是 0–24 点）；红=一级告警，橙=预警，绿=已恢复灰=已撤回。</p></section>
-<section class="panel" class="section-gap"><h2>事件明细</h2>
+<section class="panel section-gap"><h2>事件明细</h2>
   <table><thead><tr><th>对象</th><th>类型</th><th>开始</th><th>结束</th><th>状态</th></tr></thead><tbody>
-  <tr><td class="id">SG-2081843-INV05-pv8</td><td>voltage_deviation</td><td>11:00</td>
-    <td>15:45</td><td>recovered</td></tr><tr><td class="id">SG-2081843-INV01</td><td>group_common</td><td>14:30</td>
-    <td>09:00</td><td>recovered</td></tr><tr><td class="id">SG-2081843-INV05</td><td>group_common</td><td>15:15</td>
-    <td>09:00</td><td>recovered</td></tr>
+  <tr><td class="id">SG-2081843-INV01</td><td>device_frozen</td><td>13:15</td>
+    <td>09:00</td><td>recovered</td></tr><tr><td class="id">SG-2081843-INV05</td><td>group_common</td><td>15:00</td>
+    <td>09:00</td><td>recovered</td></tr><tr><td class="id">SG-2081843-INV01</td><td>group_common</td><td>14:15</td>
+    <td>16:15</td><td>warning</td></tr>
   </tbody></table></section>
 </main>
 </div>

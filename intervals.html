@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item on" aria-current="page" href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,29 +265,28 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-05 04:04
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-05 04:04</div>
 
 
-<div class="top"><h1>周期事件</h1><span class="sub">15 分钟粒度：槽内掉零、电压偏差、MPPT 失衡、冻结等；按严重度与时间排序</span><div class="right"><a class="btn sm" href="interval-quality.html">采集质量</a><a class="btn sm" href="#">责任矩阵与静默</a></div></div>
+<div class="top"><h1>周期事件</h1><span class="sub">15 分钟粒度：槽内掉零、电压偏差、MPPT 失衡、冻结等；按严重度与时间排序</span><div class="right"><a class="btn sm" href="interval-quality.html">采集质量</a><a class="btn sm" href="#">责任矩阵与静默</a><a class="btn sm" href="#">周期简报</a></div></div>
 <form class="filters" method="get" action="intervals.html">
  <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部</option><option value="SG-2081843" >慈溪市奇路胶木</option><option value="SG-2082240" >慈溪市联华毛纺织造</option><option value="SG-2126961" >安徽君科机械制造有限公司1.92MW屋顶分布式光伏发电项目</option></select></label>
  <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部</option><option value="observe" >观察</option><option value="warning" >预警</option><option value="alarm" >告警</option><option value="recovered" >遥测已恢复</option><option value="open" >待签收</option><option value="received" >已签收</option><option value="retest" >待复测</option><option value="verified" >已复测闭环</option><option value="reopened" >复测仍异常</option><option value="auto_recovered" >自动恢复</option><option value="false_alarm" >已标记误报</option></select></label>
+ <label class="field">每页<select name="per_page" onchange="this.form.submit()"><option value="50" >50 条</option><option value="100" selected>100 条</option><option value="200" >200 条</option></select></label>
  <button class="sm">筛选</button>
 </form>
-<div class="kpis section-gap"><div class="kpi"><div class="v">140</div><div class="l">本月已达到预警或告警门槛</div></div>
+<div class="kpis section-gap"><div class="kpi"><div class="v">42</div><div class="l">本月已达到预警或告警门槛</div></div>
 <div class="kpi"><div class="v">0</div><div class="l">已签收或回填</div></div><div class="kpi"><div class="v">0</div><div class="l">现场标记误报</div></div>
 <div class="kpi"><div class="v">0</div><div class="l">消缺并通过复测</div></div></div>
 <p class="muted">本月即时首报中，发生后45分钟内送达 0 / 0 条。
@@ -276,208 +294,209 @@ form{display:none!important}
 
 <section class="panel"><h2>事件记录 <span class="hint">观察态仅记录，预警与告警自动生成事件单</span></h2>
 <table><thead><tr><th>最近观测</th><th>电站 / 设备</th><th>类型</th><th>判定</th><th>处置</th><th>通知</th></tr></thead><tbody>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV17</td><td><a href="#">同群多个通道同步偏离</a></td><td>观察</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV14-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV11-pv4</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV17-pv8</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV04-pv7</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV11-pv4</td><td><a href="#">通道电压偏离同群均值</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV18-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:45:00</td><td>SG-2126961<br>SG-2126961-INV07-pv1</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:30:00</td><td>SG-2126961<br>SG-2126961-INV13-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>观察</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T16:30:00</td><td>SG-2126961<br>SG-2126961-INV05</td><td><a href="#">同群多个通道同步偏离</a></td><td>预警</td>
-<td>待签收</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T16:30:00</td><td>SG-2126961<br>SG-2126961-INV09-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:30:00</td><td>SG-2126961<br>SG-2126961-INV08-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>—</td></tr>
-<tr><td>2026-11-27T16:15:00</td><td>SG-2082240<br>SG-2082240-INV07-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T16:15:00</td><td>SG-2082240<br>SG-2082240-INV02-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T16:15:00</td><td>SG-2082240<br>SG-2082240-INV07-pv3</td><td><a href="#">通道电流低于同群中位数</a></td><td>观察</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T16:15:00</td><td>SG-2082240<br>SG-2082240-INV07-pv3</td><td><a href="#">通道电压偏离同群均值</a></td><td>预警</td>
-<td>待签收</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T16:15:00</td><td>SG-2082240<br>SG-2082240-INV07-pv2</td><td><a href="#">通道电压偏离同群均值</a></td><td>预警</td>
-<td>待签收</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T16:00:00</td><td>SG-2082240<br>SG-2082240-INV03-pv3</td><td><a href="#">通道电流低于同群中位数</a></td><td>预警</td>
-<td>待签收</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T14:45:00</td><td>SG-2126961<br>SG-2126961-INV05-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>观察</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T14:15:00</td><td>SG-2082240<br>SG-2082240-INV03</td><td><a href="#">逆变器采集冻结</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T14:00:00</td><td>SG-2082240<br>SG-2082240-INV07</td><td><a href="#">逆变器采集冻结</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T13:15:00</td><td>SG-2126961<br>SG-2126961-INV02-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T12:45:00</td><td>SG-2126961<br>SG-2126961-INV02-pv4</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T11:00:00</td><td>SG-2082240<br>SG-2082240-INV07-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:45:00</td><td>SG-2126961<br>SG-2126961-INV10-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:45:00</td><td>SG-2082240<br>SG-2082240-INV03-pv3</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:45:00</td><td>SG-2126961<br>SG-2126961-INV15-pv7</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:30:00</td><td>SG-2126961<br>SG-2126961-INV08</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:30:00</td><td>SG-2126961<br>SG-2126961-INV06-pv5</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T10:30:00</td><td>SG-2126961<br>SG-2126961-INV04</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:30:00</td><td>SG-2126961<br>SG-2126961-INV12</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:30:00</td><td>SG-2126961<br>SG-2126961-INV14</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:30:00</td><td>SG-2126961<br>SG-2126961-INV09</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T10:15:00</td><td>SG-2126961<br>SG-2126961-INV06</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T10:15:00</td><td>SG-2126961<br>SG-2126961-INV06-pv8</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T10:00:00</td><td>SG-2126961<br>SG-2126961-INV07</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T10:00:00</td><td>SG-2126961<br>SG-2126961-INV01-pv5</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T10:00:00</td><td>SG-2126961<br>SG-2126961-INV03-pv8</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T10:00:00</td><td>SG-2126961<br>SG-2126961-INV17</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T09:45:00</td><td>SG-2126961<br>SG-2126961-INV16</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:30:00</td><td>SG-2126961<br>SG-2126961-INV05-pv8</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV05</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV15</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV06-pv9</td><td><a href="#">通道电压偏离同群均值</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2081843<br>SG-2081843-INV01</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2081843<br>SG-2081843-INV05</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV03-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV10</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV13-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV02-pv1</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV01</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV11</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV13</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-27T09:00:00</td><td>SG-2126961<br>SG-2126961-INV02</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T16:15:00</td><td>SG-2082240<br>SG-2082240-INV02</td><td><a href="#">同群多个通道同步偏离</a></td><td>预警 · 已撤回</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T16:00:00</td><td>SG-2082240<br>SG-2082240-INV03</td><td><a href="#">同群多个通道同步偏离</a></td><td>预警 · 已撤回</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T15:45:00</td><td>SG-2081843<br>SG-2081843-INV05-pv8</td><td><a href="#">通道电压偏离同群均值</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T14:30:00</td><td>SG-2126961<br>SG-2126961-INV09</td><td><a href="#">逆变器采集冻结</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T14:30:00</td><td>SG-2126961<br>SG-2126961-INV08</td><td><a href="#">逆变器采集冻结</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T14:00:00</td><td>SG-2126961<br>SG-2126961-INV14</td><td><a href="#">逆变器采集冻结</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T12:45:00</td><td>SG-2126961<br>SG-2126961-INV02-pv8</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T12:00:00</td><td>SG-2126961<br>SG-2126961-INV07</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T10:45:00</td><td>SG-2126961<br>SG-2126961-INV15-pv7</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T10:45:00</td><td>SG-2126961<br>SG-2126961-INV10-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T10:30:00</td><td>SG-2126961<br>SG-2126961-INV09</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T10:30:00</td><td>SG-2126961<br>SG-2126961-INV06-pv5</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T10:30:00</td><td>SG-2126961<br>SG-2126961-INV08</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T10:30:00</td><td>SG-2126961<br>SG-2126961-INV14</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T10:30:00</td><td>SG-2126961<br>SG-2126961-INV12</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T10:15:00</td><td>SG-2126961<br>SG-2126961-INV06</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T10:15:00</td><td>SG-2126961<br>SG-2126961-INV04</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T10:00:00</td><td>SG-2126961<br>SG-2126961-INV01-pv5</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T10:00:00</td><td>SG-2126961<br>SG-2126961-INV16-pv6</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T10:00:00</td><td>SG-2126961<br>SG-2126961-INV17</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T10:00:00</td><td>SG-2082240<br>SG-2082240-INV07</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>—</td></tr>
-<tr><td>2026-11-26T09:30:00</td><td>SG-2126961<br>SG-2126961-INV01</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T09:30:00</td><td>SG-2126961<br>SG-2126961-INV16-pv8</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T09:30:00</td><td>SG-2126961<br>SG-2126961-INV13-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T09:30:00</td><td>SG-2082240<br>SG-2082240-INV03</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T09:15:00</td><td>SG-2126961<br>SG-2126961-INV02</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T09:00:00</td><td>SG-2126961<br>SG-2126961-INV03-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T09:00:00</td><td>SG-2126961<br>SG-2126961-INV05</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T09:00:00</td><td>SG-2126961<br>SG-2126961-INV13-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-26T09:00:00</td><td>SG-2126961<br>SG-2126961-INV15-pv8</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-26T09:00:00</td><td>SG-2126961<br>SG-2126961-INV07</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T14:00:00</td><td>SG-2082240<br>SG-2082240-INV02</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>—</td></tr>
-<tr><td>2026-11-25T12:45:00</td><td>SG-2126961<br>SG-2126961-INV03-pv9</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-25T11:30:00</td><td>SG-2126961<br>SG-2126961-INV16-pv6</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T10:45:00</td><td>SG-2082240<br>SG-2082240-INV03</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>—</td></tr>
-<tr><td>2026-11-25T10:45:00</td><td>SG-2126961<br>SG-2126961-INV15-pv7</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T10:45:00</td><td>SG-2126961<br>SG-2126961-INV10-pv2</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T10:30:00</td><td>SG-2126961<br>SG-2126961-INV14</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T10:30:00</td><td>SG-2126961<br>SG-2126961-INV06-pv5</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-25T10:30:00</td><td>SG-2126961<br>SG-2126961-INV09</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T10:30:00</td><td>SG-2126961<br>SG-2126961-INV08</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T10:30:00</td><td>SG-2126961<br>SG-2126961-INV12</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>自动恢复</td><td>缺少接收路由</td></tr>
-<tr><td>2026-11-25T10:15:00</td><td>SG-2126961<br>SG-2126961-INV06</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-25T10:00:00</td><td>SG-2126961<br>SG-2126961-INV04</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-25T10:00:00</td><td>SG-2126961<br>SG-2126961-INV01-pv5</td><td><a href="#">通道电流低于同群中位数</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
-<tr><td>2026-11-25T09:45:00</td><td>SG-2126961<br>SG-2126961-INV02</td><td><a href="#">同群多个通道同步偏离</a></td><td>遥测已恢复</td>
-<td>—</td><td>—</td></tr>
+<tr><td class="small">2026-12-04 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV08-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV03-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV17-pv8</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV11-pv4</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV11-pv4</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV10-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV04-pv7</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV14-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV18-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV09-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV07-pv1</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV13-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv3</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 16:15</td><td>SG-2081843<div class="small muted">SG-2081843-INV01</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV02-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV03-pv3</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv2</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 13:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV03</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 10:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV18</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 09:00</td><td>SG-2081843<div class="small muted">SG-2081843-INV01</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-04 09:00</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv3</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 09:00</td><td>SG-2081843<div class="small muted">SG-2081843-INV05</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-04 08:45</td><td>SG-2082240<div class="small muted">SG-2082240-INV04</div></td><td><a href="#">逆变器预期采集通道全部缺数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-03 15:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV09</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-03 15:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV11</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-03 15:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV06</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-03 15:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV15</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-03 15:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV04</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-03 15:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV10</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-03 15:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV14</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 17:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV01</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 16:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV03-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV11</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV02-pv1</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV12-pv7</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV18</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV17</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV14-pv9</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV14-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV11-pv4</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV17-pv8</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV04-pv7</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV07</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV11-pv4</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV01</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV17-pv2</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV18-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV16</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV09-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV08-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV15</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV07-pv1</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV06-pv8</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV13</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV05</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV02-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 16:15</td><td>SG-2081843<div class="small muted">SG-2081843-INV01</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv3</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 16:15</td><td>SG-2081843<div class="small muted">SG-2081843-INV05</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ">观察</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv2</div></td><td><a href="#">通道电压偏离同群均值</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 16:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV03-pv3</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip warn">预警</span></td>
+<td>待签收</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 14:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV09</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 14:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV03</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 14:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 14:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV18</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 13:45</td><td>SG-2082240<div class="small muted">SG-2082240-INV02</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 13:30</td><td>SG-2081843<div class="small muted">SG-2081843-INV05</div></td><td><a href="#">逆变器采集冻结</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 11:15</td><td>SG-2082240<div class="small muted">SG-2082240-INV07-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV14</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV01-pv7</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 10:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV04</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV10-pv2</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV06-pv5</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 10:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV06-pv8</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 10:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV15-pv7</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV09</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV12-pv7</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 10:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV06</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV12</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV17</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 10:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV08</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV07</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV02</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 10:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV01</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 10:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV02-pv1</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:45</td><td>SG-2126961<div class="small muted">SG-2126961-INV05-pv8</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV10-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:30</td><td>SG-2126961<div class="small muted">SG-2126961-INV10</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV15</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 09:15</td><td>SG-2126961<div class="small muted">SG-2126961-INV05</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV13-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV16</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV03-pv9</div></td><td><a href="#">通道电流低于同群中位数</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV18</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV13</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2081843<div class="small muted">SG-2081843-INV01</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2081843<div class="small muted">SG-2081843-INV05</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>自动恢复</td><td><span class="chip bad">缺少接收路由</span></td></tr>
+<tr><td class="small">2026-12-01 09:00</td><td>SG-2126961<div class="small muted">SG-2126961-INV11</div></td><td><a href="#">同群多个通道同步偏离</a></td><td><span class="chip ok">遥测已恢复</span></td>
+<td>—</td><td><span class="chip ">—</span></td></tr>
 </tbody></table>
+<p class="small muted pagerinfo">第 1 页 · 每页 100 条</p>
 
-<a class="btn sm" href="?station=&status=&page=2">下一页</a></section></main>
+<a class="btn sm" href="?station=&status=&page=2&per_page=100">下一页</a></section></main>
 </div>
 </body></html>

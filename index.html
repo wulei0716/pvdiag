@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item on" aria-current="page" href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,131 +265,136 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-05 04:04
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-05 04:04</div>
 
 
 <div class="top"><h1>看板总览</h1><span class="sub">数据日期 2026-11-26 · 首页只放摘要，细节点进对应看板</span>
  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
 <div class="kpis">
- <div class="kpi fault"><div class="v">49</div><div class="l">今日新增案例<span class="neg"> · 较昨日 +44</span></div></div>
- <div class="kpi low"><div class="v">51</div><div class="l">待复核</div></div>
- <div class="kpi"><div class="v">51</div><div class="l">在办案例</div></div>
- <div class="kpi fault"><div class="v">3,002<small>元</small></div><div class="l">未修复损失</div></div>
- <div class="kpi low"><div class="v">4</div><div class="l">待确认工单</div></div>
- <div class="kpi low"><div class="v">78</div><div class="l">未处理告警</div></div>
+ <a class="kpi fault" href="trends.html"><div class="v">49</div><div class="l">今日新增案例<span class="neg"> · 较昨日 +44</span></div></a>
+ <a class="kpi low" href="review.html"><div class="v">51</div><div class="l">待复核</div></a>
+ <a class="kpi" href="funnel.html"><div class="v">51</div><div class="l">在办案例</div></a>
+ <a class="kpi fault" href="trends.html"><div class="v">3,002<small>元</small></div><div class="l">未修复损失</div></a>
+ <a class="kpi low" href="workorders.html"><div class="v">4</div><div class="l">待确认工单</div></a>
+ <a class="kpi low" href="ops.html"><div class="v">17</div><div class="l">未处理告警</div></a>
 </div>
 
 <section class="panel"><h2>看板目录<span class="hint">每张卡是一个问题，点进去看全部细节</span></h2>
  <div class="boothub">
  
+ 
+ <div class="boothub-cap">① 概览与定位</div>
  <a class="boothub-item" href="overview.html">
   <div class="boothub-title">运行总览<span class="chip ">51 在办</span></div>
   <div class="boothub-desc">待修复/已挽回损失、在办案例、确认率、数据新鲜度</div>
  </a>
+ 
  
  <a class="boothub-item" href="strings.html">
   <div class="boothub-title">组串热力图<span class="chip info">200 串</span></div>
   <div class="boothub-desc">每格一串，颜色=当日偏差；可只看异常</div>
  </a>
  
+ 
  <a class="boothub-item" href="trends.html">
   <div class="boothub-title">趋势看板<span class="chip ">49 今日</span></div>
   <div class="boothub-desc">近 30 天新增 vs 关闭、损失走势、6 个月案例</div>
  </a>
  
- <a class="boothub-item" href="monthly.html">
-  <div class="boothub-title">月度看板<span class="chip ">129 本月</span></div>
-  <div class="boothub-desc">2026-11 新增/关闭/损失/挽回与各站对比</div>
- </a>
  
  <a class="boothub-item" href="stations.html">
   <div class="boothub-title">站点矩阵<span class="chip ">3 站</span></div>
   <div class="boothub-desc">各站数据新鲜度、欠损、采集到位、卡单、确认率</div>
  </a>
  
- <a class="boothub-item" href="funnel.html">
-  <div class="boothub-title">闭环漏斗<span class="chip ">51 待复核</span></div>
-  <div class="boothub-desc">发现→复核→派单→完工→复查，卡在哪一层</div>
- </a>
- 
- <a class="boothub-item" href="workload.html">
-  <div class="boothub-title">处置效率<span class="chip ">4 待派</span></div>
-  <div class="boothub-desc">派发/修复时长、复查通过率、SLA 超时与自动升级</div>
- </a>
  
  <a class="boothub-item" href="calendar.html">
   <div class="boothub-title">月度日历<span class="chip ">2934 元</span></div>
   <div class="boothub-desc">哪几天在漏钱、哪几天案例集中</div>
  </a>
  
+ 
  <a class="boothub-item" href="timeline.html">
   <div class="boothub-title">事件时间轴<span class="chip ">41 件</span></div>
   <div class="boothub-desc">当天 24h 周期事件的起止与持续时长</div>
  </a>
  
+ <div class="boothub-cap">② 处置与质量</div>
+ <a class="boothub-item" href="funnel.html">
+  <div class="boothub-title">闭环漏斗<span class="chip ">51 待复核</span></div>
+  <div class="boothub-desc">发现→复核→派单→完工→复查，卡在哪一层</div>
+ </a>
+ 
+ 
+ <a class="boothub-item" href="workload.html">
+  <div class="boothub-title">处置效率<span class="chip ">4 待派</span></div>
+  <div class="boothub-desc">派发/修复时长、复查通过率、SLA 超时与自动升级</div>
+ </a>
+ 
+ 
  <a class="boothub-item" href="intervals.html">
-  <div class="boothub-title">周期事件<span class="chip ">15 在办</span></div>
+  <div class="boothub-title">周期事件<span class="chip ">32 在办</span></div>
   <div class="boothub-desc">15 分钟事件明细、派发、回执与复测</div>
  </a>
  
+ 
  <a class="boothub-item" href="interval-quality.html">
   <div class="boothub-title">数据质量<span class="chip ">OK</span></div>
-  <div class="boothub-desc">采集完整率/冻结/多源不一致，附 14 天事件趋势</div>
+  <div class="boothub-desc">采集完整率/冻结/多源不一致、待检修清单</div>
  </a>
+ 
  
  <a class="boothub-item" href="review.html">
   <div class="boothub-title">复核队列<span class="chip ">51 条</span></div>
   <div class="boothub-desc">异常待人工确认/驳回，支持批量与搜索</div>
  </a>
  
+ 
  <a class="boothub-item" href="workorders.html">
   <div class="boothub-title">工单<span class="chip ">4 待确认</span></div>
   <div class="boothub-desc">草稿→派发→完工→复查，超期自动升级</div>
  </a>
  
+ <div class="boothub-cap">③ 系统与报告</div>
  <a class="boothub-item" href="health.html">
-  <div class="boothub-title">系统自检<span class="chip ">25✓0⚠0✖</span></div>
-  <div class="boothub-desc">每天 25 项检查、连续无失败天数、失败排名</div>
+  <div class="boothub-title">系统自检<span class="chip ">25✓2⚠0✖</span></div>
+  <div class="boothub-desc">每天 27 项自检、连续无失败天数、失败排名</div>
  </a>
+ 
  
  <a class="boothub-item" href="ops.html">
   <div class="boothub-title">运维看板<span class="chip ">0 待跑</span></div>
   <div class="boothub-desc">作业队列、告警、操作、自检、最近巡检一屏</div>
  </a>
  
+ 
  <a class="boothub-item" href="autonomy.html">
   <div class="boothub-title">自主运行<span class="chip ">draft</span></div>
   <div class="boothub-desc">派单门控、模型、调参、冷启动、置信校准</div>
  </a>
  
- <a class="boothub-item" href="report.html">
-  <div class="boothub-title">每日报告<span class="chip ">11-27</span></div>
-  <div class="boothub-desc">当日巡检报告：嫌疑/损失/工单/交叉对比，可导出 Excel</div>
- </a>
  
- <a class="boothub-item" href="audit.html">
-  <div class="boothub-title">操作审计<span class="chip ">5 条/7天</span></div>
-  <div class="boothub-desc">谁在什么时候确认/派单/改开关，可按人查</div>
+ <a class="boothub-item" href="report.html">
+  <div class="boothub-title">每日报告<span class="chip ">12-04</span></div>
+  <div class="boothub-desc">当日巡检报告：嫌疑/损失/工单/交叉对比，可导出 Excel</div>
  </a>
  
  </div>
 </section>
 
-<section class="panel"><h2>系统状态</h2><p class="small muted tight">巡检日 2026-11-26 · 自检 25✓/0⚠/0✖ · 作业 0 待跑 · 未处理告警 78 · 采集 2026-11-27 采集到位 99.8%（相对在线窗口）</p></section>
+<section class="panel"><h2>系统状态</h2><p class="small muted tight">巡检日 2026-11-26 · 自检 25✓/2⚠/0✖ · 作业 0 待跑 · 未处理告警 17 · 采集 2026-12-04 采集到位 99.8%（相对在线窗口）</p></section>
 </main>
 </div>
 </body></html>

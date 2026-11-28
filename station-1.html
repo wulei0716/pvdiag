@@ -66,7 +66,12 @@ html.onb-off .onb{display:none}
 .section-gap{margin-top:var(--sp-7)}
 .mt-1{margin-top:var(--sp-1)}.mt-3{margin-top:var(--sp-3)}.mt-4{margin-top:var(--sp-4)}.mt-6{margin-top:var(--sp-6)}
 .ink{color:var(--ink)}
-.w-rule{min-width:330px}
+.w-rule{width:330px}
+.review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -79,7 +84,10 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
+.pagerinfo{margin:var(--sp-3) 0 0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
@@ -105,8 +113,11 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2{font-size:var(--fs-md);margin:0 0 var(--sp-5);font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:var(--sp-4)}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
-.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+.cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols-2.eq{align-items:stretch}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -114,6 +125,12 @@ html.dense .kpi{padding:var(--sp-3) var(--sp-4)}
 html.dense .kpi .v{font-size:var(--fs-xl)}
 html.dense .grid{gap:var(--sp-5)}
 html.dense .top{margin-bottom:var(--sp-5)}
+
+/* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
+svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 
 /* 打印：日报/总览直接打印给管理层看 */
 @media print{
@@ -153,9 +170,13 @@ html.dense .top{margin-bottom:var(--sp-5)}
   nav.side a.item{white-space:nowrap}
   svg.chart{max-width:100%}
 }
-@media (max-width:720px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}
+  .bulkbar{gap:var(--sp-2);padding:var(--sp-3)}
+  .bulkbar select,.bulkbar input[type=text]{flex:1 1 40%;min-width:0;max-width:100%}
+  .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -230,15 +251,13 @@ form{display:none!important}
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="index.html">看板总览</a>
+  <a class="item " href="overview.html">运行总览</a>
   <a class="item " href="strings.html">组串热力图</a>
   <a class="item " href="calendar.html">月度日历</a>
   <a class="item " href="timeline.html">事件时间轴</a>
   <a class="item " href="stations.html">站点矩阵</a>
-  <a class="item " href="monthly.html">月度看板</a>
   <a class="item " href="trends.html">趋势看板</a>
-  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item " href="intervals.html">15 分钟事件</a>
   <a class="item " href="interval-quality.html">采集质量与验收</a>
@@ -246,34 +265,32 @@ form{display:none!important}
   <a class="item " href="review.html">复核队列 <span class="cnt hot">51</span></a>
   <a class="item " href="workorders.html">工单 <span class="cnt">4</span></a>
   <a class="item " href="funnel.html">闭环漏斗</a>
+  <a class="item " href="workload.html">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item " href="report.html">每日报告</a>
-  <a class="item " href="#">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="ops.html">运维看板</a>
-  <a class="item " href="users.html">账户管理</a>
-  <a class="item " href="audit.html">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 11:34
+  <div class="foot">最近巡检日 2026-11-26<br>12-05 04:04
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新 · 生成于 2026-11-28 11:34</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态快照（真实电站实时数据）：交互按钮不可用，每 30 分钟自动更新，数据截止 2026-11-26 · 生成于 2026-12-05 04:04</div>
 
 
 <div class="top"><h1>慈溪市奇路胶木</h1><span class="sub">SG-2081843 · sungrow · — · 装机 — kWp</span>
-  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="#">导出 Excel</a><a class="btn sm" href="strings.html">组串热力图</a><a class="btn sm" href="calendar.html">月度日历</a><a class="btn sm" href="index.html">← 看板</a></div></div>
+  <div class="right"><a class="btn sm no-print" href="#">周期简报</a><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="#">导出 Excel</a><a class="btn sm" href="strings.html">组串热力图</a><a class="btn sm" href="calendar.html">月度日历</a><a class="btn sm" href="stations.html">站点矩阵</a><a class="btn sm" href="index.html">← 看板</a></div></div>
 <div class="kpis">
   <div class="kpi fault"><div class="v">125<small>元</small></div><div class="l">待修复损失</div></div>
   <div class="kpi low"><div class="v">8</div><div class="l">在办案例</div></div>
   <div class="kpi"><div class="v">18</div><div class="l">组串 / 2 台逆变器</div></div>
-  <div class="kpi"><div class="v">2026-11-26</div><div class="l">最后数据（时延 2 天）</div></div>
+  <div class="kpi"><div class="v">2026-11-26</div><div class="l">最后数据（时延 9 天）</div></div>
   <div class="kpi"><div class="v">晴好</div><div class="l">最近天气标记</div></div>
 </div>
 <section class="grid cols-2">
-  <div class="panel"><h2>近 30 天每日损失<span class="hint">缺口 = 该日无晴好天数据</span></h2><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" width="640" height="260" role="img" aria-label="每日未修复损失（元）"><text x="44" y="15" class="t">每日未修复损失（元）</text><line x1="44" y1="224.0" x2="628" y2="224.0" class="grid"/><text x="38" y="228.0" text-anchor="end" class="ax">0</text><line x1="44" y1="177.1" x2="628" y2="177.1" class="grid"/><text x="38" y="181.1" text-anchor="end" class="ax">10</text><line x1="44" y1="130.2" x2="628" y2="130.2" class="grid"/><text x="38" y="134.2" text-anchor="end" class="ax">20</text><line x1="44" y1="83.3" x2="628" y2="83.3" class="grid"/><text x="38" y="87.3" text-anchor="end" class="ax">30</text><line x1="44" y1="36.4" x2="628" y2="36.4" class="grid"/><text x="38" y="40.4" text-anchor="end" class="ax">40</text><text x="44.0" y="238" text-anchor="middle" class="ax">11-19</text><text x="38" y="18" text-anchor="end" class="ax">元</text><line x1="44" y1="224" x2="628" y2="224" class="axis"/><path d="M44.0 61.8 L190.0 40.7 L336.0 46.8 L482.0 224.0 L628.0 162.1 " fill="none" stroke="var(--c-fault)" stroke-width="2.4" stroke-linejoin="round"/><rect x="44" y="249" width="14" height="3" fill="var(--c-fault)"/><text x="62" y="253" class="lg">损失 元</text></svg></div>
-  <div class="panel"><h2>在办案例：原因分布</h2><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 89" width="420" height="89" role="img"><text x="110" y="18" text-anchor="end" class="lb">未知</text><rect x="120" y="4" width="210.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="18" class="lb">5 个</text><text x="110" y="45" text-anchor="end" class="lb">朝向差异</text><rect x="120" y="31" width="84.0" height="20" rx="3" fill="var(--c-low)"/><text x="212.0" y="45" class="lb">2 个</text><text x="110" y="72" text-anchor="end" class="lb">旁路二极管</text><rect x="120" y="58" width="42.0" height="20" rx="3" fill="var(--c-low)"/><text x="170.0" y="72" class="lb">1 个</text></svg></div>
+  <div class="panel"><h2>近 30 天每日损失<span class="hint">缺口 = 该日无晴好天数据</span></h2><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" width="640" height="260" role="img" aria-label="每日未修复损失（元）"><text x="56" y="15" class="t">每日未修复损失（元）</text><line x1="56" y1="224.0" x2="628" y2="224.0" class="grid"/><text x="50" y="228.0" text-anchor="end" class="ax">0</text><line x1="56" y1="177.1" x2="628" y2="177.1" class="grid"/><text x="50" y="181.1" text-anchor="end" class="ax">10</text><line x1="56" y1="130.2" x2="628" y2="130.2" class="grid"/><text x="50" y="134.2" text-anchor="end" class="ax">20</text><line x1="56" y1="83.3" x2="628" y2="83.3" class="grid"/><text x="50" y="87.3" text-anchor="end" class="ax">30</text><line x1="56" y1="36.4" x2="628" y2="36.4" class="grid"/><text x="50" y="40.4" text-anchor="end" class="ax">40</text><text x="56.0" y="238" text-anchor="start" class="ax">11-19</text><text x="199.0" y="238" text-anchor="middle" class="ax">11-20</text><text x="342.0" y="238" text-anchor="middle" class="ax">11-21</text><text x="485.0" y="238" text-anchor="middle" class="ax">11-22</text><text x="628.0" y="238" text-anchor="end" class="ax">11-26</text><text x="628" y="15" text-anchor="end" class="ax">元</text><line x1="56" y1="224" x2="628" y2="224" class="axis"/><path d="M56.0 61.8 L199.0 40.7 L342.0 46.8 L485.0 224.0 L628.0 162.1 " fill="none" stroke="var(--c-fault)" stroke-width="2.4" stroke-linejoin="round"/><rect x="56" y="249" width="14" height="3" fill="var(--c-fault)"/><text x="74" y="253" class="lg">损失 元</text></svg></div>
+  <div class="panel"><h2>在办案例：原因分布</h2><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 89" width="420" height="89" role="img"><text x="122" y="18" text-anchor="end" class="lb">未知</text><rect x="132" y="4" width="198.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="18" class="lb">5 个</text><text x="122" y="45" text-anchor="end" class="lb">朝向差异</text><rect x="132" y="31" width="79.2" height="20" rx="3" fill="var(--c-low)"/><text x="219.2" y="45" class="lb">2 个</text><text x="122" y="72" text-anchor="end" class="lb">旁路二极管</text><rect x="132" y="58" width="39.6" height="20" rx="3" fill="var(--c-low)"/><text x="179.6" y="72" class="lb">1 个</text></svg></div>
 </section>
 <section class="grid cols-2" style="margin-top:var(--sp-7)">
   <div class="panel"><h2>站级性能比 PR<span class="hint">发电量 ÷（装机 × 面辐照）；低于 80% 通常有系统性问题</span></h2><p class="empty">缺少装机容量或面辐照数据，无法计算 PR</p></div>
@@ -281,13 +298,13 @@ form{display:none!important}
 <section class="grid cols-2" style="margin-top:var(--sp-7)">
   <div class="panel"><h2>逆变器<span class="hint">最新机间互比偏差</span></h2>
     <table><thead><tr><th>逆变器</th><th>串数</th><th>在办</th><th>最新偏差</th><th>天气</th></tr></thead><tbody>
-    <tr><td class="id">SG-2081843-INV01</td><td class="num">9</td>
+    <tr><td class="id"><a href="strings.html">SG-2081843-INV01</a></td><td class="num">9</td>
       <td class="num neg">3</td>
-      <td class="num">+34.1%</td><td class="small">clear</td></tr><tr><td class="id">SG-2081843-INV05</td><td class="num">9</td>
+      <td class="num">+34.1%</td><td class="small">clear</td></tr><tr><td class="id"><a href="strings.html">SG-2081843-INV05</a></td><td class="num">9</td>
       <td class="num neg">5</td>
       <td class="num">-34.1%</td><td class="small">clear</td></tr>
     </tbody></table></div>
-  <div class="panel"><h2>最近的案例</h2>
+  <div class="panel"><h2>最近的案例<span class="hint"><a href="review.html">查看该站全部 →</a></span></h2>
     <table><thead><tr><th>对象</th><th>分级</th><th>原因</th><th>偏差</th><th>日期</th></tr></thead><tbody>
     <tr><td class="id"><a href="#">SG-2081843-INV05-pv6</a></td>
       <td><span class="grade gE">E</span></td><td class="small">未知</td>
