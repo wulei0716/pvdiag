@@ -178,6 +178,7 @@ svg{max-width:100%}
   .bulkbar input[type=text]{flex-basis:100%}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:var(--sp-3)}nav.side .foot,nav.side .brand,nav.side .navcap{display:none}main{padding:var(--sp-7)}nav.side a.item{white-space:nowrap}}
 /* KPI 条 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-5);margin-bottom:var(--sp-7)}
+a.kpi{transition:border-color .12s}a.kpi:hover{border-color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-5) var(--sp-6);position:relative}
 .kpi .spark{position:absolute;right:var(--sp-4);top:var(--sp-4);opacity:.85}
 .kpi .v{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -285,12 +286,12 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
 <div class="kpis">
- <div class="kpi {% if summary.grade_a %}fault{% endif %}"><div class="v">{{ summary.new_today }}</div><div class="l">今日新增案例<span class="{% if summary.delta > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(summary.delta) }}</span></div></div>
- <div class="kpi {% if summary.pending_review %}low{% endif %}"><div class="v">{{ summary.pending_review }}</div><div class="l">待复核</div></div>
- <div class="kpi"><div class="v">{{ summary.open_cases }}</div><div class="l">在办案例</div></div>
- <div class="kpi fault"><div class="v">{{ summary.lost_yuan|num(0) }}<small>元</small></div><div class="l">未修复损失</div></div>
- <div class="kpi low"><div class="v">{{ summary.draft_workorders }}</div><div class="l">待确认工单</div></div>
- <div class="kpi {% if summary.alerts %}low{% endif %}"><div class="v">{{ summary.alerts }}</div><div class="l">未处理告警</div></div>
+ <a class="kpi {% if summary.grade_a %}fault{% endif %}" href="/trends"><div class="v">{{ summary.new_today }}</div><div class="l">今日新增案例<span class="{% if summary.delta > 0 %}neg{% else %}dim{% endif %}"> · 较昨日 {{ '%+d'|format(summary.delta) }}</span></div></a>
+ <a class="kpi {% if summary.pending_review %}low{% endif %}" href="/review"><div class="v">{{ summary.pending_review }}</div><div class="l">待复核</div></a>
+ <a class="kpi" href="/funnel"><div class="v">{{ summary.open_cases }}</div><div class="l">在办案例</div></a>
+ <a class="kpi fault" href="/trends"><div class="v">{{ summary.lost_yuan|num(0) }}<small>元</small></div><div class="l">未修复损失</div></a>
+ <a class="kpi low" href="/workorders"><div class="v">{{ summary.draft_workorders }}</div><div class="l">待确认工单</div></a>
+ <a class="kpi {% if summary.alerts %}low{% endif %}" href="/ops"><div class="v">{{ summary.alerts }}</div><div class="l">未处理告警</div></a>
 </div>
 
 <section class="panel"><h2>看板目录<span class="hint">每张卡是一个问题，点进去看全部细节</span></h2>

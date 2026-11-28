@@ -232,7 +232,7 @@ def quality_router(store, settings, render):
 QUALITY_TEMPLATES = {"interval_quality.html": r"""{% extends "base.html" %}
 {% set active='interval_quality' %}{% block title %}数据质量与验收{% endblock %}{% block body %}
 {% macro percent(x) %}{{ '%.1f%%'|format(x*100) if x is not none else '—' }}{% endmacro %}
-<div class="top"><h1>数据质量与验收</h1><span class="sub">采集完整率 / 冻结 / 多源不一致 / 对时超差，按站与通道排名；只统计已完成日</span><div class="right"></div></div>
+<div class="top"><h1>数据质量与验收</h1><span class="sub">采集完整率 / 冻结 / 多源不一致 / 对时超差，按站与通道排名；只统计已完成日</span><div class="right"><a class="btn sm" href="/intervals">周期事件</a><a class="btn sm" href="/ops">运维看板</a></div></div>
 <form class="filters" method="get" action="/interval-quality">
  <label class="field">统计月份<input type="month" name="month" value="{{ report.month }}" required></label>
  <label class="field">电站<select name="station"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if report.station==s.station_id %}selected{% endif %}>{{s.name or s.station_id}}</option>{% endfor %}</select></label>
