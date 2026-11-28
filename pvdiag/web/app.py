@@ -180,32 +180,9 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(dict.fromkeys(hosts)))
 
     # ------------------------------------------------------------------ 网关
-    @app.middleware("http")
-    async def gateway(request: Request, call_next):
-        path = request.url.path
-        # 1) 跨站写操作拦截（未启用口令时的 CSRF 兜底）
-        if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
-            return PlainTextResponse("403 已拒绝：跨站写操作（Origin 与本站不一致）", status_code=403)
-        # 2) 可选口令：未登录一律先登录（API 直接 401，避免把 HTML 登录页喂给下游）
-        ident = auth.identity(request)
-        role = ident[0] if ident else None
-        if role == "viewer" and request.method not in ("GET", "HEAD", "OPTIONS"):
-            if path.startswith("/api"):
-                return JSONResponse({"error": "readonly", "hint": "只读账号不能执行写操作"}, status_code=403)
-            return PlainTextResponse("403 只读账号不能执行该操作（复核/派单/改开关需要管理员口令）", status_code=403)
-        if role is None and path not in _NO_AUTH:
-            if path.startswith("/api"):
-                return JSONResponse({"error": "unauthorized", "hint": "先登录控制台获取 pv_auth cookie"}, status_code=401)
-            return RedirectResponse(f"/login?next={path}", status_code=303)
-        token = _ROLE.set(role or "guest")
-        actor_token = _ACTOR.set(ident[1] if ident else "")
-        try:
-            response = await call_next(request)
-        finally:
-            _ROLE.reset(token)
-            _ACTOR.reset(actor_token)
+    def _harden(response):
+        """安全响应头统一在这里加：错误/重定向响应也要有（否则漏掉的就是最常见的那几类页）。"""
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        # CSP：页面全部内联样式/脚本（无外部 CDN），所以放行 inline，但禁止外链与第三方嵌套。
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
@@ -214,6 +191,32 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         return response
+
+    @app.middleware("http")
+    async def gateway(request: Request, call_next):
+        path = request.url.path
+        # 1) 跨站写操作拦截（未启用口令时的 CSRF 兜底）
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
+            return _harden(PlainTextResponse("403 已拒绝：跨站写操作（Origin 与本站不一致）", status_code=403))
+        # 2) 可选口令：未登录一律先登录（API 直接 401，避免把 HTML 登录页喂给下游）
+        ident = auth.identity(request)
+        role = ident[0] if ident else None
+        if role == "viewer" and request.method not in ("GET", "HEAD", "OPTIONS"):
+            if path.startswith("/api"):
+                return _harden(JSONResponse({"error": "readonly", "hint": "只读账号不能执行写操作"}, status_code=403))
+            return _harden(PlainTextResponse("403 只读账号不能执行该操作（复核/派单/改开关需要管理员口令）", status_code=403))
+        if role is None and path not in _NO_AUTH:
+            if path.startswith("/api"):
+                return _harden(JSONResponse({"error": "unauthorized", "hint": "先登录控制台获取 pv_auth cookie"}, status_code=401))
+            return _harden(RedirectResponse(f"/login?next={path}", status_code=303))
+        token = _ROLE.set(role or "guest")
+        actor_token = _ACTOR.set(ident[1] if ident else "")
+        try:
+            response = await call_next(request)
+        finally:
+            _ROLE.reset(token)
+            _ACTOR.reset(actor_token)
+        return _harden(response)
 
     def alert_page(code: int, title: str, detail: str) -> HTMLResponse:
         """独立的错误页也套全站字号刻度，别让浏览器默认 h1 大小跳出来。"""
