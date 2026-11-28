@@ -433,7 +433,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             "SELECT COUNT(*) FROM suspects WHERE status IN ('open','reviewing','confirmed','dispatched')") or 0)
         lost_yuan = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE quantified=1") or 0)
         draft_wo = int(store.scalar("SELECT COUNT(*) FROM workorders WHERE status IN ('draft','reopened')") or 0)
-        open_alerts = int(store.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") or 0)
+        open_alerts = store.open_alert_problems()
         jobs = store.job_counts()
         health_last = store.scalar("SELECT MAX(run_date) FROM health_checks")
         doctor = {"ok": 0, "warn": 0, "fail": 0}
@@ -503,6 +503,18 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
              "desc": "当日巡检报告：嫌疑/损失/工单/交叉对比，可导出 Excel",
              "value": report_dates[0][5:] if report_dates else "—"},
         ]
+        # 首页卡片按"定位 → 处置 → 系统"分组，避免 16 张卡平铺难扫读
+        group_of = {
+            "运行总览": "① 概览与定位", "组串热力图": "① 概览与定位", "趋势看板": "① 概览与定位",
+            "站点矩阵": "① 概览与定位", "月度日历": "① 概览与定位", "事件时间轴": "① 概览与定位",
+            "闭环漏斗": "② 处置与质量", "处置效率": "② 处置与质量", "复核队列": "② 处置与质量",
+            "工单": "② 处置与质量", "周期事件": "② 处置与质量", "数据质量": "② 处置与质量",
+            "系统自检": "③ 系统与报告", "运维看板": "③ 系统与报告", "自主运行": "③ 系统与报告",
+            "每日报告": "③ 系统与报告",
+        }
+        for b in boards:
+            b["group"] = group_of.get(b["title"], "")
+        boards.sort(key=lambda b: b["group"])
         summary = {"new_today": today_new, "delta": today_new - prev_new,
                    "pending_review": pending, "open_cases": open_cases,
                    "lost_yuan": round(lost_yuan, 1), "draft_workorders": draft_wo,
@@ -953,7 +965,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         lost = float(store.scalar("SELECT SUM(lost_yuan) FROM loss_ledger WHERE quantified=1") or 0)
         lines += ["# HELP pvdiag_loss_yuan 累计未修复损失（元）", "# TYPE pvdiag_loss_yuan gauge",
                   f"pvdiag_loss_yuan {lost:.1f}"]
-        alerts = int(store.scalar("SELECT COUNT(*) FROM alerts WHERE resolved=0") or 0)
+        alerts = store.open_alert_problems()
         lines += ["# HELP pvdiag_open_alerts 未处理告警数", "# TYPE pvdiag_open_alerts gauge",
                   f"pvdiag_open_alerts {alerts}"]
         counts = store.job_counts()

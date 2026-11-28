@@ -81,6 +81,8 @@ html.onb-off .onb{display:none}
 .boothub-item:hover{border-color:var(--acc);text-decoration:none}
 .boothub-title{display:flex;align-items:center;gap:var(--sp-3);font-weight:600;color:var(--ink);margin-bottom:var(--sp-1)}
 .boothub-desc{font-size:var(--fs-xs);color:var(--muted);line-height:1.6}
+.boothub-cap{grid-column:1/-1;font-size:var(--fs-xs);color:var(--muted);font-weight:600;letter-spacing:.04em;
+  margin:var(--sp-3) 0 calc(var(--sp-2) * -1);text-transform:none}
 .tight{margin:0}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
@@ -238,14 +240,13 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
 <nav class="side" aria-label="主导航">
   <div class="brand"><span class="logo">☀</span><span>pvdiag<br><span class="small muted" style="font-weight:500">组串诊断控制台</span></span></div>
   <div class="navcap">概览</div>
-  <a class="item {% if active=='overview' %}on{% endif %}"{% if active=='overview' %} aria-current="page"{% endif %} href="/overview">运行总览</a>
   <a class="item {% if active=='index' %}on{% endif %}"{% if active=='index' %} aria-current="page"{% endif %} href="/">看板总览</a>
+  <a class="item {% if active=='overview' %}on{% endif %}"{% if active=='overview' %} aria-current="page"{% endif %} href="/overview">运行总览</a>
   <a class="item {% if active=='strings' %}on{% endif %}"{% if active=='strings' %} aria-current="page"{% endif %} href="/strings">组串热力图</a>
   <a class="item {% if active=='calendar' %}on{% endif %}"{% if active=='calendar' %} aria-current="page"{% endif %} href="/calendar">月度日历</a>
   <a class="item {% if active=='timeline' %}on{% endif %}"{% if active=='timeline' %} aria-current="page"{% endif %} href="/timeline">事件时间轴</a>
   <a class="item {% if active=='stations' %}on{% endif %}"{% if active=='stations' %} aria-current="page"{% endif %} href="/stations">站点矩阵</a>
   <a class="item {% if active=='trends' %}on{% endif %}"{% if active=='trends' %} aria-current="page"{% endif %} href="/trends">趋势看板</a>
-  <a class="item {% if active=='workload' %}on{% endif %}"{% if active=='workload' %} aria-current="page"{% endif %} href="/workload">处置效率</a>
   <div class="navcap">事件与质量</div>
   <a class="item {% if active=='intervals' %}on{% endif %}"{% if active=='intervals' %} aria-current="page"{% endif %} href="/intervals">15 分钟事件</a>
   <a class="item {% if active=='interval_quality' %}on{% endif %}"{% if active=='interval_quality' %} aria-current="page"{% endif %} href="/interval-quality">采集质量与验收</a>
@@ -253,6 +254,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <a class="item {% if active=='review' %}on{% endif %}"{% if active=='review' %} aria-current="page"{% endif %} href="/review">复核队列 <span class="cnt {% if pending_n %}hot{% endif %}">{{ pending_n }}</span></a>
   <a class="item {% if active=='wo' %}on{% endif %}"{% if active=='wo' %} aria-current="page"{% endif %} href="/workorders">工单 <span class="cnt">{{ draft_n }}</span></a>
   <a class="item {% if active=='funnel' %}on{% endif %}"{% if active=='funnel' %} aria-current="page"{% endif %} href="/funnel">闭环漏斗</a>
+  <a class="item {% if active=='workload' %}on{% endif %}"{% if active=='workload' %} aria-current="page"{% endif %} href="/workload">处置效率</a>
   <div class="navcap">报告</div>
   <a class="item {% if active=='report' %}on{% endif %}"{% if active=='report' %} aria-current="page"{% endif %} href="/reports">每日报告</a>
   <div class="navcap">系统</div>
@@ -284,7 +286,9 @@ INDEX = r"""{% extends "base.html" %}{% set active='index' %}{% block title %}�
 
 <section class="panel"><h2>看板目录<span class="hint">每张卡是一个问题，点进去看全部细节</span></h2>
  <div class="boothub">
+ {% set ns = namespace(group='') %}
  {% for b in boards %}
+ {% if b.group and b.group != ns.group %}<div class="boothub-cap">{{ b.group }}</div>{% set ns.group = b.group %}{% endif %}
  <a class="boothub-item" href="{{ b.href }}">
   <div class="boothub-title">{{ b.title }}{% if b.value is not none %}<span class="chip {% if b.tone %}{{ b.tone }}{% endif %}">{{ b.value }}{{ b.unit or '' }}</span>{% endif %}</div>
   <div class="boothub-desc">{{ b.desc }}</div>

@@ -99,8 +99,18 @@ def boards_router(store, settings, render):
         from datetime import datetime as _dt, timedelta as _td
         counts = store.job_counts()
         jobs = store.recent_jobs(limit=12).to_dict("records") if not store.recent_jobs(limit=1).empty else []
-        alerts = store.query("SELECT run_date, level, source, message FROM alerts WHERE resolved=0 "
-                             "ORDER BY alert_id DESC LIMIT 12").to_dict("records")
+        # 同一个问题会因重试不断新增（消息里带"连续第 N 次"）：按 来源+前 32 字符 折叠，只留最新一条
+        raw_alerts = store.query("SELECT run_date, level, source, message FROM alerts WHERE resolved=0 "
+                                 "ORDER BY alert_id DESC LIMIT 120").to_dict("records")
+        alerts, seen_keys = [], set()
+        for a in raw_alerts:
+            key = (a["source"], str(a["message"])[:32])
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            alerts.append(a)
+            if len(alerts) >= 8:
+                break
         audits = store.recent_audit(limit=12).to_dict("records")
         since = (_dt.now() - _td(days=7)).isoformat()
         audits_7d = int(store.scalar("SELECT COUNT(*) FROM audit_log WHERE at>=?", (since,)) or 0)
@@ -155,7 +165,7 @@ def boards_router(store, settings, render):
         except Exception:
             pass
         kpi = {"failed_jobs": int(counts.get("failed", 0)), "pending_jobs": int(counts.get("pending", 0)),
-               "open_alerts": int(len(alerts)), "audits_7d": audits_7d, "muted": muted,
+               "open_alerts": store.open_alert_problems(), "audits_7d": audits_7d, "muted": muted,
                "doctor_ok": doctor["ok"], "doctor_warn": doctor["warn"], "doctor_fail": doctor["fail"]}
         return render("ops.html", kpi=kpi, jobs=jobs, alerts=alerts, audits=audits, runs=runs, demo=demo)
 
@@ -456,7 +466,6 @@ OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title
  <div class="kpi"><div class="v">{{ kpi.audits_7d }}</div><div class="l">近 7 天操作</div></div>
  <div class="kpi {% if kpi.muted %}low{% endif %}"><div class="v">{{ kpi.muted }}</div><div class="l">生效中的静默开关</div></div>
  <div class="kpi {% if kpi.doctor_fail %}fault{% elif kpi.doctor_warn %}low{% endif %}"><div class="v">{{ kpi.doctor_ok }}/{{ kpi.doctor_warn }}/{{ kpi.doctor_fail }}</div><div class="l">自检 正常/提醒/失败</div></div>
- <div class="kpi {% if demo.stale %}low{% endif %}"><div class="v">{% if demo.minutes is not none %}{{ demo.minutes }}<small>分</small>{% else %}—{% endif %}</div><div class="l">公网快照：{% if demo.commit %}commit {{ demo.commit }}{% else %}未同步{% endif %}</div></div>
 </div>
 
 <section class="panel"><h2>最近巡检</h2>
@@ -473,15 +482,15 @@ OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title
   {% for j in jobs %}<tr><td class="num">{{ j.job_id }}</td><td>{{ j.kind }}</td>
    <td><span class="chip {% if j.status=='failed' %}bad{% elif j.status=='done' %}ok{% elif j.status=='running' %}info{% else %}warn{% endif %}">{{ j.status }}</span></td>
    <td class="num">{{ j.attempts }}/{{ j.max_attempts }}</td><td class="small">{{ j.run_after }}</td>
-   <td class="small muted">{{ j.last_error or '' }}</td></tr>
+   <td class="small muted">{{ (j.last_error or '')|string|truncate(34) }}</td></tr>
   {% else %}<tr><td colspan="6"><p class="empty">队列为空</p></td></tr>{% endfor %}
   </tbody></table>
  </div>
- <div class="panel table-panel"><h2>未处理告警<span class="hint">同类只在看板折叠，这里按时间列最近 12 条</span></h2>
+ <div class="panel table-panel"><h2>未处理告警<span class="hint">最近 12 条</span></h2>
   <table><thead><tr><th>日期</th><th>来源</th><th>级别</th><th>消息</th></tr></thead><tbody>
   {% for a in alerts %}<tr><td class="small">{{ a.run_date }}</td><td>{{ a.source }}</td>
    <td><span class="chip {% if a.level=='error' %}bad{% elif a.level=='warn' %}warn{% else %}info{% endif %}">{{ a.level }}</span></td>
-   <td class="small">{{ a.message }}</td></tr>
+   <td class="small">{{ a.message|string|truncate(72) }}</td></tr>
   {% else %}<tr><td colspan="4"><p class="empty">没有未处理告警</p></td></tr>{% endfor %}
   </tbody></table>
  </div>

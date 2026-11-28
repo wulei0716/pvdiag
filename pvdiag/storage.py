@@ -524,6 +524,14 @@ class Store:
             cur = conn.execute("DELETE FROM audit_log WHERE substr(at,1,10)<?", (cutoff,))
             return int(cur.rowcount or 0)
 
+    def open_alert_problems(self) -> int:
+        """未处理告警按"问题"计数：同一来源+同段前缀算一个问题（重试/连续第 N 次不重复算）。"""
+        try:
+            return int(self.scalar(
+                "SELECT COUNT(DISTINCT source || '|' || substr(message,1,32)) FROM alerts WHERE resolved=0") or 0)
+        except Exception:
+            return 0
+
     def resolve_stale_source_alerts(self, source: str, days: int = 1) -> int:
         """把某个来源的陈旧未处理告警折叠掉（如 ingest：数据新鲜度已由巡检守护，历史失败不必常驻看板）。"""
         from .clock import today as _today
