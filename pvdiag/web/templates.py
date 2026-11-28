@@ -244,7 +244,6 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <a class="item {% if active=='calendar' %}on{% endif %}"{% if active=='calendar' %} aria-current="page"{% endif %} href="/calendar">月度日历</a>
   <a class="item {% if active=='timeline' %}on{% endif %}"{% if active=='timeline' %} aria-current="page"{% endif %} href="/timeline">事件时间轴</a>
   <a class="item {% if active=='stations' %}on{% endif %}"{% if active=='stations' %} aria-current="page"{% endif %} href="/stations">站点矩阵</a>
-  <a class="item {% if active=='monthly' %}on{% endif %}"{% if active=='monthly' %} aria-current="page"{% endif %} href="/monthly">月度看板</a>
   <a class="item {% if active=='trends' %}on{% endif %}"{% if active=='trends' %} aria-current="page"{% endif %} href="/trends">趋势看板</a>
   <a class="item {% if active=='workload' %}on{% endif %}"{% if active=='workload' %} aria-current="page"{% endif %} href="/workload">处置效率</a>
   <div class="navcap">事件与质量</div>
@@ -256,12 +255,9 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:var(--sp-2) 14px;ma
   <a class="item {% if active=='funnel' %}on{% endif %}"{% if active=='funnel' %} aria-current="page"{% endif %} href="/funnel">闭环漏斗</a>
   <div class="navcap">报告</div>
   <a class="item {% if active=='report' %}on{% endif %}"{% if active=='report' %} aria-current="page"{% endif %} href="/reports">每日报告</a>
-  <a class="item {% if active=='interval_reports' %}on{% endif %}"{% if active=='interval_reports' %} aria-current="page"{% endif %} href="/interval-reports">周期简报</a>
   <div class="navcap">系统</div>
   <a class="item {% if active=='autonomy' %}on{% endif %}"{% if active=='autonomy' %} aria-current="page"{% endif %} href="/autonomy">自主运行</a>
   <a class="item {% if active=='ops' %}on{% endif %}"{% if active=='ops' %} aria-current="page"{% endif %} href="/ops">运维看板</a>
-  <a class="item {% if active=='users' %}on{% endif %}"{% if active=='users' %} aria-current="page"{% endif %} href="/admin/users">账户管理</a>
-  <a class="item {% if active=='audit' %}on{% endif %}"{% if active=='audit' %} aria-current="page"{% endif %} href="/audit">操作审计</a>
   <a class="item {% if active=='health' %}on{% endif %}"{% if active=='health' %} aria-current="page"{% endif %} href="/health">系统自检</a>
   <div class="foot">最近巡检日 {{ latest or '—' }}<br>{{ now }}
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>

@@ -52,7 +52,6 @@ def _routes(settings: Settings) -> List[Tuple[str, str]]:
         ("/intervals", "intervals.html"),
         ("/interval-quality", "interval-quality.html"),
         ("/stations", "stations.html"),
-        ("/monthly", "monthly.html"),
         ("/trends", "trends.html"),
         ("/workload", "workload.html"),
         ("/autonomy", "autonomy.html"),

@@ -12,10 +12,10 @@ from pvdiag.config import Settings
 from pvdiag.web.app import create_app
 
 PAGES = ["/", "/strings", "/review", "/workorders", "/calendar", "/timeline", "/intervals",
-         "/interval-quality", "/overview", "/funnel", "/health", "/audit", "/ops", "/admin/users", "/stations", "/monthly",
+         "/interval-quality", "/overview", "/funnel", "/health", "/audit", "/ops", "/admin/users", "/stations",
          "/trends", "/workload"]
 FILTER_PAGES = ["/strings", "/review", "/workorders", "/calendar", "/timeline", "/intervals",
-                "/interval-quality", "/monthly", "/trends"]
+                "/interval-quality", "/trends"]
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +109,7 @@ def test_sidebar_scrolls_when_items_overflow(client):
     assert "nav.side{position:static;height:auto" in css
 
 
-MOBILE_PAGES = PAGES + ["/monthly", "/trends", "/workload", "/stations"]
+MOBILE_PAGES = PAGES + ["/trends", "/workload", "/stations"]
 
 
 @pytest.mark.parametrize("path", MOBILE_PAGES)

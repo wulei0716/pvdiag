@@ -27,7 +27,7 @@ HEADERS = ("电站ID", "区域（空为全站）", "责任人", "企微环境变
 ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,119}")
 
 INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %}周期事件{% endblock %}{% block body %}
-<div class="top"><h1>周期事件</h1><span class="sub">15 分钟粒度：槽内掉零、电压偏差、MPPT 失衡、冻结等；按严重度与时间排序</span><div class="right"><a class="btn sm" href="/interval-quality">采集质量</a><a class="btn sm" href="/intervals/contacts">责任矩阵与静默</a></div></div>
+<div class="top"><h1>周期事件</h1><span class="sub">15 分钟粒度：槽内掉零、电压偏差、MPPT 失衡、冻结等；按严重度与时间排序</span><div class="right"><a class="btn sm" href="/interval-quality">采集质量</a><a class="btn sm" href="/intervals/contacts">责任矩阵与静默</a><a class="btn sm" href="/interval-reports">周期简报</a></div></div>
 <form class="filters" method="get" action="/intervals">
  <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{s.name}}</option>{% endfor %}</select></label>
  <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部</option>{% for k,v in states.items() %}<option value="{{k}}" {% if status==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>

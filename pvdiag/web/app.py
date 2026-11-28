@@ -457,8 +457,6 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             slo_status, slo_detail = _slo_check(settings, store)
         except Exception:
             slo_status, slo_detail = "ok", "未启用"
-        audits_7d = int(store.scalar("SELECT COUNT(*) FROM audit_log WHERE at>=?",
-                                     ((date.today() - timedelta(days=7)).isoformat(),)) or 0)
         report_dates = sorted((x.name for x in settings.reports_dir.iterdir() if (x / "report.json").exists()),
                               reverse=True) if settings.reports_dir.exists() else []
         gate = store.get_state("dispatch:gate") or {}
@@ -476,8 +474,6 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
              "value": n_strings, "unit": " 串", "tone": "info"},
             {"title": "趋势看板", "href": "/trends", "desc": "近 30 天新增 vs 关闭、损失走势、6 个月案例",
              "value": today_new, "unit": " 今日"},
-            {"title": "月度看板", "href": "/monthly", "desc": f"{month} 新增/关闭/损失/挽回与各站对比",
-             "value": month_cases, "unit": " 本月"},
             {"title": "站点矩阵", "href": "/stations", "desc": "各站数据新鲜度、欠损、采集到位、卡单、确认率",
              "value": n_stations, "unit": " 站"},
             {"title": "闭环漏斗", "href": "/funnel", "desc": "发现→复核→派单→完工→复查，卡在哪一层",
@@ -496,7 +492,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
              "value": pending, "unit": " 条"},
             {"title": "工单", "href": "/workorders", "desc": "草稿→派发→完工→复查，超期自动升级",
              "value": draft_wo, "unit": " 待确认"},
-            {"title": "系统自检", "href": "/health", "desc": "每天 25 项检查、连续无失败天数、失败排名",
+            {"title": "系统自检", "href": "/health", "desc": "每天 27 项自检、连续无失败天数、失败排名",
              "value": f"{doctor['ok']}✓{doctor['warn']}⚠{doctor['fail']}✖"},
             {"title": "运维看板", "href": "/ops", "desc": "作业队列、告警、操作、自检、最近巡检一屏",
              "value": f"{jobs.get('pending', 0)} 待跑", "unit": "",
@@ -506,8 +502,6 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             {"title": "每日报告", "href": f"/report/{report_dates[0]}" if report_dates else "#",
              "desc": "当日巡检报告：嫌疑/损失/工单/交叉对比，可导出 Excel",
              "value": report_dates[0][5:] if report_dates else "—"},
-            {"title": "操作审计", "href": "/audit", "desc": "谁在什么时候确认/派单/改开关，可按人查",
-             "value": audits_7d, "unit": " 条/7天"},
         ]
         summary = {"new_today": today_new, "delta": today_new - prev_new,
                    "pending_review": pending, "open_cases": open_cases,

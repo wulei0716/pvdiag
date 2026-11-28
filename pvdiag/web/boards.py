@@ -10,7 +10,7 @@ from typing import Dict, List
 
 import pandas as pd
 from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .svgchart import bar_chart, hbar_chart, line_chart
 
@@ -226,90 +226,10 @@ def boards_router(store, settings, render):
                "overdue": sum(r["overdue"] for r in rows)}
         return render("stations.html", rows=rows, kpi=kpi, stale_days=stale_days)
 
-    @router.get("/monthly", response_class=HTMLResponse)
-    def monthly(month: str = "", station: str = ""):
-        """月度看板：一个月的"发现 / 修复 / 损失 / 挽回"四件事，按站可下钻。"""
-        today = date.today()
-        def _last_months(n: int = 12):
-            cur = today.replace(day=1)
-            out = []
-            for _ in range(n):
-                out.append(cur.strftime("%Y-%m"))
-                cur = (cur - timedelta(days=1)).replace(day=1)
-            return list(reversed(out))
-
-        months = _last_months(12)
-        default_month = today.strftime("%Y-%m")
-        month = month if month in months else (default_month if default_month in months else months[-1])
-        start, end = _month_range(month)
-        stations = store.query("SELECT station_id, name FROM stations ORDER BY name, station_id").to_dict("records")
-        scope_sql = " AND station_id=?" if station else ""
-        scope_arg = (station,) if station else ()
-
-        new_rows = store.query(
-            "SELECT station_id, COUNT(*) n FROM suspects WHERE date>=? AND date<?" + scope_sql + " GROUP BY station_id",
-            (start, end) + scope_arg)
-        closed_rows = store.query(
-            "SELECT station_id, COUNT(*) n FROM workorders WHERE closed_at>=? AND closed_at<? "
-            "AND status IN ('done','verified')" + scope_sql + " GROUP BY station_id", (start, end) + scope_arg)
-        loss_rows = store.query(
-            "SELECT s.station_id, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
-            "WHERE l.quantified=1 AND l.date>=? AND l.date<?" + (" AND s.station_id=?" if station else "") +
-            " GROUP BY s.station_id", (start, end) + scope_arg)
-        recovered = float(store.scalar(
-            "SELECT SUM(loss_yuan_total) FROM workorders WHERE status='verified' AND closed_at>=? AND closed_at<?"
-            + scope_sql, (start, end) + scope_arg) or 0)
-        review_rows = store.query(
-            "SELECT s.station_id, r.decision FROM reviews r JOIN suspects s ON s.suspect_id=r.suspect_id "
-            "WHERE substr(r.reviewed_at,1,10)>=? AND substr(r.reviewed_at,1,10)<?" + (" AND s.station_id=?" if station else ""),
-            (start, end) + scope_arg)
-
-        new_map = dict(zip(new_rows["station_id"], new_rows["n"])) if not new_rows.empty else {}
-        closed_map = dict(zip(closed_rows["station_id"], closed_rows["n"])) if not closed_rows.empty else {}
-        loss_map = dict(zip(loss_rows["station_id"], loss_rows["v"])) if not loss_rows.empty else {}
-        conf_map = {}
-        if not review_rows.empty:
-            ok = review_rows.assign(ok=review_rows["decision"].isin(["confirm", "modify"])).groupby("station_id")["ok"]
-            conf_map = ok.mean().to_dict()
-
-        by_station = []
-        for row in stations:
-            sid = row["station_id"]
-            if station and sid != station:
-                continue
-            by_station.append({"name": row.get("name") or sid, "station_id": sid,
-                               "new_cases": int(new_map.get(sid, 0)),
-                               "closed_wo": int(closed_map.get(sid, 0)),
-                               "lost_yuan": round(float(loss_map.get(sid, 0) or 0), 1),
-                               "confirm_rate": conf_map.get(sid)})
-        by_station.sort(key=lambda x: -x["lost_yuan"])
-
-        days, d = [], date.fromisoformat(start)
-        while d.isoformat() < end:
-            days.append(d.isoformat())
-            d += timedelta(days=1)
-        loss_day = store.query(
-            "SELECT l.date d, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
-            "WHERE l.quantified=1 AND l.date>=? AND l.date<?" + (" AND s.station_id=?" if station else "") +
-            " GROUP BY l.date", (start, end) + scope_arg)
-        loss_day_map = dict(zip(loss_day["d"], loss_day["v"])) if not loss_day.empty else {}
-        chart_loss = line_chart([x[8:] for x in days],
-                                [{"label": "元", "data": [round(float(loss_day_map.get(x, 0)), 1) for x in days]}],
-                                "", "元", width=560)
-        chart_station = hbar_chart([{"label": r["name"], "value": r["new_cases"],
-                                      "href": f"/monthly?month={month}&station={r['station_id']}"}
-                                     for r in sorted(by_station, key=lambda x: -x["new_cases"]) if r["new_cases"]],
-                                    unit=" 个", href_key="href") if any(r["new_cases"] for r in by_station) \
-            else '<p class="empty">本月没有新增案例</p>'
-
-        new_total = sum(int(v) for v in new_map.values())
-        reviewed = len(review_rows)
-        kpi = {"new_cases": new_total, "closed_wo": sum(int(v) for v in closed_map.values()),
-               "lost_yuan": round(sum(float(v or 0) for v in loss_map.values()), 1),
-               "recovered_yuan": round(recovered, 1),
-               "confirm_rate": float(review_rows["decision"].isin(["confirm", "modify"]).mean()) if reviewed else None}
-        return render("monthly.html", month=month, months=months, station=station, stations=stations, kpi=kpi,
-                      by_station=by_station, chart_loss=chart_loss, chart_station=chart_station)
+    @router.get("/monthly")
+    def monthly_merged(month: str = "", station: str = ""):
+        """月度看板已并入趋势看板（页面过多过散）；旧链接直接跳转，保留外部书签可用。"""
+        return RedirectResponse("/trends", status_code=303)
 
     @router.get("/trends", response_class=HTMLResponse)
     def trends(days: int = 30):
@@ -458,7 +378,7 @@ settings_cn = {"draft": "草稿", "sent": "已派发", "done": "待复查", "ver
                "reopened": "重开", "closed": "已关闭"}
 
 
-MONTHLY_TEMPLATE = r"""{% extends "base.html" %}{% set active='monthly' %}{% block title %}月度看板{% endblock %}{% block body %}
+MONTHLY_TEMPLATE_REMOVED = r"""{% extends "base.html" %}{% set active='monthly' %}{% block title %}月度看板{% endblock %}{% block body %}
 <div class="top"><h1>月度看板</h1><span class="sub">{{ month }} · 这个月发现了多少、修好多少、还剩多少钱没回来</span>
  <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 <form class="filters" method="get" action="/monthly">
@@ -488,7 +408,6 @@ MONTHLY_TEMPLATE = r"""{% extends "base.html" %}{% set active='monthly' %}{% blo
 </section>
 {% endblock %}"""
 
-BOARDS_TEMPLATES["monthly.html"] = MONTHLY_TEMPLATE
 
 
 def _month_range(month: str):
@@ -532,7 +451,7 @@ BOARDS_TEMPLATES["stations.html"] = STATIONS_TEMPLATE
 
 OPS_TEMPLATE = r"""{% extends "base.html" %}{% set active='ops' %}{% block title %}运维看板{% endblock %}{% block body %}
 <div class="top"><h1>运维看板</h1><span class="sub">系统本身在不在干活：队列有没有卡住、告警有没有冒出来、谁在动配置</span>
- <div class="right"><form class="inline no-print" method="post" action="/jobs/run"><button class="btn sm">立即处理作业</button></form><a class="btn sm no-print" href="/api/metrics">Prometheus 指标</a><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+ <div class="right"><form class="inline no-print" method="post" action="/jobs/run"><button class="btn sm">立即处理作业</button></form><a class="btn sm no-print" href="/audit">操作审计</a><a class="btn sm no-print" href="/admin/users">账户管理</a><a class="btn sm no-print" href="/api/metrics">指标</a><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
 
 <div class="kpis">
  <div class="kpi {% if kpi.failed_jobs %}fault{% endif %}"><div class="v">{{ kpi.failed_jobs }}</div><div class="l">失败作业</div></div>

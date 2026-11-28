@@ -203,32 +203,9 @@ def quality_report(store, settings, *, month=None, station="", now=None):
     for r in daily:
         r["label"] = DAILY_LABELS.get(r["metric"], r["metric"])
 
-    # 近 14 天周期事件密度（把"数据质量"与"事件"两个视角连起来：质量差的时候事件会变多）
-    # 单开一个连接：上面的 with closing(...) 已经结束，复用 db 会 "Cannot operate on a closed database"。
-    today = (now or datetime.now()).date()
-    days = [(today - timedelta(days=13 - k)).isoformat() for k in range(14)]
-    ev_map, kind_rows = {}, []
-    with closing(sqlite3.connect(str(store.db_path))) as ev_db:
-        ev_db.row_factory = sqlite3.Row
-        ev_db.execute("BEGIN")
-        args = (days[0], station) if station else (days[0],)
-        ev_rows = ev_db.execute(
-            "SELECT substr(opened_at,1,10) d, COUNT(*) n FROM interval_events WHERE withdrawn=0 "
-            "AND substr(opened_at,1,10)>=?" + (" AND station_id=?" if station else "") + " GROUP BY d",
-            args).fetchall()
-        ev_map = {r[0]: int(r[1]) for r in ev_rows}
-        kind_rows = ev_db.execute(
-            "SELECT kind, COUNT(*) n FROM interval_events WHERE withdrawn=0 AND substr(opened_at,1,10)>=?"
-            + (" AND station_id=?" if station else "") + " GROUP BY kind ORDER BY n DESC LIMIT 8",
-            args).fetchall()
-    chart_events = line_chart([x[5:] for x in days], [{"label": "事件", "data": [ev_map.get(x, 0) for x in days]}],
-                              "近 14 天周期事件（件/天）", "件", label_every=2)
-    chart_kinds = hbar_chart([{"label": r[0], "value": int(r[1])} for r in kind_rows], unit=" 件") \
-        if kind_rows else '<p class="empty">近 14 天没有周期事件</p>'
-
     return dict(month=month, station=station, stations=availability, totals=total, maintenance=health,
                 rankings=rankings, daily=daily, metrics=metrics,
-                event_chart=chart_events, kind_chart=chart_kinds, event_total=sum(ev_map.values()))
+                )
 
 
 def quality_router(store, settings, render):
@@ -281,8 +258,6 @@ QUALITY_TEMPLATES = {"interval_quality.html": r"""{% extends "base.html" %}
 <thead><tr><th>电站</th><th>逆变器 / 通道</th><th>截至</th><th>三天最低有效率</th></tr></thead><tbody>
 {% for r in report.maintenance %}<tr><td>{{r.station_id}}</td><td>{{r.inverter_id}} / {{r.string_id}}</td><td>{{r.last_day}}</td><td>{{percent(r.worst_rate)}}</td></tr>{% endfor %}</tbody></table></details>
 {% else %}<p class="empty">暂无符合连续三天条件的测点</p>{% endif %}</section>
-<section class="panel"><h2>近 14 天周期事件 <span class="hint">共 {{ report.event_total }} 件；数据质量差的时候事件通常同步变多</span></h2>
- <div class="grid cols-2">{{ report.event_chart | safe }}<div>{{ report.kind_chart | safe }}</div></div></section>
 
 <section class="panel"><h2>本月质量问题最多的测点 <span class="hint">按受影响的 15 分钟时槽数排名，各取前十</span></h2><div class="grid cols-2">
 {% for label,rows in report.rankings.items() %}<div><h3>{{label}}</h3>
