@@ -127,8 +127,10 @@ def export_site(settings: Settings, out_dir: Path) -> Dict[str, object]:
         html = html.replace("</style>", f"{DEMO_CSS}</style>", 1)
         html = html.replace("<main id=\"main\" tabindex=\"-1\">",
                             "<main id=\"main\" tabindex=\"-1\">" + BANNER.format(ts=ts), 1)
-        html = _anonymize(html, settings)
+        # 先改链接再脱敏：链接映射用的是真实站号（/station/SG-xxx → station-1.html），
+        # 先脱敏会把站号换成 DEMO-n，链接就映射不到了。
         html = _rewrite_links(html, mapping)
+        html = _anonymize(html, settings)
         (out_dir / name).write_text(html, encoding="utf-8")
         written.append(name)
 

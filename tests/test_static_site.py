@@ -45,3 +45,25 @@ def test_export_skips_pages_without_data(tmp_path):
     export_site(s, out)
     # 没有报告时 /report 不导出，但不应影响其它页面
     assert (out / "index.html").exists() and (out / "review.html").exists()
+
+
+def test_all_exported_links_are_relative_and_anonymized(tmp_path):
+    """下钻链接（/station/SG-xxx）必须也改成相对文件；脱敏后不能残留真实站号。"""
+    from datetime import date
+    s = _env(tmp_path)
+    from pvdiag.storage import Store
+    store = Store(s.db_path, s.samples_dir)
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,status) VALUES ('p1','SG-2081843-INV01-pv1','SG-2081843-INV01',"
+                  "'SG-2081843',?,'2026-11-20','string','B','遮挡',-0.06,3,'reviewing')", (date.today().isoformat(),))
+    store.execute("INSERT INTO loss_ledger (string_id,date,suspect_id,lost_kwh,lost_yuan,quantified) VALUES "
+                  "('SG-2081843-INV01-pv1',?,'p1',5,30,1)", (date.today().isoformat(),))
+    store.close()
+    out = tmp_path / "site"
+    export_site(s, out)
+    for f in out.glob("*.html"):
+        html = f.read_text(encoding="utf-8")
+        assert 'href="/station/' not in html, f
+        assert "SG-2081843" not in html, f
+    trends = (out / "trends.html").read_text(encoding="utf-8")
+    assert "station-1.html" in trends
