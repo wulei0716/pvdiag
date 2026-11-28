@@ -50,7 +50,7 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
     {{ chart_station_loss | safe }}</div>
 </section>
 
-<section class="grid cols-2" style="margin-top:var(--sp-7)">
+<section class="grid cols-2 section-gap">
   <div class="panel"><h2>近 8 周：复核确认率<span class="hint">确认率低 = 规则偏松，该收紧阈值</span></h2>
     {{ chart_confirm | safe }}</div>
   <div class="panel"><h2>最贵的 10 个案例<span class="hint">先修这些</span></h2>
@@ -59,7 +59,7 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
     {{ chart_cause | safe }}</div>
 </section>
 
-{% if risks %}<section class="panel" style="margin-top:var(--sp-7)"><h2>最先会出事的通道<span class="hint">近 30 个晴好天线性回归外推，只看趋势稳的</span></h2>
+{% if risks %}<section class="panel" class="section-gap"><h2>最先会出事的通道<span class="hint">近 30 个晴好天线性回归外推，只看趋势稳的</span></h2>
   <table><thead><tr><th>通道</th><th>风险</th><th>预计跌破</th><th>当前偏差</th><th>恶化速度</th><th>可信度</th></tr></thead><tbody>
   {% for r in risks %}<tr><td class="id">{{ r.string_id }}</td>
     <td><span class="chip {% if r.risk in ('已越限','高') %}warn{% else %}dim{% endif %}">{{ r.risk }}</span></td>
@@ -69,7 +69,7 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
     <td>{{ r.confidence }}</td></tr>{% endfor %}
   </tbody></table></section>{% endif %}
 
-<section class="grid cols-2" style="margin-top:var(--sp-7)">
+<section class="grid cols-2 section-gap">
   <div class="panel"><h2>数据与管道健康<span class="hint">技术视图：每站最后数据、连续失败、智能体状态</span></h2>
     <table><thead><tr><th>电站</th><th>最后数据</th><th>时延</th><th>状态</th><th>拉数失败</th></tr></thead><tbody>
     {% for s in stations_health %}<tr><td class="id"><a href="/station/{{ s.station_id }}">{{ s.station_id }}</a></td><td>{{ s.latest_feature or '—' }}</td>
@@ -77,12 +77,12 @@ OVERVIEW_TEMPLATE = r"""{% extends "base.html" %}{% set active='overview' %}{% b
       <td><span class="chip {% if s.fresh %}ok{% elif s.has_data %}warn{% else %}dim{% endif %}">{{ s.state }}</span></td>
       <td>{{ s.ingest_failures }}</td></tr>{% endfor %}
     </tbody></table>
-    <p class="small muted" style="margin-top:var(--sp-4)">智能体：{% for a in agents %}<span class="chip {% if a.status=='ok' %}ok{% elif a.status=='warn' %}warn{% else %}dim{% endif %}">{{ a.agent }}·{{ a.status }}</span> {% endfor %}</p>
+    <p class="small muted mt-4">智能体：{% for a in agents %}<span class="chip {% if a.status=='ok' %}ok{% elif a.status=='warn' %}warn{% else %}dim{% endif %}">{{ a.agent }}·{{ a.status }}</span> {% endfor %}</p>
     <p class="small muted">模型 {{ tech.model }} · 标注 {{ tech.labels }} 条 · 派单门控 {{ tech.gate_effective }}（配置 {{ tech.gate_mode }}）</p>
   </div>
   <div class="panel"><h2>这套系统怎么工作<span class="hint">一句话：同一时刻横向比、同类天气纵向比，异常才报</span></h2>
     {% for step in pipeline %}<div class="flow"><b>{{ step.n }}</b><div><div>{{ step.title }}</div><div class="small muted">{{ step.desc }}</div></div></div>{% endfor %}
-    <p class="small muted" style="margin-top:var(--sp-3)">判定口径：晴好天 11:30–13:30 同逆变器各串电流互比，偏离 ≥5% 且连续 2 个晴好天才判 B；
+    <p class="small muted" class="mt-3">判定口径：晴好天 11:30–13:30 同逆变器各串电流互比，偏离 ≥5% 且连续 2 个晴好天才判 B；
       阴影/积灰/朝向等用"曲线形状"和"晴天/阴天是否重现"区分；一切结论都能追到当日曲线与档案。</p>
   </div>
 </section>
@@ -335,9 +335,9 @@ CALENDAR_TEMPLATE = r"""{% extends "base.html" %}{% set active='calendar' %}{% b
 FUNNEL_TEMPLATE = r"""{% extends "base.html" %}{% set active='funnel' %}{% block title %}闭环漏斗{% endblock %}{% block body %}
 <div class="top"><h1>闭环漏斗</h1><span class="sub">近 {{ days }} 天：从发现到复查归零，卡在哪一层一眼看得见</span></div>
 <section class="panel">{{ funnel | safe }}
-  <p class="small muted" style="margin-top:var(--sp-4)">转化率低于 60% 的一层通常就是瓶颈：复核层低=通知/人手问题，派单层低=门控或路由问题，
+  <p class="small muted mt-4">转化率低于 60% 的一层通常就是瓶颈：复核层低=通知/人手问题，派单层低=门控或路由问题，
     完工层低=现场排期问题，复查层低=修了没修好。</p></section>
-<section class="grid cols-2" style="margin-top:var(--sp-7)">
+<section class="grid cols-2 section-gap">
   <div class="panel"><h2>各层中位停留<span class="hint">从上一层到这层用了多久</span></h2>
     <table><thead><tr><th>环节</th><th>中位天数</th><th>样本</th></tr></thead><tbody>
     {% for d in dwells %}<tr><td>{{ d.label }}</td><td class="num">{{ '%.1f' % d.days if d.days is not none else '—' }}</td><td class="num">{{ d.n }}</td></tr>{% endfor %}
@@ -450,8 +450,8 @@ TIMELINE_TEMPLATE = r"""{% extends "base.html" %}{% set active='timeline' %}{% b
       </div><div class="vtl-dur small muted">{{ r.duration_min }} 分</div></div>{% endfor %}
   </div></section>{% endif %}
 <section class="panel wide-timeline">{{ timeline | safe }}
-  <p class="small muted" style="margin-top:var(--sp-3)">每个横条 = 一条周期事件（从左到右是 0–24 点）；红=一级告警，橙=预警，绿=已恢复灰=已撤回。</p></section>
-{% if rows %}<section class="panel" style="margin-top:var(--sp-7)"><h2>事件明细</h2>
+  <p class="small muted" class="mt-3">每个横条 = 一条周期事件（从左到右是 0–24 点）；红=一级告警，橙=预警，绿=已恢复灰=已撤回。</p></section>
+{% if rows %}<section class="panel" class="section-gap"><h2>事件明细</h2>
   <table><thead><tr><th>对象</th><th>类型</th><th>开始</th><th>结束</th><th>状态</th></tr></thead><tbody>
   {% for r in rows %}<tr><td class="id">{{ r.target_id }}</td><td>{{ r.kind }}</td><td>{{ r.opened_at[11:16] }}</td>
     <td>{{ (r.last_at or '')[11:16] }}</td><td>{{ r.state }}</td></tr>{% endfor %}
@@ -473,13 +473,13 @@ HEALTH_TEMPLATE = r"""{% extends "base.html" %}{% set active='health' %}{% block
 </div>{% endif %}
 <section class="panel"><h2>近 30 天检查结果走势<span class="hint">失败与提醒越少越好；突然升高说明管道/数据出问题</span></h2>
   {{ trend | safe }}</section>
-{% if latest %}<section class="panel" style="margin-top:var(--sp-7)"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
+{% if latest %}<section class="panel" class="section-gap"><h2>最近一次明细<span class="hint">失败的排最前</span></h2>
   <table><thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead><tbody>
   {% for c in latest %}<tr><td>{{ c.name }}</td>
     <td><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='warn' %}warn{% else %}bad{% endif %}">{{ c.status }}</span></td>
     <td class="small">{{ c.detail }}</td></tr>{% endfor %}
   </tbody></table></section>{% endif %}
-{% if fails %}<section class="panel" style="margin-top:var(--sp-7)"><h2>近 30 天出现过的失败项</h2>
+{% if fails %}<section class="panel" class="section-gap"><h2>近 30 天出现过的失败项</h2>
   <table><thead><tr><th>检查项</th><th>失败次数</th><th>最近一天</th></tr></thead><tbody>
   {% for f in fails %}<tr><td>{{ f.name }}</td><td class="num">{{ f.n }}</td><td>{{ f.last }}</td></tr>{% endfor %}
   </tbody></table></section>{% endif %}

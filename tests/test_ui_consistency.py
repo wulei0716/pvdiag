@@ -58,3 +58,17 @@ def test_interval_pages_have_subtitle_and_styled_buttons(client, path):
     assert 'class="sub"' in html, f"{path} 缺少页头副标题"
     assert not re.search(r"<button(?![^>]*class=)", html), f"{path} 有未加样式的裸按钮"
     assert not re.search(r'<div class="right"><a (?![^>]*class=)', html), f"{path} 页头右侧链接未用按钮样式"
+
+
+LAYOUT_PROPS = ("margin", "padding", "gap", "display", "align-", "flex", "position", "width:", "height:")
+
+
+@pytest.mark.parametrize("path", ["/", "/overview", "/strings", "/review", "/workorders", "/calendar",
+                                  "/timeline", "/funnel", "/health", "/autonomy", "/intervals",
+                                  "/interval-quality", "/station/SG-2126961"])
+def test_layout_styles_are_classes_not_inline(client, path):
+    """布局一律走类（间距/弹性/宽高），内联只留给数据驱动的颜色与比例。"""
+    html = client.get(path).text.split('id="main"', 1)[-1]
+    offenders = [s for s in re.findall(r'style="([^"]*)"', html)
+                 if any(prop in s for prop in LAYOUT_PROPS)]
+    assert not offenders, f"{path} 仍有内联布局样式：{offenders[:4]}"
