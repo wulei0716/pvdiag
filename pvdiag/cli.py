@@ -563,7 +563,8 @@ def cmd_serve(args):
     if not token and args.host not in ("127.0.0.1", "localhost", "::1"):
         print(f"⚠ 监听 {args.host}（非本机回环）但未设置访问口令：内网任何能访问该端口的人都能确认复核/发送工单。\n"
               f"  建议：pvdiag serve --host {args.host} --token '<口令>'  或  export PVDIAG_WEB_TOKEN='<口令>'")
-    uvicorn.run(create_app(s, token=token, allowed_hosts=hosts, readonly_token=readonly), host=args.host, port=args.port)
+    uvicorn.run(create_app(s, token=token, allowed_hosts=hosts, readonly_token=readonly,
+                           users=getattr(s.web, "users", None)), host=args.host, port=args.port)
 
 
 def cmd_doctor(args):

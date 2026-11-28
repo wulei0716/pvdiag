@@ -284,6 +284,16 @@ pvdiag maintain --keep 7 --log-mb 20      # 已接进 daily 定时任务：run �
 - 数据库 `VACUUM INTO` 一致性快照（保留 N 份）、超过阈值的日志重命名轮转、
   已处理告警超 90 天删除 / 长期未处理自动归档
 
+**按人账户（推荐）**：口令绑到具体的人，审计里能看到真名，离职只删一条
+
+```yaml
+# config.yaml
+web:
+  users:
+    - {name: 张三, token: <长随机串>, role: admin}
+    - {name: 李四, token: <另一个长随机串>, role: viewer}
+```
+
 **控制台访问口令**（默认只绑 127.0.0.1；一旦上内网必须加）
 ```bash
 export PVDIAG_WEB_TOKEN='<管理员口令>'          # 或 pvdiag serve --token '<口令>'

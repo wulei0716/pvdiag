@@ -9,10 +9,16 @@ from contextvars import ContextVar
 from typing import Optional
 
 ROLE: ContextVar[str] = ContextVar("pvdiag_role", default="admin")
+ACTOR: ContextVar[str] = ContextVar("pvdiag_actor", default="")
 
 
 def current_role() -> str:
     return ROLE.get()
+
+
+def current_actor() -> str:
+    """操作人：按人账户启用后是真名，否则退回角色名。"""
+    return ACTOR.get() or ROLE.get()
 
 
 def set_role(role: str):
@@ -29,6 +35,6 @@ def record(store, request=None, action: str = "", target: str = "", detail: str 
         ip = ""
         if request is not None and getattr(request, "client", None):
             ip = request.client.host or ""
-        store.audit(actor=current_role(), action=action, target=str(target), detail=str(detail), ip=ip)
+        store.audit(actor=current_actor(), action=action, target=str(target), detail=str(detail), ip=ip)
     except Exception:                      # 审计不能把业务写崩
         pass

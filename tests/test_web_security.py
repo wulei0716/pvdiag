@@ -133,3 +133,40 @@ def test_browser_404_is_friendly_html_but_api_stays_json(tmp_path):
     # 对象不存在（路由里抛 HTTPException）也走同一套页面
     obj = c.get("/station/NOPE", headers={"accept": "text/html"})
     assert obj.status_code == 404 and "电站不存在" in obj.text
+
+
+def test_per_user_tokens_set_audit_actor(tmp_path):
+    """按人账户：登录口令绑到具体的人，审计落真人名字；只读账户依旧禁写。"""
+    from pvdiag.agents.profile import ProfileAgent
+    from pvdiag.config import Settings
+    from pvdiag.web.app import create_app
+    import pandas as pd
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    s.web.users = [{"name": "张三", "token": "zhang-pass", "role": "admin"},
+                   {"name": "李四", "token": "li-pass", "role": "viewer"}]
+    from pvdiag.storage import Store
+    store = Store(s.db_path, s.samples_dir)
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="S1", name="站", platform="csv")]))
+    ProfileAgent.import_inverters(store, pd.DataFrame([dict(station_id="S1", inverter_id="I")]))
+    ProfileAgent.import_strings(store, pd.DataFrame([dict(string_id="S1-I-pv1", station_id="S1", inverter_id="I",
+                                                          pv_index=1, n_modules=20)]))
+    store.execute("INSERT INTO suspects (suspect_id,string_id,inverter_id,station_id,date,first_date,scope,grade,"
+                  "rule_cause,dev_today,persist_days,status) VALUES ('p1','S1-I-pv1','I','S1','2026-11-26',"
+                  "'2026-11-20','string','B','遮挡',-0.06,3,'reviewing')")
+    store.close()
+
+    c = TestClient(create_app(s))
+    assert c.get("/", follow_redirects=False).status_code == 303       # 未登录
+    c.post("/login", data={"token": "zhang-pass"}, follow_redirects=False)
+    c.post("/review/p1/confirm", data={"true_cause": "遮挡"}, headers={"Origin": "http://testserver"})
+    store = Store(s.db_path, s.samples_dir)
+    rows = store.recent_audit(limit=5)
+    assert rows.iloc[0]["actor"] == "张三", rows.to_dict("records")
+    store.close()
+
+    v = TestClient(create_app(s))
+    v.post("/login", data={"token": "li-pass"}, follow_redirects=False)
+    assert "只读账号" in v.get("/").text
+    assert v.post("/review/p1/reject", data={"reason": "云影"}, headers={"Origin": "http://testserver"},
+                  follow_redirects=False).status_code == 403

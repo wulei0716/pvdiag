@@ -31,6 +31,7 @@ from jinja2 import DictLoader, Environment, select_autoescape
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import actor as _actor
+from .actor import ACTOR as _ACTOR
 from .actor import ROLE as _ROLE
 
 from ..agents.base import AgentContext
@@ -107,37 +108,58 @@ class _Auth:
     口令只存服务器端；cookie 里是口令的 sha256，登录时按两个口令比对判断角色。
     """
 
-    def __init__(self, token: Optional[str], readonly_token: Optional[str] = None):
+    def __init__(self, token: Optional[str], readonly_token: Optional[str] = None, users: Optional[list] = None):
         self.token = token or None
         self.readonly = readonly_token or None
         self.cookie = self._digest(self.token)
         self.viewer_cookie = self._digest(self.readonly)
+        # 按人账户：cookie(sha256 of token) → (姓名, 角色)
+        self.people = {}
+        self.user_tokens = []          # (原始口令, cookie 摘要) 用于登录比对
+        for u in (users or []):
+            name = getattr(u, "name", None) or (u.get("name") if isinstance(u, dict) else None)
+            tok = getattr(u, "token", None) or (u.get("token") if isinstance(u, dict) else None)
+            role = getattr(u, "role", None) or (u.get("role") if isinstance(u, dict) else None) or "admin"
+            if name and tok:
+                digest = self._digest(tok)
+                self.people[digest] = (name, role)
+                self.user_tokens.append((tok, digest))
 
     @staticmethod
     def _digest(value: Optional[str]) -> Optional[str]:
         return hashlib.sha256(f"pvdiag-web-auth:{value}".encode()).hexdigest() if value else None
 
-    def role(self, request: Request) -> Optional[str]:
-        if not self.token and not self.readonly:
-            return "admin"
+    def identity(self, request: Request) -> Optional[tuple]:
+        """返回 (角色, 操作人名)；未启用口令时是匿名管理员。"""
+        if not self.token and not self.readonly and not self.people:
+            return ("admin", "admin")
         got = request.cookies.get("pv_auth") or ""
+        for digest, (name, role) in self.people.items():
+            if digest and hmac.compare_digest(got, digest):
+                return (role, name)
         if self.cookie and hmac.compare_digest(got, self.cookie):
-            return "admin"
+            return ("admin", "admin")
         if self.viewer_cookie and hmac.compare_digest(got, self.viewer_cookie):
-            return "viewer"
+            return ("viewer", "viewer")
         return None
+
+    def role(self, request: Request) -> Optional[str]:
+        ident = self.identity(request)
+        return ident[0] if ident else None
 
     def authed(self, request: Request) -> bool:
         return self.role(request) is not None
 
 
 def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
-               allowed_hosts: Optional[List[str]] = None, readonly_token: Optional[str] = None) -> FastAPI:
+               allowed_hosts: Optional[List[str]] = None, readonly_token: Optional[str] = None,
+               users: Optional[list] = None) -> FastAPI:
     settings = settings or Settings.load()
     settings.ensure_dirs()
     store = Store(settings.db_path, settings.samples_dir)
     auth = _Auth(token if token is not None else os.environ.get("PVDIAG_WEB_TOKEN"),
-                 readonly_token if readonly_token is not None else os.environ.get("PVDIAG_WEB_READONLY_TOKEN"))
+                 readonly_token if readonly_token is not None else os.environ.get("PVDIAG_WEB_READONLY_TOKEN"),
+                 users if users is not None else getattr(settings, "web", None).users if settings and getattr(settings, "web", None) else None)
     from .intervals import INTERVAL_TEMPLATES, interval_router
     from .interval_quality import QUALITY_TEMPLATES, quality_router
     from .boards import BOARDS_TEMPLATES, boards_router
@@ -165,7 +187,8 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
         if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
             return PlainTextResponse("403 已拒绝：跨站写操作（Origin 与本站不一致）", status_code=403)
         # 2) 可选口令：未登录一律先登录（API 直接 401，避免把 HTML 登录页喂给下游）
-        role = auth.role(request)
+        ident = auth.identity(request)
+        role = ident[0] if ident else None
         if role == "viewer" and request.method not in ("GET", "HEAD", "OPTIONS"):
             if path.startswith("/api"):
                 return JSONResponse({"error": "readonly", "hint": "只读账号不能执行写操作"}, status_code=403)
@@ -175,10 +198,12 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
                 return JSONResponse({"error": "unauthorized", "hint": "先登录控制台获取 pv_auth cookie"}, status_code=401)
             return RedirectResponse(f"/login?next={path}", status_code=303)
         token = _ROLE.set(role or "guest")
+        actor_token = _ACTOR.set(ident[1] if ident else "")
         try:
             response = await call_next(request)
         finally:
             _ROLE.reset(token)
+            _ACTOR.reset(actor_token)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -254,16 +279,20 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
 
     @app.get("/login", response_class=HTMLResponse)
     def login_page(next: Optional[str] = None):
-        if not auth.token and not auth.readonly:
+        if not auth.token and not auth.readonly and not auth.people:
             return RedirectResponse("/", status_code=303)
         return HTMLResponse(LOGIN_HTML.replace("{{err}}", ""))
 
     @app.post("/login")
     def login_submit(token: str = Form("")):
         cookie = None
-        if auth.token and hmac.compare_digest(token, auth.token):
+        for raw, digest in auth.user_tokens:
+            if hmac.compare_digest(token, raw):
+                cookie = digest
+                break
+        if cookie is None and auth.token and hmac.compare_digest(token, auth.token):
             cookie = auth.cookie
-        elif auth.readonly and hmac.compare_digest(token, auth.readonly):
+        elif cookie is None and auth.readonly and hmac.compare_digest(token, auth.readonly):
             cookie = auth.viewer_cookie
         if not cookie:
             return HTMLResponse(LOGIN_HTML.replace("{{err}}", '<p class="err">口令不正确</p>'), status_code=401)
@@ -280,6 +309,7 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
     # ------------------------------------------------------------------ 公共
     def render(name: str, **kw) -> HTMLResponse:
         kw.setdefault("role", _ROLE.get())
+        kw.setdefault("actor", _actor.current_actor())
         kw.setdefault("now", datetime.now().strftime("%m-%d %H:%M"))
         kw.setdefault("stations", store.stations()[["station_id", "name"]].pipe(recs))
         kw.setdefault("latest", latest_date())

@@ -238,6 +238,17 @@ class RuntimeCfg(BaseModel):
     parallel_min_stations: int = 2          # 站数少于此值不起进程池（省启动开销）
 
 
+class WebUser(BaseModel):
+    """按人账户：口令绑到具体的人，审计就能落到真人而不是"admin"。"""
+    name: str
+    token: str
+    role: str = "admin"                  # admin | viewer
+
+
+class WebCfg(BaseModel):
+    users: List[WebUser] = Field(default_factory=list)
+
+
 class Settings(BaseModel):
     data_dir: Path = Path("./data")
     timezone: str = "Asia/Shanghai"
@@ -258,6 +269,7 @@ class Settings(BaseModel):
     alerts: AlertCfg = AlertCfg()
     llm: LLMCfg = LLMCfg()
     irradiance: IrradianceCfg = IrradianceCfg()
+    web: WebCfg = WebCfg()
 
     # ---- 派生路径 ----
     @property
