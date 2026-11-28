@@ -239,11 +239,11 @@ form{display:none!important}
   <div class="navcap">系统</div>
   <a class="item " href="autonomy.html">自主运行</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 09:26
+  <div class="foot">最近巡检日 2026-11-26<br>11-28 09:30
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 09:26</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 09:30</div>
 
 
 <div class="top"><h1>看板</h1><span class="sub">巡检日 2026-11-26</span>
@@ -265,7 +265,7 @@ form{display:none!important}
 <div class="grid gap-7 align-start">
  
  <section class="panel">
-  <div class="station-head"><h3><a href="#">示例电站 1</a></h3>
+  <div class="station-head"><h3><a href="station-1.html">示例电站 1</a></h3>
    <span class="chip ok">晴好 · 中午 121 kW / 峰值参考 126 kW</span>
    <span class="muted small">2026-11-26 · 15/15 路有采样 · 空端口 3 · 在办案例 8</span>
    <a class="small" style="margin-left:auto" href="strings.html">放大 →</a></div>
@@ -273,7 +273,7 @@ form{display:none!important}
  </section>
  
  <section class="panel">
-  <div class="station-head"><h3><a href="#">示例电站 2</a></h3>
+  <div class="station-head"><h3><a href="station-2.html">示例电站 2</a></h3>
    <span class="chip ok">晴好 · 中午 93 kW / 峰值参考 98 kW</span>
    <span class="muted small">2026-11-26 · 13/13 路有采样 · 冷启动 7 路 · 空端口 7 · 在办案例 5</span>
    <a class="small" style="margin-left:auto" href="strings.html">放大 →</a></div>
@@ -281,7 +281,7 @@ form{display:none!important}
  </section>
  
  <section class="panel">
-  <div class="station-head"><h3><a href="#">示例电站 3</a></h3>
+  <div class="station-head"><h3><a href="station-3.html">示例电站 3</a></h3>
    <span class="chip ok">晴好 · 中午 1,056 kW / 峰值参考 1,075 kW</span>
    <span class="muted small">2026-11-26 · 110/110 路有采样 · 冷启动 1 路 · 空端口 52 · 在办案例 31 · 0 电流 1</span>
    <a class="small" style="margin-left:auto" href="strings.html">放大 →</a></div>
@@ -291,7 +291,7 @@ form{display:none!important}
 <div class="legend"><span><i style="background:var(--c-cell-ok)"></i>偏差 &gt; -3%</span><span><i style="background:var(--c-cell-watch)"></i>−5% &lt; 偏差 ≤ −3%</span><span><i style="background:var(--c-cell-low)"></i>−15% &lt; 偏差 ≤ −5%</span><span><i style="background:var(--c-cell-bad)"></i>−50% &lt; 偏差 ≤ −15%</span><span><i style="background:var(--c-cell-dead)"></i>0 电流 / 偏差 ≤ −50%</span><span><i style="background:var(--c-cell-sampled)"></i>已采样 · 待基线</span><span><i style="background:var(--c-cell-na)"></i>无数据</span><span><i class="ring"></i>A 级在办</span><span><i class="ringb"></i>B 级在办</span><span>点格子看单串详情</span></div>
 
  <section class="panel"><h2>损失台账 <span class="hint">未修复案例累计电费，驱动派单优先级</span></h2>
-  <div class="grid cols-2"><div><div class="small muted" class="mb-2">按电站</div><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 89" width="420" height="89" style="max-width:100%;height:auto;display:block" role="img"><text x="110" y="18" text-anchor="end" class="lb">DEMO-1</text><rect x="120" y="4" width="9.7" height="20" rx="3" fill="var(--c-low)"/><text x="137.7" y="18" class="lb">125 元</text><text x="110" y="45" text-anchor="end" class="lb">DEMO-2</text><rect x="120" y="31" width="2.0" height="20" rx="3" fill="var(--c-low)"/><text x="130.0" y="45" class="lb">0 元</text><text x="110" y="72" text-anchor="end" class="lb">DEMO-3</text><rect x="120" y="58" width="210.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="72" class="lb">2,704 元</text></svg></div><div><div class="small muted" class="mb-2">按案例（前 8）</div><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 224" width="420" height="224" style="max-width:100%;height:auto;display:block" role="img"><text x="110" y="18" text-anchor="end" class="lb">整机 DEMO-3-INV01</text><rect x="120" y="4" width="210.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="18" class="lb">447 元</text><text x="110" y="45" text-anchor="end" class="lb">整机 DEMO-3-INV05</text><rect x="120" y="31" width="192.4" height="20" rx="3" fill="var(--c-low)"/><text x="320.4" y="45" class="lb">409 元</text><text x="110" y="72" text-anchor="end" class="lb">整机 DEMO-3-INV02</text><rect x="120" y="58" width="151.8" height="20" rx="3" fill="var(--c-low)"/><text x="279.8" y="72" class="lb">323 元</text><text x="110" y="99" text-anchor="end" class="lb">整机 DEMO-3-INV07</text><rect x="120" y="85" width="89.1" height="20" rx="3" fill="var(--c-low)"/><text x="217.1" y="99" class="lb">189 元</text><text x="110" y="126" text-anchor="end" class="lb">DEMO-3-INV08-pv9</text><rect x="120" y="112" width="71.2" height="20" rx="3" fill="var(--c-low)"/><text x="199.2" y="126" class="lb">151 元</text><text x="110" y="153" text-anchor="end" class="lb">DEMO-3-INV14-pv2</text><rect x="120" y="139" width="69.1" height="20" rx="3" fill="var(--c-low)"/><text x="197.1" y="153" class="lb">147 元</text><text x="110" y="180" text-anchor="end" class="lb">DEMO-3-INV04-pv7</text><rect x="120" y="166" width="62.6" height="20" rx="3" fill="var(--c-low)"/><text x="190.6" y="180" class="lb">133 元</text><text x="110" y="207" text-anchor="end" class="lb">DEMO-3-INV17-pv8</text><rect x="120" y="193" width="62.6" height="20" rx="3" fill="var(--c-low)"/><text x="190.6" y="207" class="lb">133 元</text></svg></div></div>
+  <div class="grid cols-2"><div><div class="small muted" class="mb-2">按电站</div><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 89" width="420" height="89" role="img"><text x="110" y="18" text-anchor="end" class="lb">DEMO-1</text><rect x="120" y="4" width="9.7" height="20" rx="3" fill="var(--c-low)"/><text x="137.7" y="18" class="lb">125 元</text><text x="110" y="45" text-anchor="end" class="lb">DEMO-2</text><rect x="120" y="31" width="2.0" height="20" rx="3" fill="var(--c-low)"/><text x="130.0" y="45" class="lb">0 元</text><text x="110" y="72" text-anchor="end" class="lb">DEMO-3</text><rect x="120" y="58" width="210.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="72" class="lb">2,704 元</text></svg></div><div><div class="small muted" class="mb-2">按案例（前 8）</div><svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 224" width="420" height="224" role="img"><text x="110" y="18" text-anchor="end" class="lb">整机 DEMO-3-INV01</text><rect x="120" y="4" width="210.0" height="20" rx="3" fill="var(--c-low)"/><text x="338.0" y="18" class="lb">447 元</text><text x="110" y="45" text-anchor="end" class="lb">整机 DEMO-3-INV05</text><rect x="120" y="31" width="192.4" height="20" rx="3" fill="var(--c-low)"/><text x="320.4" y="45" class="lb">409 元</text><text x="110" y="72" text-anchor="end" class="lb">整机 DEMO-3-INV02</text><rect x="120" y="58" width="151.8" height="20" rx="3" fill="var(--c-low)"/><text x="279.8" y="72" class="lb">323 元</text><text x="110" y="99" text-anchor="end" class="lb">整机 DEMO-3-INV07</text><rect x="120" y="85" width="89.1" height="20" rx="3" fill="var(--c-low)"/><text x="217.1" y="99" class="lb">189 元</text><text x="110" y="126" text-anchor="end" class="lb">DEMO-3-INV08-pv9</text><rect x="120" y="112" width="71.2" height="20" rx="3" fill="var(--c-low)"/><text x="199.2" y="126" class="lb">151 元</text><text x="110" y="153" text-anchor="end" class="lb">DEMO-3-INV14-pv2</text><rect x="120" y="139" width="69.1" height="20" rx="3" fill="var(--c-low)"/><text x="197.1" y="153" class="lb">147 元</text><text x="110" y="180" text-anchor="end" class="lb">DEMO-3-INV04-pv7</text><rect x="120" y="166" width="62.6" height="20" rx="3" fill="var(--c-low)"/><text x="190.6" y="180" class="lb">133 元</text><text x="110" y="207" text-anchor="end" class="lb">DEMO-3-INV17-pv8</text><rect x="120" y="193" width="62.6" height="20" rx="3" fill="var(--c-low)"/><text x="190.6" y="207" class="lb">133 元</text></svg></div></div>
  </section>
 </div>
 
