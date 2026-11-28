@@ -65,6 +65,7 @@ html.onb-off .onb{display:none}
 .filters .seg{margin:0}
 .filters .grow{flex:1 1 220px}
 .panel.table-panel{padding:0;overflow:auto}
+.section-gap{margin-top:var(--sp-7)}
 .skip{position:absolute;left:-9999px;top:0}
 .skip:focus{left:var(--sp-3);top:var(--sp-3);z-index:100;background:var(--panel);color:var(--ink);padding:var(--sp-2) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}

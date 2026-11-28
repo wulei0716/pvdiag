@@ -26,13 +26,13 @@ HEADERS = ("电站ID", "区域（空为全站）", "责任人", "企微环境变
 ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,119}")
 
 INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %}周期事件{% endblock %}{% block body %}
-<div class="top"><h1>周期事件</h1><div class="right"><a class="btn" href="/interval-quality">采集质量</a><a class="btn" href="/intervals/contacts">责任矩阵与静默</a></div></div>
+<div class="top"><h1>周期事件</h1><span class="sub">15 分钟粒度：槽内掉零、电压偏差、MPPT 失衡、冻结等；按严重度与时间排序</span><div class="right"><a class="btn sm" href="/interval-quality">采集质量</a><a class="btn sm" href="/intervals/contacts">责任矩阵与静默</a></div></div>
 <form class="filters" method="get" action="/intervals">
  <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{s.name}}</option>{% endfor %}</select></label>
  <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部</option>{% for k,v in states.items() %}<option value="{{k}}" {% if status==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>
  <button class="sm">筛选</button>
 </form>
-<div class="kpis" style="margin-top:var(--sp-7)"><div class="kpi"><div class="v">{{metrics.cases}}</div><div class="l">本月已达到预警或告警门槛</div></div>
+<div class="kpis section-gap"><div class="kpi"><div class="v">{{metrics.cases}}</div><div class="l">本月已达到预警或告警门槛</div></div>
 <div class="kpi"><div class="v">{{metrics.received}}</div><div class="l">已签收或回填</div></div><div class="kpi"><div class="v">{{metrics.false_n}}</div><div class="l">现场标记误报</div></div>
 <div class="kpi"><div class="v">{{metrics.closed}}</div><div class="l">消缺并通过复测</div></div></div>
 <p class="muted">本月即时首报中，发生后45分钟内送达 {{timing.in45}} / {{timing.delivered}} 条。
@@ -47,7 +47,7 @@ INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %
 {% if more %}<a class="btn sm" href="?station={{station|urlencode}}&status={{status|urlencode}}&page={{page+1}}">下一页</a>{% endif %}</section>{% endblock %}"""
 
 DETAIL = """{% extends "base.html" %}{% set active='intervals' %}{% block title %}周期事件详情{% endblock %}{% block body %}
-<div class="top"><h1>{{ev.get('label') or r.kind}}</h1><span class="sub">{{r.station_id}} · {{r.target_id}}</span><div class="right"><a href="/intervals">返回事件列表</a></div></div>
+<div class="top"><h1>{{ev.get('label') or r.kind}}</h1><span class="sub">{{r.station_id}} · {{r.target_id}}</span><div class="right"><a class="btn sm" href="/intervals">返回事件列表</a></div></div>
 <div class="grid cols-2"><section class="panel"><h2>判定证据</h2><dl class="kv">
 <dt>编号</dt><dd>{{r.event_id}}</dd><dt>遥测</dt><dd>{{states.get(r.state,r.state)}}{% if r.withdrawn %} · 补采重算后撤回{% endif %}</dd><dt>首次 / 最近</dt><dd>{{r.opened_at}} / {{r.last_at}}</dd>
 <dt>达到通知门槛</dt><dd>{{r.triggered_at or '—'}}</dd><dt>实测 / 基准</dt><dd>{{ev.get('current')|num}} / {{ev.get('reference')|num}}</dd>
@@ -56,10 +56,10 @@ DETAIL = """{% extends "base.html" %}{% set active='intervals' %}{% block title 
 {% if r.workflow in ['open','reopened','received','retest'] and not r.withdrawn %}
 <form method="post" enctype="multipart/form-data" action="/intervals/{{r.event_id}}/action">
 <p><label>经办人 <input name="actor" type="text" required maxlength="100"></label></p>
-{% if r.workflow in ['open','reopened'] %}<button name="action" value="ack">确认接收</button>{% endif %}
-{% if r.workflow!='retest' %}<p><label>转派给 <select name="recipient"><option value="">选择责任人</option>{% for c in contacts %}<option value="{{c.owner_env}}|{{c.owner}}">{{c.owner}}</option>{% endfor %}</select></label> <button name="action" value="transfer">转派</button></p>
-<p><label>消缺动作与原因 <textarea name="note" maxlength="1000"></textarea></label></p><p><label>现场照片（JPEG / PNG，最多3 MB）<input type="file" name="photo" accept="image/jpeg,image/png"></label></p><button name="action" value="repair">提交消缺，进入复测</button> <button name="action" value="no_work">无需处置，记录原因并复测</button>{% endif %}
-<p><label>误报原因 <select name="reason"><option>辐照仪漂移</option><option>采集异常</option><option>阈值问题</option><option>现场核实正常</option><option>其他</option></select></label> <button name="action" value="false_alarm">标记误报</button></p></form>{% endif %}
+{% if r.workflow in ['open','reopened'] %}<button class="btn sm" name="action" value="ack">确认接收</button>{% endif %}
+{% if r.workflow!='retest' %}<p><label>转派给 <select name="recipient"><option value="">选择责任人</option>{% for c in contacts %}<option value="{{c.owner_env}}|{{c.owner}}">{{c.owner}}</option>{% endfor %}</select></label> <button class="btn sm" name="action" value="transfer">转派</button></p>
+<p><label>消缺动作与原因 <textarea name="note" maxlength="1000"></textarea></label></p><p><label>现场照片（JPEG / PNG，最多3 MB）<input type="file" name="photo" accept="image/jpeg,image/png"></label></p><button class="btn sm" name="action" value="repair">提交消缺，进入复测</button> <button class="btn sm" name="action" value="no_work">无需处置，记录原因并复测</button>{% endif %}
+<p><label>误报原因 <select name="reason"><option>辐照仪漂移</option><option>采集异常</option><option>阈值问题</option><option>现场核实正常</option><option>其他</option></select></label> <button class="btn sm" name="action" value="false_alarm">标记误报</button></p></form>{% endif %}
 {% if r.workflow=='retest' %}<p>已登记现场结果，等待同类故障的有效复测证据。</p>{% endif %}
 {% for d in retests %}<p>{{d.day}} · 同类实测 {{d.measured}} / {{d.expected}} 期，异常 {{d.bad}} 期 · {{test_names[d.result]}}</p>{% endfor %}
 {% if r.repaired_at and r.scope=='string' %}<p>{% if effect %}消缺前七日 {{effect.before|num}} kWh，消缺后七日 {{effect.after|num}} kWh。用 {{effect.peers}} 条同群通道校正天气后，估计电量变化 {{effect.delta|num}} kWh。{% else %}七日挽回电量等待消缺前后各七天及同群对照的完整 DC 计量。{% endif %}</p>{% endif %}</section></div>
@@ -68,10 +68,10 @@ DETAIL = """{% extends "base.html" %}{% set active='intervals' %}{% block title 
 {% for related_id in related %}<p>同设备合并通知 · <a href="/intervals/{{related_id}}">{{related_id}}</a></p>{% endfor %}</section>{% endblock %}"""
 
 CONTACTS = """{% extends "base.html" %}{% set active='intervals' %}{% block title %}责任矩阵{% endblock %}{% block body %}
-<div class="top"><h1>责任矩阵与静默</h1><div class="right"><a href="/intervals">返回事件列表</a></div></div>
+<div class="top"><h1>责任矩阵与静默</h1><span class="sub">谁收到告警、哪些通道先静默，都在这里配</span><div class="right"><a class="btn sm" href="/intervals">返回事件列表</a></div></div>
 <section class="panel"><h2>责任矩阵</h2><p>同一电站先匹配设备所在区域，区域留空表示该站默认责任人。企微地址保存在服务环境变量中。</p>
 <a class="btn" href="/intervals/contacts.xlsx">导出 Excel</a>
-<form class="inline" method="post" action="/intervals/contacts/import" enctype="multipart/form-data"><input type="file" name="matrix" accept=".xlsx" required><button>导入或更新责任人</button></form>
+<form class="inline" method="post" action="/intervals/contacts/import" enctype="multipart/form-data"><input type="file" name="matrix" accept=".xlsx" required><button class="btn sm">导入或更新责任人</button></form>
 <table><tr><th>电站</th><th>区域</th><th>责任人</th><th>备岗</th><th>站长路由</th></tr>
 {% for c in contacts %}<tr><td>{{c.station_id}}</td><td>{{c.area or '全站'}}</td><td>{{c.owner}}</td><td>{{c.backup or '—'}}</td><td>{{c.manager_env or '—'}}</td></tr>
 {% else %}<tr><td class="empty" colspan="5">暂无人员映射。可导出模板填写后导入。</td></tr>{% endfor %}</table></section>
@@ -79,7 +79,7 @@ CONTACTS = """{% extends "base.html" %}{% set active='intervals' %}{% block titl
 <table><tr><th>范围</th><th>通知</th><th>事件单</th><th>设置</th></tr>
 {% for s in switches %}<tr><td>{{s.name}}</td><td>{{ '静默' if s.mute else '启用' }}</td><td>{{ '暂停创建' if s.pause_cases else '自动创建' }}</td><td>
 <form class="inline" method="post" action="/intervals/switch"><input type="hidden" name="scope" value="{{s.scope}}">
-<label><input type="checkbox" name="mute" value="1" {% if s.mute %}checked{% endif %}>静默通知</label><label><input type="checkbox" name="pause_cases" value="1" {% if s.pause_cases %}checked{% endif %}>暂停建单</label><button>保存</button></form></td></tr>{% endfor %}</table>
+<label><input type="checkbox" name="mute" value="1" {% if s.mute %}checked{% endif %}>静默通知</label><label><input type="checkbox" name="pause_cases" value="1" {% if s.pause_cases %}checked{% endif %}>暂停建单</label><button class="btn sm">保存</button></form></td></tr>{% endfor %}</table>
 <p class="muted">任一范围启用静默即生效，遥测判定和历史记录继续保留。</p></section>{% endblock %}"""
 
 INTERVAL_TEMPLATES = {"intervals.html": INDEX, "interval_detail.html": DETAIL, "interval_contacts.html": CONTACTS}

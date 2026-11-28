@@ -50,3 +50,11 @@ def test_table_panels_use_shared_class(client):
         html = client.get(path).text
         assert 'class="panel table-panel"' in html, path
         assert 'class="panel" style="padding:0' not in html, f"{path} 还在用内联样式做表格面板"
+
+
+@pytest.mark.parametrize("path", ["/intervals", "/intervals/contacts", "/interval-quality"])
+def test_interval_pages_have_subtitle_and_styled_buttons(client, path):
+    html = client.get(path).text
+    assert 'class="sub"' in html, f"{path} 缺少页头副标题"
+    assert not re.search(r"<button(?![^>]*class=)", html), f"{path} 有未加样式的裸按钮"
+    assert not re.search(r'<div class="right"><a (?![^>]*class=)', html), f"{path} 页头右侧链接未用按钮样式"
