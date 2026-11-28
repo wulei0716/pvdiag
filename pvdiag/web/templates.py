@@ -125,7 +125,7 @@ html.dense .top{margin-bottom:var(--sp-5)}
 
 /* 图表容器兜底：宽屏按自然尺寸、窄屏等比缩小（曾经误放进 print 块，屏幕上不生效导致图表被裁） */
 svg.chart{max-width:100%;height:auto;display:block;margin:0 auto}
-svg.heat{max-width:100%;height:auto;display:block}
+svg.heat{max-width:100%;height:auto;display:block;margin:0 auto}
 svg{max-width:100%}
 .filters select,.filters input{max-width:100%}
 
