@@ -86,6 +86,82 @@ def _daily_counts(store, column: str, days: int) -> Dict[str, int]:
 def boards_router(store, settings, render):
     router = APIRouter()
 
+    @router.get("/monthly", response_class=HTMLResponse)
+    def monthly(month: str = "", station: str = ""):
+        """月度看板：一个月的"发现 / 修复 / 损失 / 挽回"四件事，按站可下钻。"""
+        today = date.today()
+        months = [(today.replace(day=1) - timedelta(days=31 * k)).strftime("%Y-%m") for k in range(11, -1, -1)]
+        default_month = today.strftime("%Y-%m")
+        month = month if month in months else (default_month if default_month in months else months[-1])
+        start, end = _month_range(month)
+        stations = store.query("SELECT station_id, name FROM stations ORDER BY name, station_id").to_dict("records")
+        scope_sql = " AND station_id=?" if station else ""
+        scope_arg = (station,) if station else ()
+
+        new_rows = store.query(
+            "SELECT station_id, COUNT(*) n FROM suspects WHERE date>=? AND date<?" + scope_sql + " GROUP BY station_id",
+            (start, end) + scope_arg)
+        closed_rows = store.query(
+            "SELECT station_id, COUNT(*) n FROM workorders WHERE closed_at>=? AND closed_at<? "
+            "AND status IN ('done','verified')" + scope_sql + " GROUP BY station_id", (start, end) + scope_arg)
+        loss_rows = store.query(
+            "SELECT s.station_id, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+            "WHERE l.quantified=1 AND l.date>=? AND l.date<?" + (" AND s.station_id=?" if station else "") +
+            " GROUP BY s.station_id", (start, end) + scope_arg)
+        recovered = float(store.scalar(
+            "SELECT SUM(loss_yuan_total) FROM workorders WHERE status='verified' AND closed_at>=? AND closed_at<?"
+            + scope_sql, (start, end) + scope_arg) or 0)
+        review_rows = store.query(
+            "SELECT s.station_id, r.decision FROM reviews r JOIN suspects s ON s.suspect_id=r.suspect_id "
+            "WHERE substr(r.reviewed_at,1,10)>=? AND substr(r.reviewed_at,1,10)<?" + (" AND s.station_id=?" if station else ""),
+            (start, end) + scope_arg)
+
+        new_map = dict(zip(new_rows["station_id"], new_rows["n"])) if not new_rows.empty else {}
+        closed_map = dict(zip(closed_rows["station_id"], closed_rows["n"])) if not closed_rows.empty else {}
+        loss_map = dict(zip(loss_rows["station_id"], loss_rows["v"])) if not loss_rows.empty else {}
+        conf_map = {}
+        if not review_rows.empty:
+            ok = review_rows.assign(ok=review_rows["decision"].isin(["confirm", "modify"])).groupby("station_id")["ok"]
+            conf_map = ok.mean().to_dict()
+
+        by_station = []
+        for row in stations:
+            sid = row["station_id"]
+            if station and sid != station:
+                continue
+            by_station.append({"name": row.get("name") or sid, "station_id": sid,
+                               "new_cases": int(new_map.get(sid, 0)),
+                               "closed_wo": int(closed_map.get(sid, 0)),
+                               "lost_yuan": round(float(loss_map.get(sid, 0) or 0), 1),
+                               "confirm_rate": conf_map.get(sid)})
+        by_station.sort(key=lambda x: -x["lost_yuan"])
+
+        days, d = [], date.fromisoformat(start)
+        while d.isoformat() < end:
+            days.append(d.isoformat())
+            d += timedelta(days=1)
+        loss_day = store.query(
+            "SELECT l.date d, SUM(l.lost_yuan) v FROM loss_ledger l JOIN suspects s ON s.suspect_id=l.suspect_id "
+            "WHERE l.quantified=1 AND l.date>=? AND l.date<?" + (" AND s.station_id=?" if station else "") +
+            " GROUP BY l.date", (start, end) + scope_arg)
+        loss_day_map = dict(zip(loss_day["d"], loss_day["v"])) if not loss_day.empty else {}
+        chart_loss = line_chart([x[8:] for x in days],
+                                [{"label": "元", "data": [round(float(loss_day_map.get(x, 0)), 1) for x in days]}],
+                                f"{month} 每日新增未修复损失", "元", label_every=5)
+        chart_station = hbar_chart([{"label": r["name"], "value": r["new_cases"]}
+                                    for r in sorted(by_station, key=lambda x: -x["new_cases"]) if r["new_cases"]],
+                                   unit=" 个") if any(r["new_cases"] for r in by_station) \
+            else '<p class="empty">本月没有新增案例</p>'
+
+        new_total = sum(int(v) for v in new_map.values())
+        reviewed = len(review_rows)
+        kpi = {"new_cases": new_total, "closed_wo": sum(int(v) for v in closed_map.values()),
+               "lost_yuan": round(sum(float(v or 0) for v in loss_map.values()), 1),
+               "recovered_yuan": round(recovered, 1),
+               "confirm_rate": float(review_rows["decision"].isin(["confirm", "modify"]).mean()) if reviewed else None}
+        return render("monthly.html", month=month, months=months, station=station, stations=stations, kpi=kpi,
+                      by_station=by_station, chart_loss=chart_loss, chart_station=chart_station)
+
     @router.get("/trends", response_class=HTMLResponse)
     def trends(days: int = 30):
         days = max(7, min(int(days or 30), 180))
@@ -209,3 +285,43 @@ def boards_router(store, settings, render):
 
 settings_cn = {"draft": "草稿", "sent": "已派发", "done": "待复查", "verified": "已复查",
                "reopened": "重开", "closed": "已关闭"}
+
+
+MONTHLY_TEMPLATE = r"""{% extends "base.html" %}{% set active='monthly' %}{% block title %}月度看板{% endblock %}{% block body %}
+<div class="top"><h1>月度看板</h1><span class="sub">{{ month }} · 这个月发现了多少、修好多少、还剩多少钱没回来</span>
+ <div class="right"><button class="btn sm no-print" onclick="window.print()">打印</button></div></div>
+<form class="filters" method="get" action="/monthly">
+ <label class="field">月份<select name="month" onchange="this.form.submit()">{% for m in months %}<option value="{{ m }}" {% if m==month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+ <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部电站</option>{% for x in stations %}<option value="{{ x.station_id }}" {% if x.station_id==station %}selected{% endif %}>{{ x.name or x.station_id }}</option>{% endfor %}</select></label>
+</form>
+
+<div class="kpis">
+ <div class="kpi"><div class="v">{{ kpi.new_cases }}</div><div class="l">本月新增案例</div></div>
+ <div class="kpi ok"><div class="v">{{ kpi.closed_wo }}</div><div class="l">本月关闭工单</div></div>
+ <div class="kpi fault"><div class="v">{{ kpi.lost_yuan|num(0) }}<small>元</small></div><div class="l">本月新增未修复损失</div></div>
+ <div class="kpi ok"><div class="v">{{ kpi.recovered_yuan|num(0) }}<small>元</small></div><div class="l">本月挽回</div></div>
+ <div class="kpi {% if kpi.confirm_rate is not none and kpi.confirm_rate >= 0.6 %}ok{% endif %}"><div class="v">{% if kpi.confirm_rate is not none %}{{ (kpi.confirm_rate*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">复核确认率</div></div>
+</div>
+
+<section class="grid cols-2">
+ <div class="panel"><h2>每日新增未修复损失（元）</h2>{{ chart_loss | safe }}</div>
+ <div class="panel"><h2>各站本月新增案例</h2>{{ chart_station | safe }}</div>
+</section>
+
+<section class="panel table-panel section-gap">
+ <table><thead><tr><th>电站</th><th class="num">新增案例</th><th class="num">关闭工单</th><th class="num">新增损失（元）</th><th class="num">确认率</th></tr></thead><tbody>
+ {% for r in by_station %}<tr><td>{{ r.name }}</td><td class="num">{{ r.new_cases }}</td><td class="num">{{ r.closed_wo }}</td>
+  <td class="num">{{ r.lost_yuan|num(0) }}</td><td class="num">{% if r.confirm_rate is not none %}{{ (r.confirm_rate*100)|num(0) }}%{% else %}—{% endif %}</td></tr>
+ {% else %}<tr><td colspan="5"><p class="empty">这个月还没有数据</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
+{% endblock %}"""
+
+BOARDS_TEMPLATES["monthly.html"] = MONTHLY_TEMPLATE
+
+
+def _month_range(month: str):
+    y, m = (int(x) for x in month.split("-"))
+    start = date(y, m, 1)
+    nxt = date(y + (m == 12), 1 if m == 12 else m + 1, 1)
+    return start.isoformat(), nxt.isoformat()

@@ -63,3 +63,24 @@ def test_workload_reports_sla_breaches(tmp_path):
     store.close()
     html = client.get("/workload").text
     assert "SLA 超时" in html and "草稿未派发" in html and "超时张数" in html
+
+
+def test_monthly_board_filters_and_kpis(tmp_path):
+    """月度看板：本月新增/关闭/损失/挽回，按站与月份筛选都要能用。"""
+    from datetime import date as _d
+    s = _env(tmp_path)
+    store = Store(s.db_path, s.samples_dir)
+    this_month = _d.today().strftime("%Y-%m")
+    mid = _d.today().replace(day=1).isoformat()
+    store.execute("INSERT INTO workorders (wo_id,station_id,cause,status,priority,loss_yuan_total,created_at,sent_at,closed_at) "
+                  "VALUES ('W-V','S1','遮挡','verified',10,120.0,?,?,?)", (mid, mid, mid))
+    store.close()
+    client = TestClient(create_app(s))
+    html = client.get(f"/monthly?month={this_month}").text
+    assert "月度看板" in html and "本月新增案例" in html
+    assert "各站本月新增案例" in html
+    # 筛选：单站只显示该站行
+    one = client.get(f"/monthly?month={this_month}&station=S2").text
+    assert one.count("<tr><td>站一</td>") == 0 and "站二" in one
+    # 没有数据的月份不 500
+    assert client.get("/monthly?month=2020-01").status_code == 200
