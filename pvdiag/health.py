@@ -159,7 +159,12 @@ def _jobs_check(store: Store) -> tuple[str, str]:
     if overdue:
         return "warn", f"{overdue} 个作业到点超过 1 小时未处理（pvdiag jobs run）"
     done = int(counts.get("done", 0))
-    return "ok", f"待处理 {counts.get('pending', 0)} / 运行中 {counts.get('running', 0)} / 已完成 {done}"
+    last = store.query("SELECT kind, status, updated_at FROM jobs ORDER BY job_id DESC LIMIT 1")
+    tail = ""
+    if not last.empty:
+        r = last.iloc[0]
+        tail = f"（最近：{r['kind']} {r['status']} @ {str(r['updated_at'])[5:16]}）"
+    return "ok", f"待处理 {counts.get('pending', 0)} / 运行中 {counts.get('running', 0)} / 已完成 {done}{tail}"
 
 
 def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:

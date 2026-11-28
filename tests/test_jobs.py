@@ -70,3 +70,14 @@ def test_doctor_reports_failed_jobs(tmp_path):
     status, detail = _jobs_check(store)
     assert status == "warn" and "失败" in detail
     store.close()
+
+
+def test_doctor_job_detail_mentions_latest(tmp_path):
+    """doctor 的作业队列一项要带"最近一次作业"（kind/状态/时间），方便判断队列是否在动。"""
+    from pvdiag.health import _jobs_check
+    s, store = _env(tmp_path)
+    store.enqueue_job("backup")
+    stats = jobs.run_jobs(s, store, limit=1)      # backup handler 真实执行
+    status, detail = _jobs_check(store)
+    assert status == "ok" and "最近：" in detail and "backup" in detail
+    store.close()

@@ -466,7 +466,8 @@ OVERVIEW_TEMPLATES.update({"timeline.html": TIMELINE_TEMPLATE})
 
 
 HEALTH_TEMPLATE = r"""{% extends "base.html" %}{% set active='health' %}{% block title %}系统自检{% endblock %}{% block body %}
-<div class="top"><h1>系统自检</h1><span class="sub">每天 {{ checks_total }} 项检查 · 最近一次 {{ latest_day or '—' }}</span></div>
+<div class="top"><h1>系统自检</h1><span class="sub">每天 {{ checks_total }} 项检查 · 最近一次 {{ latest_day or '—' }}</span>
+ <div class="right"><a class="btn sm" href="/ops">运维看板</a></div></div>
 {% if summary %}
 <div class="kpis">
   <div class="kpi ok"><div class="v">{{ summary.ok }}</div><div class="l">正常</div></div>
