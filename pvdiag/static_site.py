@@ -67,7 +67,8 @@ def _routes(settings: Settings) -> List[Tuple[str, str]]:
 
 def _link_map(routes: List[Tuple[str, str]]) -> Dict[str, str]:
     mapping = {path: name for path, name in routes}
-    mapping["/reports"] = "report.html"
+    # 没有日报可导出时，导航里的"每日报告"要退化成 #，否则演示站会出现死链
+    mapping["/reports"] = "report.html" if any(name == "report.html" for _, name in routes) else "#"
     mapping["/login"] = "#"
     return mapping
 

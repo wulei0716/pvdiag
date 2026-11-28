@@ -67,3 +67,38 @@ def test_all_exported_links_are_relative_and_anonymized(tmp_path):
         assert "SG-2081843" not in html, f
     trends = (out / "trends.html").read_text(encoding="utf-8")
     assert "station-1.html" in trends
+
+
+def test_exported_demo_links_resolve_and_mobile_ready(tmp_path):
+    """演示站完整性：所有相对链接都能落到已导出的文件；每页都有 viewport（手机可看）。"""
+    import re
+    import pandas as pd
+    from pvdiag.agents.profile import ProfileAgent
+    from pvdiag.config import Settings
+    from pvdiag.static_site import export_site
+    from pvdiag.storage import Store
+
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    store = Store(s.db_path, s.samples_dir)
+    ProfileAgent.import_stations(store, pd.DataFrame([dict(station_id="SG-1", name="示例一", platform="csv")]))
+    ProfileAgent.import_inverters(store, pd.DataFrame([dict(station_id="SG-1", inverter_id="SG-1-INV01")]))
+    ProfileAgent.import_strings(store, pd.DataFrame([dict(string_id="SG-1-INV01-pv1", station_id="SG-1",
+                                                          inverter_id="SG-1-INV01", pv_index=1, n_modules=20)]))
+    store.close()
+
+    out = tmp_path / "site"
+    export_site(s, out)
+    files = {p.name for p in out.glob("*.html")}
+    assert "index.html" in files and "review.html" in files
+
+    for page in out.glob("*.html"):
+        html = page.read_text(encoding="utf-8")
+        assert 'name="viewport"' in html, page.name
+        for href in re.findall(r'href="([^"#]+)"', html):
+            if href.startswith(("http://", "https://", "mailto:", "data:")):
+                continue
+            target = href.split("?")[0]
+            if target in ("", "#"):
+                continue
+            assert target in files, f"{page.name} 指向了不存在的文件：{href}"
