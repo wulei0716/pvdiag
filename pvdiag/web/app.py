@@ -224,16 +224,22 @@ def create_app(settings: Optional[Settings] = None, token: Optional[str] = None,
             '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{code} · pvdiag</title><style>'
-            ':root{--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-xl:18px}'
+            ':root{--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-xl:22px}'
             'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;color:#17202b;'
             'font-size:var(--fs-md);line-height:1.6;font-family:-apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}'
-            '@media (prefers-color-scheme:dark){body{background:#0f141a;color:#e6ebf2}a{color:#6ea0ff}}'
-            '.card{background:transparent;padding:24px;max-width:520px}'
-            'h1{font-size:var(--fs-xl);margin:0 0 8px}p{font-size:var(--fs-sm);color:#5f6b7a;margin:0 0 16px}'
-            'a{font-size:var(--fs-sm)}</style></head><body><div class="card">'
+            '@media (prefers-color-scheme:dark){body{background:#0f141a;color:#e6ebf2}'
+            '.card{background:#151c25;border-color:#2a3440}a{color:#6ea0ff}}'
+            '.card{background:#fff;border:1px solid #dbe2ea;border-radius:14px;padding:28px 32px;max-width:560px;'
+            'box-shadow:0 8px 24px rgba(16,32,64,.06)}'
+            'h1{font-size:var(--fs-xl);margin:0 0 10px;letter-spacing:0}'
+            'p{font-size:var(--fs-sm);color:#5f6b7a;margin:0 0 18px}'
+            '.links{display:flex;gap:10px;flex-wrap:wrap}'
+            'a{font-size:var(--fs-sm);color:#b4541f;text-decoration:none;border:1px solid #dbe2ea;border-radius:8px;'
+            'padding:6px 10px}'
+            'a:hover{border-color:#b4541f}</style></head><body><div class="card">'
             f'<h1>{code} · {html.escape(title)}</h1><p>{html.escape(detail)}</p>'
-            '<p><a href="/">返回看板</a> · <a href="/overview">运行总览</a> · <a href="/monthly">月度看板</a>'
-            ' · <a href="/health">系统自检</a></p></div></body></html>',
+            '<div class="links"><a href="/">返回看板</a><a href="/overview">运行总览</a><a href="/trends">趋势看板</a>'
+            '<a href="/ops">运维看板</a><a href="/health">系统自检</a></div></div></body></html>',
             status_code=code)
 
     # 业务异常翻译成 4xx：不把 KeyError/ValueError 变成 500 堆栈页（也不会泄漏本地路径）

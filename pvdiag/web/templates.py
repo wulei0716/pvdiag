@@ -401,7 +401,7 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 
 STATION = r"""{% extends "base.html" %}{% set active='station' %}{% block title %}{{ st.name or st.station_id }}{% endblock %}{% block body %}
 <div class="top"><h1>{{ st.name or st.station_id }}</h1><span class="sub">{{ st.station_id }} · {{ st.platform }} · {{ st.region or '—' }} · 装机 {{ st.capacity_kwp or '—' }} kWp</span>
-  <div class="right"><a class="btn sm no-print" href="/interval-reports">周期简报</a><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="/report/{{ date }}.xlsx">导出 Excel</a><a class="btn sm" href="/strings?station={{ st.station_id }}">组串热力图</a><a class="btn sm" href="/calendar?station={{ st.station_id }}">月度日历</a><a class="btn sm" href="/">← 看板</a></div></div>
+  <div class="right"><a class="btn sm no-print" href="/interval-reports">周期简报</a><button class="btn sm no-print" onclick="window.print()">打印</button><a class="btn sm no-print" href="/report/{{ date }}.xlsx">导出 Excel</a><a class="btn sm" href="/strings?station={{ st.station_id }}">组串热力图</a><a class="btn sm" href="/calendar?station={{ st.station_id }}">月度日历</a><a class="btn sm" href="/stations">站点矩阵</a><a class="btn sm" href="/">← 看板</a></div></div>
 <div class="kpis">
   <div class="kpi fault"><div class="v">{{ kpi.lost_yuan | num(0) }}<small>元</small></div><div class="l">待修复损失</div></div>
   <div class="kpi low"><div class="v">{{ kpi.open_cases }}</div><div class="l">在办案例</div></div>

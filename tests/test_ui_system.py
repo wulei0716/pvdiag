@@ -8,6 +8,7 @@ import re
 from fastapi.testclient import TestClient
 
 from pvdiag.config import Settings
+from pvdiag.storage import Store
 from pvdiag.web.app import create_app
 
 
@@ -186,3 +187,15 @@ def test_intervals_per_page_selector(tmp_path):
     pages = {pp: c.get(f"/intervals?per_page={pp}").text.count("<tr>") for pp in (50, 100, 200)}
     assert pages[50] == 51 and pages[100] == 101 and pages[200] == 201
     assert c.get("/intervals?per_page=37").text.count("<tr>") == 101
+
+
+def test_station_page_drilldown_links(tmp_path):
+    """单站页有热力图/日历/站点矩阵/该站全部案例的出口。"""
+    s = Settings(data_dir=tmp_path / "data")
+    s.ensure_dirs()
+    st = Store(s.db_path, s.samples_dir)
+    st.execute("INSERT INTO stations (station_id,name,platform) VALUES ('S1','站一','csv')")
+    st.close()
+    html = TestClient(create_app(s)).get("/station/S1").text
+    for href in ("/strings?station=S1", "/calendar?station=S1", "/stations", "/review?station=S1"):
+        assert href in html, href
