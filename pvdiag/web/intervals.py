@@ -31,6 +31,7 @@ INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %
 <form class="filters" method="get" action="/intervals">
  <label class="field">电站<select name="station" onchange="this.form.submit()"><option value="">全部</option>{% for s in stations %}<option value="{{s.station_id}}" {% if station==s.station_id %}selected{% endif %}>{{s.name}}</option>{% endfor %}</select></label>
  <label class="field">状态<select name="status" onchange="this.form.submit()"><option value="">全部</option>{% for k,v in states.items() %}<option value="{{k}}" {% if status==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>
+ <label class="field">每页<select name="per_page" onchange="this.form.submit()">{% for n in (50, 100, 200) %}<option value="{{n}}" {% if per_page==n %}selected{% endif %}>{{n}} 条</option>{% endfor %}</select></label>
  <button class="sm">筛选</button>
 </form>
 <div class="kpis section-gap"><div class="kpi"><div class="v">{{metrics.cases}}</div><div class="l">本月已达到预警或告警门槛</div></div>
@@ -44,8 +45,8 @@ INDEX = """{% extends "base.html" %}{% set active='intervals' %}{% block title %
 {% for r in rows %}<tr><td>{{r.last_at}}</td><td>{{r.station_id}}<br>{{r.target_id}}</td><td><a href="/intervals/{{r.event_id}}">{{r.label}}</a></td><td>{{states.get(r.state,r.state)}}{% if r.withdrawn %} · 已撤回{% endif %}</td>
 <td>{{states.get(r.workflow,'—')}}{% if r.owner %} · {{r.owner}}{% endif %}</td><td>{{delivery.get(r.delivery,'—')}}</td></tr>
 {% else %}<tr><td colspan="6" class="empty">此范围内暂无周期事件</td></tr>{% endfor %}</tbody></table>
-{% if page>1 %}<a class="btn sm" href="?station={{station|urlencode}}&status={{status|urlencode}}&page={{page-1}}">上一页</a>{% endif %}
-{% if more %}<a class="btn sm" href="?station={{station|urlencode}}&status={{status|urlencode}}&page={{page+1}}">下一页</a>{% endif %}</section>{% endblock %}"""
+{% if page>1 %}<a class="btn sm" href="?station={{station|urlencode}}&status={{status|urlencode}}&page={{page-1}}&per_page={{per_page}}">上一页</a>{% endif %}
+{% if more %}<a class="btn sm" href="?station={{station|urlencode}}&status={{status|urlencode}}&page={{page+1}}&per_page={{per_page}}">下一页</a>{% endif %}</section>{% endblock %}"""
 
 DETAIL = """{% extends "base.html" %}{% set active='intervals' %}{% block title %}周期事件详情{% endblock %}{% block body %}
 <div class="top"><h1>{{ev.get('label') or r.kind}}</h1><span class="sub">{{r.station_id}} · {{r.target_id}}</span><div class="right"><a class="btn sm" href="/intervals">返回事件列表</a></div></div>
@@ -141,8 +142,9 @@ def interval_router(store, settings, render):
     router = APIRouter()
 
     @router.get("/intervals")
-    def listing(station: str = "", status: str = "", page: int = 1):
+    def listing(station: str = "", status: str = "", page: int = 1, per_page: int = 100):
         page = max(page, 1)
+        per_page = per_page if per_page in (50, 100, 200) else 100
         with db_session(store) as db:
             clauses = ["e.state!='record'", "(e.withdrawn=0 OR c.event_id IS NOT NULL)"]
             args = []
@@ -155,7 +157,7 @@ def interval_router(store, settings, render):
             rows = [dict(r) for r in db.execute("""SELECT e.*,c.workflow,c.owner,
                     (SELECT d.status FROM interval_delivery d WHERE d.event_id=e.event_id ORDER BY d.at DESC LIMIT 1) delivery
                     FROM interval_events e LEFT JOIN interval_cases c USING(event_id) WHERE """ +
-                    " AND ".join(clauses) + " ORDER BY e.last_at DESC,e.event_id LIMIT 101 OFFSET ?", [*args, (page-1)*100])]
+                    " AND ".join(clauses) + " ORDER BY e.last_at DESC,e.event_id LIMIT ? OFFSET ?", [*args, per_page + 1, (page - 1) * per_page])]
             for r in rows:
                 r["label"] = json.loads(r["evidence_json"]).get("label") or r["kind"]
             recent = datetime.now().replace(day=1,hour=0,minute=0,second=0,microsecond=0).isoformat()
@@ -176,7 +178,8 @@ def interval_router(store, settings, render):
             for r in db.execute("SELECT e.kind, COUNT(*) n, SUM(c.workflow='false_alarm') bad" +
                                 join + where + " AND c.workflow IN ('verified','false_alarm') GROUP BY e.kind HAVING 1.0*bad/n>0.2", scoped):
                 hints.append(f"{r['kind']} 的现场核实记录中有 {r['bad']}/{r['n']} 条误报，建议复查此类阈值。")
-        return render("intervals.html", rows=rows[:100], page=page, more=len(rows)>100, metrics=metrics, timing=timing,
+        return render("intervals.html", rows=rows[:per_page], page=page, more=len(rows) > per_page,
+                      per_page=per_page, metrics=metrics, timing=timing,
                       status=status, states=STATUS, delivery=DELIVERY, station=station, hints=hints)
 
     @router.get("/intervals/contacts")

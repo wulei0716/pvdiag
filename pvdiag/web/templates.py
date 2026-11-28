@@ -70,6 +70,10 @@ html.onb-off .onb{display:none}
 .ink{color:var(--ink)}
 .w-rule{width:330px}
 .review-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.rowact summary{list-style:none;cursor:pointer;display:inline-block}
+.rowact summary::-webkit-details-marker{display:none}
+.rowact-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:flex-end;margin-top:var(--sp-2);min-width:260px}
+.rowact-form label.block{display:flex;flex-direction:column;gap:2px}
 .hstack{display:flex;gap:var(--sp-3);align-items:flex-start;flex-wrap:wrap}
 .media{max-width:100%;height:auto;display:block}
 .gap-7{gap:var(--sp-7)}
@@ -378,11 +382,12 @@ REVIEW = r"""{% extends "base.html" %}{% set active='review' %}{% block title %}
 <td class="num {% if r.dev_today is not none and r.dev_today <= -0.05 %}neg{% endif %}">{{ r.dev_today|pct }}</td><td class="num">{{r.persist_days}} 天</td>
 <td>{{r.rule_cause}}<div class="small muted">AI：<b class="ink">{{r.ai_cause or '—'}}</b> {{ (r.confidence*100)|num(0) ~ '%' if r.confidence is not none else '' }}</div></td>
 <td class="small">{{r.first_date}}</td><td class="small">{{r.action or '—'}}</td>
-<td><form class="inline review-acts" method="post" action="/review/{{r.suspect_id}}/confirm"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
-<select name="true_cause" aria-label="真实原因"><option value="">原因同判定</option>{% for c in causes %}<option>{{c}}</option>{% endfor %}</select>
-<button class="ok sm">确认</button>
-<select name="reason" aria-label="驳回原因" class="ml-2">{% for x in reasons %}<option>{{x}}</option>{% endfor %}</select>
-<button class="danger sm" formaction="/review/{{r.suspect_id}}/reject" formmethod="post">驳回</button></form></td>
+<td><details class="rowact"><summary class="btn sm">处理</summary>
+<form class="rowact-form" method="post" action="/review/{{r.suspect_id}}/confirm"><input type="hidden" name="back" value="/review?station={{station}}&grade={{grade}}">
+<label class="small block">真实原因<select name="true_cause"><option value="">原因同判定</option>{% for c in causes %}<option>{{c}}</option>{% endfor %}</select></label>
+<button class="ok sm">确认异常</button>
+<label class="small block">驳回原因<select name="reason">{% for x in reasons %}<option>{{x}}</option>{% endfor %}</select></label>
+<button class="danger sm" formaction="/review/{{r.suspect_id}}/reject" formmethod="post">驳回</button></form></details></td>
 </tr>{% else %}<tr><td colspan="8" class="empty">队列为空。下一次巡检后新的嫌疑会出现在这里。</td></tr>{% endfor %}</tbody></table>
 {{ pager(page, pages, total, base) }}
 </section>

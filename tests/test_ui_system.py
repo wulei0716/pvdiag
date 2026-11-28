@@ -170,3 +170,19 @@ def test_home_cards_grouped_and_nav_order():
     assert html.count('class="boothub-item"') == 16
     nav = html.split('<nav class="side"')[1].split("</nav>")[0]
     assert nav.index("闭环漏斗") < nav.index("处置效率") < nav.index("每日报告")
+
+
+def test_review_actions_collapsed_and_form_still_posts():
+    """复核行内操作收进 <details>：行高降下来，但确认/驳回表单与字段仍在（可直接提交）。"""
+    html = TestClient(create_app(Settings.load())).get("/review").text
+    assert '<details class="rowact">' in html
+    assert 'name="true_cause"' in html and 'name="reason"' in html
+    assert 'formaction="/review/' in html
+
+
+def test_intervals_per_page_selector(tmp_path):
+    """周期事件支持 50/100/200 每页；非法值回落到 100。"""
+    c = TestClient(create_app(Settings.load()))
+    pages = {pp: c.get(f"/intervals?per_page={pp}").text.count("<tr>") for pp in (50, 100, 200)}
+    assert pages[50] == 51 and pages[100] == 101 and pages[200] == 201
+    assert c.get("/intervals?per_page=37").text.count("<tr>") == 101
