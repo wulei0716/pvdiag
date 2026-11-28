@@ -24,10 +24,34 @@ def _nice_ticks(lo: float, hi: float, n: int = 5) -> List[float]:
     return out
 
 
+
+
+def _text_px(text: str, size: float = 13.0) -> float:
+    """粗略估算文字像素宽度：全角/CJK 按 1em，ASCII 按 0.55em。"""
+    total = 0.0
+    for ch in str(text):
+        total += size if ord(ch) > 0x2E80 else size * 0.55
+    return total
+
+
+def _fit_text(text: str, max_px: float, size: float = 13.0) -> str:
+    """按像素宽度截断并加省略号——比按字符数截断更不容易在边缘被裁掉。"""
+    text = str(text)
+    if _text_px(text, size) <= max_px:
+        return text
+    ell = "…"
+    out = ""
+    for ch in text:
+        if _text_px(out + ch + ell, size) > max_px:
+            break
+        out += ch
+    return (out + ell) if out else ell
+
+
 def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_label: str = "",
                width: int = 640, height: int = 260, label_every: int = 4) -> str:
     """series: [{label, data: [float|None,...]}]；两条线时第 1 条为该串（粗、故障色）、第 2 条为群组中位（虚线）"""
-    ml, mr, mt, mb = 44, 12, 26, 36
+    ml, mr, mt, mb = 56, 12, 26, 36
     W, H = width - ml - mr, height - mt - mb
     vals = [v for s in series for v in s["data"] if v is not None]
     lo, hi = (0.0, 1.0) if not vals else (min(0.0, min(vals)), (max(vals) or 1.0) * 1.08)
@@ -46,7 +70,8 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
         p.append(f'<text x="{ml - 6}" y="{y + 4:.1f}" text-anchor="end" class="ax">{t:g}</text>')
     for i, lab in enumerate(labels):
         if i % label_every == 0:
-            p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="middle" class="ax">{escape(str(lab))}</text>')
+            anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
+            p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab))}</text>')
     if y_label:
         p.append(f'<text x="{ml - 6}" y="{mt - 8}" text-anchor="end" class="ax">{escape(y_label)}</text>')
     p.append(f'<line x1="{ml}" y1="{mt + H}" x2="{ml + W}" y2="{mt + H}" class="axis"/>')
@@ -80,7 +105,7 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
 def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather: Sequence[str], title: str = "",
               hlines: Sequence[float] = (-3.0, -5.0), width: int = 640, height: int = 260, y_min: float = -15, y_max: float = 5) -> str:
     """偏差趋势：按天一根柱，颜色 = 天气（晴好/多云/阴雨），红虚线 = 阈值"""
-    ml, mr, mt, mb = 40, 12, 26, 40
+    ml, mr, mt, mb = 52, 12, 26, 40
     W, H = width - ml - mr, height - mt - mb
     vals = [v for v in values if v is not None]
     lo = max(min(y_min, min(vals) if vals else y_min), -100.0)
@@ -115,7 +140,8 @@ def bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], weather:
     step = max(1, n // 8)
     for i, lab in enumerate(labels):
         if i % step == 0:
-            p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="middle" class="ax">{escape(str(lab)[5:])}</text>')
+            anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
+            p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab)[5:])}</text>')
     x = ml
     for c, t in (("var(--c-clear)", "晴好天"), ("var(--c-cloudy)", "多云"), ("var(--c-dim)", "阴雨/缺数据")):
         p.append(f'<rect x="{x}" y="{height - 12}" width="12" height="8" fill="{c}" rx="1"/><text x="{x + 16}" y="{height - 4}" class="lg">{t}</text>')
@@ -130,7 +156,7 @@ def hbar_chart(rows: List[Dict], value_key: str = "value", label_key: str = "lab
     if not rows:
         return '<p class="empty">暂无数据</p>'
     mx = max((r[value_key] or 0) for r in rows) or 1
-    rh, gap, ml = 20, 7, 120
+    rh, gap, ml = 20, 7, 132
     height = len(rows) * (rh + gap) + 8
     p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
          f'width="{width}" height="{height}" role="img">']
@@ -140,7 +166,8 @@ def hbar_chart(rows: List[Dict], value_key: str = "value", label_key: str = "lab
         href = r.get(href_key) if href_key else ""
         if href:
             p.append(f'<a href="{escape(str(href))}">')
-        p.append(f'<text x="{ml - 10}" y="{y + rh - 6}" text-anchor="end" class="lb">{escape(str(r[label_key]))[:22]}</text>')
+        label = _fit_text(r[label_key], ml - 22)
+        p.append(f'<text x="{ml - 10}" y="{y + rh - 6}" text-anchor="end" class="lb">{escape(label)}</text>')
         p.append(f'<rect x="{ml}" y="{y}" width="{w:.1f}" height="{rh}" rx="3" '
                  f'fill="{r.get("color", "var(--c-low)")}"/>')
         p.append(f'<text x="{ml + w + 8:.1f}" y="{y + rh - 6}" class="lb">{r[value_key]:,.0f}{unit}</text>')
@@ -167,20 +194,21 @@ def dev_color(dev: Optional[float], zero: bool = False, nodata: bool = False) ->
     return "var(--c-cell-ok)"
 
 
-def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, label_w: int = 110,
+def heatmap(inverters: List[Dict], max_pv: int, cell: int = 22, gap: int = 4, label_w: int = 128,
             sparse: bool = False) -> str:
     """电站组串热力图：行 = 逆变器，列 = pv 编号；格子颜色 = 今日互比偏差，描边 = 在办案例分级。
     inverters: [{inverter_id, name, cells: {pv_index: {dev, zero, grade, string_id, cause, nodata}}}]"""
     cols = max(max_pv, 1)
     width = label_w + cols * (cell + gap) + 8
     height = 22 + len(inverters) * (cell + gap) + 6
-    p = [f'<svg class="heat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="max-width:100%;height:auto;display:block" role="img" aria-label="组串热力图">']
+    p = [f'<svg class="heat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="组串热力图">']
     for c in range(cols):
         if c % 2 == 0 or cols <= 16:
             p.append(f'<text x="{label_w + c * (cell + gap) + cell / 2:.1f}" y="12" text-anchor="middle" class="ax">pv{c + 1}</text>')
     for r, inv in enumerate(inverters):
         y = 20 + r * (cell + gap)
-        p.append(f'<text x="{label_w - 8}" y="{y + cell - 6}" text-anchor="end" class="lb">{escape(str(inv.get("name") or inv["inverter_id"]))[:16]}</text>')
+        name = _fit_text(inv.get("name") or inv["inverter_id"], label_w - 18)
+        p.append(f'<text x="{label_w - 8}" y="{y + cell - 6}" text-anchor="end" class="lb">{escape(name)}</text>')
         for c in range(cols):
             x = label_w + c * (cell + gap)
             info = inv["cells"].get(c + 1)
@@ -271,7 +299,7 @@ def funnel_steps(steps: List[Dict], *, width: int = 760, href_key: str = "") -> 
     if not steps:
         return '<p class="empty">暂无数据</p>'
     top = max((s["n"] for s in steps), default=1) or 1
-    rh, gap, ml, mr = 30, 8, 92, 150
+    rh, gap, ml, mr = 30, 8, 92, 270
     height = len(steps) * (rh + gap) + 6
     p = [f'<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
          f'width="{width}" height="{height}" role="img" aria-label={quoteattr("闭环漏斗")}>']
@@ -286,8 +314,9 @@ def funnel_steps(steps: List[Dict], *, width: int = 760, href_key: str = "") -> 
         conv = ""
         if i and steps[i - 1]["n"]:
             conv = f"（{s['n'] / steps[i - 1]['n']:.0%}）"
-        dwell = f" · 中位 {s['dwell']:.1f} 天" if s.get("dwell") is not None else ""
-        p.append(f'<text x="{ml + w + 8:.1f}" y="{y + rh - 9}" class="lb">{s["n"]} 例{conv}{dwell}</text>')
+        dwell = f" · {s['dwell']:.1f} 天" if s.get("dwell") is not None else ""
+        # 固定右侧列（不随条长移动），长文本才不会被画布右边裁掉
+        p.append(f'<text x="{width - mr + 6}" y="{y + rh - 9}" class="lb">{s["n"]} 例{conv}{dwell}</text>')
         if href:
             p.append("</a>")
     p.append("</svg>")
@@ -306,7 +335,7 @@ def event_timeline(rows: List[Dict], day: str, *, width: int = 780, lane: int = 
         return '<p class="empty">这一天没有周期事件</p>'
     base = datetime.fromisoformat(day + "T00:00:00")
     span = 24 * 3600.0
-    ml, mr, mt = 132, 14, 24
+    ml, mr, mt = 150, 14, 24
     W = width - ml - mr
     height = mt + len(rows) * (lane + 4) + 18
     x = lambda t: ml + max(0.0, min(1.0, (t - base).total_seconds() / span)) * W
@@ -315,7 +344,8 @@ def event_timeline(rows: List[Dict], day: str, *, width: int = 780, lane: int = 
     for h in range(0, 25, 2):
         gx = ml + h / 24 * W
         p.append(f'<line x1="{gx:.1f}" y1="{mt - 6}" x2="{gx:.1f}" y2="{height - 14}" stroke="var(--line)" stroke-width="1"/>')
-        p.append(f'<text x="{gx:.1f}" y="{mt - 10}" text-anchor="middle" class="ax">{h:02d}</text>')
+        anchor = "start" if h == 0 else ("end" if h == 24 else "middle")
+        p.append(f'<text x="{gx:.1f}" y="{mt - 10}" text-anchor="{anchor}" class="ax">{h:02d}</text>')
     for i, r in enumerate(rows):
         y = mt + i * (lane + 4)
         try:
@@ -326,7 +356,7 @@ def event_timeline(rows: List[Dict], day: str, *, width: int = 780, lane: int = 
         if end < start:
             end = start
         x1, x2 = x(start), x(max(end, start + timedelta(minutes=15)))
-        label = str(r.get("target_id") or "")[:18]
+        label = _fit_text(r.get("target_id") or "", ml - 20)
         p.append(f'<text x="{ml - 8}" y="{y + lane - 7}" text-anchor="end" class="lb">{escape(label)}</text>')
         tip = f'{r.get("kind", "")} {start:%H:%M}–{end:%H:%M}' + (f'（{r["state"]}）' if r.get("state") else "")
         p.append(f'<rect x="{x1:.1f}" y="{y}" width="{max(3.0, x2 - x1):.1f}" height="{lane}" rx="3" '

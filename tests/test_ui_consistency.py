@@ -148,3 +148,38 @@ def test_print_styles_handle_boards(client):
     assert ".grid,.kpis{display:block!important}" in css
     assert "display:table" in css
     assert ".vtl{display:none!important}" in css
+
+
+def test_charts_and_tables_cannot_overflow():
+    """图表防溢出契约：①文字按像素截断 ②所有坐标落在画布内 ③SVG 与宽表在窄屏可缩放/横滚。"""
+    import re
+    from pvdiag.web.svgchart import (_fit_text, _text_px, bar_chart, event_timeline, funnel_steps,
+                                     hbar_chart, heatmap, line_chart)
+
+    # 1) 按像素截断
+    long_label = "SG-2126961-INV01-pv12-超长标签"
+    fitted = _fit_text(long_label, 100)
+    assert _text_px(fitted) <= 100 and fitted.endswith("…")
+
+    # 2) 所有图表坐标都在画布内
+    samples = {
+        "line": line_chart(["2026-11-01", "2026-11-30"], [{"label": "案例", "data": [1, 9]}], "每天新增案例", "件"),
+        "bar": bar_chart(["2026-11-01", "2026-11-30"], [-1.0, -6.0], ["clear", "clear"], "偏差 %"),
+        "hbar": hbar_chart([{"label": long_label, "value": 12345.6}], unit=" 元"),
+        "funnel": funnel_steps([{"label": "发现", "n": 1234, "dwell": 2.0}, {"label": "复核", "n": 600, "dwell": 1.2}]),
+        "timeline": event_timeline([{"target_id": long_label, "kind": "zero_output",
+                                     "opened_at": "2026-11-26T09:00:00", "last_at": "2026-11-26T11:00:00"}],
+                                   "2026-11-26"),
+        "heat": heatmap([{"inverter_id": "I", "name": long_label,
+                          "cells": {1: {"string_id": "s1", "dev": -0.06}}}], 4),
+    }
+    for name, svg in samples.items():
+        width = float(re.search(r'width="([0-9.]+)"', svg).group(1))
+        coords = [float(x) for x in re.findall(r'[xy]="(-?[0-9.]+)"', svg)]
+        assert all(-1 <= c <= width + 1 for c in coords), name
+
+    # 3) 样式兜底
+    css = TestClient(create_app(Settings.load())).get("/overview").text.split("<style>")[1].split("</style>")[0]
+    assert "svg{max-width:100%}" in css
+    assert "svg.heat{max-width:100%;height:auto;display:block}" in css
+    assert "@media (max-width:1100px)" in css and "table{display:block;overflow-x:auto" in css

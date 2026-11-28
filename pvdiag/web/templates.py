@@ -108,7 +108,9 @@ main{padding:var(--sp-9) var(--sp-11) 48px;min-width:0}
 .panel h2 .hint{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
 .grid{display:grid;gap:var(--sp-7)}
 .cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols-3-1{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
-@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}}
+@media (max-width:1100px){.cols-2,.cols-3-1{grid-template-columns:1fr}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th{position:static}}
 /* 紧凑模式：数据密集页（复核/工单/热力图）一屏多看几行 */
 html.dense table td,html.dense table th{padding:var(--sp-1) var(--sp-3)}
 html.dense .panel{padding:var(--sp-5) var(--sp-6)}
@@ -136,6 +138,9 @@ html.dense .top{margin-bottom:var(--sp-5)}
   .vtl{display:none!important}
   .chip{border-color:#bbb}
   svg.chart{max-width:100%;height:auto;display:block;margin:0 auto;page-break-inside:avoid}
+svg.heat{max-width:100%;height:auto;display:block}
+svg{max-width:100%}
+.filters select,.filters input{max-width:100%}
 }
 
 /* 手机：表格横向滚动、KPI 两列、导航横排、面板紧凑 */
