@@ -125,6 +125,9 @@ class DispatchCfg(BaseModel):
     site_visit_cost_yuan: float = 300.0  # 误派一次现场核查成本（用于优先级与门控）
     merge_same_roof: bool = True         # 同屋面多串合并区域工单
     stale_alert_days: int = 7            # 工单超过 N 天没推进（草稿未确认/已派未完工/待复查）→ 每日提醒
+    sla_dispatch_days: int = 1           # SLA：草稿 → 派发 允许的最大天数
+    sla_repair_days: int = 3             # SLA：派发 → 完工 允许的最大天数
+    sla_recheck_days: int = 2            # SLA：完工 → 复查 允许的最大天数
 
 
 class LossCfg(BaseModel):

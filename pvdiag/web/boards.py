@@ -48,7 +48,15 @@ WORKLOAD_TEMPLATE = r"""{% extends "base.html" %}{% set active='workload' %}{% b
  <div class="kpi low"><div class="v">{% if kpi.repair_median is not none %}{{ kpi.repair_median|num(1) }}{% else %}—{% endif %}<small>天</small></div><div class="l">修复周期（派发→完工，中位）</div></div>
  <div class="kpi {% if kpi.recheck_pass is not none and kpi.recheck_pass >= 0.8 %}ok{% endif %}"><div class="v">{% if kpi.recheck_pass is not none %}{{ (kpi.recheck_pass*100)|num(0) }}<small>%</small>{% else %}—{% endif %}</div><div class="l">复查通过率</div></div>
  <div class="kpi {% if kpi.stale %}fault{% endif %}"><div class="v">{{ kpi.stale }}</div><div class="l">超 {{ stale_days }} 天未推进</div></div>
+ <div class="kpi {% if sla.total %}low{% endif %}"><div class="v">{{ sla.total }}<small>张</small></div><div class="l">SLA 超时（派发 {{ sla_dispatch }}d / 修复 {{ sla_repair }}d / 复查 {{ sla_recheck }}d）</div></div>
 </div>
+
+<section class="panel section-gap"><h2>SLA 在各阶段超时的工单<span class="hint">草稿超 {{ sla_dispatch }} 天、派发超 {{ sla_repair }} 天、完工待复查超 {{ sla_recheck }} 天</span></h2>
+ <table><thead><tr><th>阶段</th><th class="num">超时张数</th><th class="num">最久</th></tr></thead><tbody>
+ {% for row in sla.rows %}<tr><td>{{ row.stage }}</td><td class="num">{{ row.n }}</td><td class="num">{{ row.worst }} 天</td></tr>{% else %}
+ <tr><td colspan="3"><p class="empty">所有工单都在 SLA 内</p></td></tr>{% endfor %}
+ </tbody></table>
+</section>
 
 <section class="grid cols-2">
  <div class="panel"><h2>工单状态分布</h2>{{ chart_status | safe }}</div>
@@ -165,6 +173,22 @@ def boards_router(store, settings, render):
                                        ["clear"] * len(weekly), "每周修复周期中位数（天）", hlines=(),
                                        y_min=0, y_max=max(1.0, float(weekly.max()) * 1.25))
 
+        # SLA：按阶段算停留天数，超过阈值即计入（只读看板，不改工单状态，避免误升级）
+        sla_rows, sla_total = [], 0
+        if not df.empty:
+            stages = [("草稿未派发", "draft", "created_at", settings.dispatch.sla_dispatch_days),
+                      ("已派未完工", "sent", "sent_at", settings.dispatch.sla_repair_days),
+                      ("完工待复查", "done", "closed_at", settings.dispatch.sla_recheck_days)]
+            for label, status, col, limit in stages:
+                sub = df[(df["status"] == status) & df[col].notna()].copy()
+                if sub.empty:
+                    continue
+                age = (pd.to_datetime(date.today().isoformat()) - pd.to_datetime(sub[col])).dt.total_seconds() / 86400
+                breach = age[age > limit]
+                if len(breach):
+                    sla_total += len(breach)
+                    sla_rows.append({"stage": label, "n": len(breach), "worst": int(round(float(breach.max())))})
+
         slowest = []
         if not df.empty:
             act = df[df["status"].isin(["draft", "sent", "done", "reopened"])].sort_values("age_days", ascending=False)
@@ -172,7 +196,12 @@ def boards_router(store, settings, render):
                 .fillna({"age_days": 0}).to_dict("records")
         kpi = {"dispatch_median": dispatch_median, "repair_median": repair_median,
                "recheck_pass": recheck_pass, "stale": stale}
-        return render("workload.html", kpi=kpi, stale_days=stale_days, slowest=slowest,
+        sla = {"total": sla_total, "rows": sla_rows,
+               "dispatch": settings.dispatch.sla_dispatch_days,
+               "repair": settings.dispatch.sla_repair_days,
+               "recheck": settings.dispatch.sla_recheck_days}
+        return render("workload.html", kpi=kpi, stale_days=stale_days, slowest=slowest, sla=sla,
+                      sla_dispatch=sla["dispatch"], sla_repair=sla["repair"], sla_recheck=sla["recheck"],
                       chart_status=chart_status, chart_weekly=weekly_svg)
 
     return router

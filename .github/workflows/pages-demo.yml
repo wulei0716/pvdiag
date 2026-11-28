@@ -1,0 +1,50 @@
+name: Pages Demo
+
+# 用合成数据重建公网演示站（不含任何真实电站数据），推送 gh-pages 由 Pages 发布。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-demo
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[web,dev]"
+      - name: 生成合成数据
+        run: |
+          pvdiag init --data-dir ./data
+          pvdiag simulate --out ./demo --days 60 --load
+          pvdiag backfill --start 2026-10-01 --end 2026-10-30 --no-ingest || true
+          pvdiag run --date 2026-10-30 --no-ingest --settlement || true
+          pvdiag doctor --date 2026-10-30 || true
+      - name: 导出静态站
+        run: |
+          pvdiag export-site --out ./site
+          test -f site/index.html
+          grep -q "静态演示版" site/index.html
+      - name: 发布到 gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
+          user_name: pvdiag-demo-bot
+          user_email: demo@users.noreply.github.com
+          commit_message: "demo: 自动重建静态演示站（合成数据）"

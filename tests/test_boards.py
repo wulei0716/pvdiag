@@ -50,3 +50,16 @@ def test_workload_page_reports_latency_and_stale(tmp_path):
     assert "处置效率" in html and "派发时延" in html and "修复周期" in html
     assert "W2" in html                                             # 卡住的草稿进"最慢"表
     assert html.count("<svg") >= 1
+
+
+def test_workload_reports_sla_breaches(tmp_path):
+    """SLA 超时是只读统计：草稿超 1 天、派发超 3 天、完工待复查超 2 天都要点名。"""
+    s = _env(tmp_path)
+    client = TestClient(create_app(s))
+    store = Store(s.db_path, s.samples_dir)
+    old = (date.today() - timedelta(days=9)).isoformat() + "T09:00:00"
+    store.execute("INSERT INTO workorders (wo_id,station_id,cause,status,priority,created_at) "
+                  "VALUES ('W-SLA','S1','积灰','draft',5,?)", (old,))
+    store.close()
+    html = client.get("/workload").text
+    assert "SLA 超时" in html and "草稿未派发" in html and "超时张数" in html

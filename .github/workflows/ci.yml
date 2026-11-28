@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**", "release/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,6 +17,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      TZ: Asia/Shanghai          # 业务日期与审计时间戳都按站点时区，CI 也固定住
+      LANG: C.UTF-8
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +65,9 @@ jobs:
           pvdiag station list
           pvdiag backup --keep 2
           pvdiag station remove --station ST01 --dry-run --force | head -20
+          pvdiag maintain --keep 2
+          pvdiag export-site --out ./site
+          test -f site/index.html && grep -q "静态演示版" site/index.html
       - name: Public-data benchmark（Kaggle 两站 + NREL 标注片段 + 弱标注训练）
         if: matrix.python-version == '3.12'
         run: pvdiag bench --dataset all --out ./bench
