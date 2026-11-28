@@ -241,11 +241,11 @@ form{display:none!important}
   <a class="item " href="#">运维看板</a>
   <a class="item " href="#">操作审计</a>
   <a class="item " href="health.html">系统自检</a>
-  <div class="foot">最近巡检日 2026-11-26<br>11-28 10:14
+  <div class="foot">最近巡检日 2026-11-26<br>11-28 10:17
     <div class="mt-3"><button type="button" class="linklike" onclick="(function(){var d=document.documentElement;var on=d.classList.toggle('dense');try{localStorage.setItem('pv-density',on?'dense':'comfy')}catch(e){}this.textContent=on?'切回舒适':'紧凑显示'}).call(this)">紧凑显示</button></div>
   </div>
 </nav>
-<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 10:14</div>
+<main id="main" tabindex="-1"><div class="demo-banner" style="margin:0 0 var(--sp-5);padding:var(--sp-3) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);font-size:var(--fs-sm);color:var(--muted)">静态演示版：交互按钮不可用，数据已脱敏 · 生成于 2026-11-28 10:17</div>
 
 
 <div class="top"><h1>处置效率</h1><span class="sub">派单快不快、修得慢不慢、修完复查过不过——按环节问责</span>
@@ -257,6 +257,7 @@ form{display:none!important}
  <div class="kpi "><div class="v">—</div><div class="l">复查通过率</div></div>
  <div class="kpi "><div class="v">0</div><div class="l">超 7 天未推进</div></div>
  <div class="kpi "><div class="v">0<small>张</small></div><div class="l">SLA 超时（派发 1d / 修复 3d / 复查 2d）</div></div>
+ <div class="kpi low"><div class="v">4<small>张</small></div><div class="l">近 30 天已自动升级</div></div>
 </div>
 
 <section class="panel section-gap"><h2>SLA 在各阶段超时的工单<span class="hint">草稿超 1 天、派发超 3 天、完工待复查超 2 天</span></h2>
@@ -271,7 +272,17 @@ form{display:none!important}
  <div class="panel"><h2>近 8 周修复周期（中位天数）</h2><p class="empty">样本不足</p></div>
 </section>
 
-<section class="panel table-panel section-gap">
+<section class="panel table-panel section-gap"><h2>最近自动升级<span class="hint">超 SLA 自动提优先级，每张单 3 天内最多升一次</span></h2>
+ <table><thead><tr><th>时间</th><th>工单</th><th>说明</th></tr></thead><tbody>
+ <tr><td class="small">2026-11-28T09:45:16.628132</td><td class="small">WO-P-101941375715</td><td class="small muted">草稿未派发 超 1 天，优先级 18.0→23.4</td></tr>
+ <tr><td class="small">2026-11-28T09:45:16.628095</td><td class="small">WO-P-924653510953</td><td class="small muted">草稿未派发 超 1 天，优先级 21.0→27.3</td></tr>
+ <tr><td class="small">2026-11-28T09:45:16.628055</td><td class="small">WO-P-158263428856</td><td class="small muted">草稿未派发 超 1 天，优先级 28.0→36.4</td></tr>
+ <tr><td class="small">2026-11-28T09:45:16.627996</td><td class="small">WO-P-598679475887</td><td class="small muted">草稿未派发 超 1 天，优先级 29.0→37.7</td></tr>
+ 
+ </tbody></table>
+</section>
+
+<section class="panel table-panel section-gap"><h2>停留最久的在办工单</h2>
  <table><thead><tr><th>工单</th><th>电站</th><th>原因</th><th class="num">已停留</th><th class="num">日损失</th><th>状态</th></tr></thead><tbody>
  <tr><td><a class="id" href="#">WO-P-598679475887</a></td><td>DEMO-3</td>
   <td>组件衰减/积灰</td><td class="num">0 天</td><td class="num">3.0 kWh</td>
