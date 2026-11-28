@@ -182,3 +182,22 @@ def test_launchd_check_reports_missing_agents():
     assert status == "ok" and "3 个任务" in detail
     status, detail = _launchd_check(labels, runner=lambda x: x != "c")
     assert status == "warn" and "未加载：c" in detail
+
+
+def test_web_code_check_detects_stale_process(tmp_path):
+    """控制台进程比 web 源码旧时要提醒重启（这次页面没更新的根因就是忘了重启）。"""
+    from datetime import datetime, timedelta
+    from pvdiag.config import Settings
+    from pvdiag.health import _web_code_check
+    root = tmp_path
+    (root / "pvdiag" / "web").mkdir(parents=True)
+    f = root / "pvdiag" / "web" / "app.py"
+    f.write_text("x", encoding="utf-8")
+    s = Settings(data_dir=root / "data")
+    s.ensure_dirs()
+    stale = (datetime.now() - timedelta(days=1)).strftime("%a %b %d %H:%M:%S %Y")
+    status, detail = _web_code_check(s, process_start=stale)
+    assert status == "warn" and "重启" in detail
+    fresh = (datetime.now() + timedelta(minutes=1)).strftime("%a %b %d %H:%M:%S %Y")
+    status, detail = _web_code_check(s, process_start=fresh)
+    assert status == "ok"

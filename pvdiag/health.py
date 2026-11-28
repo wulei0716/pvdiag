@@ -110,6 +110,9 @@ def run_health_checks(settings: Settings, store: Store, run_date: date) -> List[
     # 定时任务是否还在跑：间隔 tick 心跳 + 每日巡检最后成功时间
     add("间隔调度心跳", *_heartbeat_check(settings, store))
 
+    # 控制台代码是否比进程新（改完代码忘了重启是最常见的"页面没变"原因）
+    add("控制台代码版本", *_web_code_check(settings))
+
     # launchd 任务是否都还在（被卸载/重装后最容易漏的就是这个）
     add("定时任务", *_launchd_check())
 
@@ -205,6 +208,36 @@ def _slo_check(settings: Settings, store: Store) -> tuple[str, str]:
     status = "ok" if ratio >= 0.95 and worst_ratio >= 0.9 else ("warn" if ratio >= 0.8 and worst_ratio >= 0.6 else "fail")
     note = f"，在线窗口 {window} 个 15 分钟点" if window < 90 else ""
     return status, f"{latest_day} 采集到位 {ratio:.1%}（相对在线窗口）{worst_txt}{note}"
+
+
+def _web_code_check(settings: Settings, process_start: str = "") -> tuple[str, str]:
+    """控制台进程是否是旧代码：比较 pvdiag/web 下最新修改时间与 serve 进程启动时间。"""
+    import subprocess
+    import sys
+    root = settings.data_dir.parent
+    candidates = [p for p in (root / "pvdiag" / "web").glob("*.py")]
+    if not candidates:
+        return "ok", "未找到 web 源码目录，跳过"
+    newest = max(p.stat().st_mtime for p in candidates)
+    if not process_start:
+        if sys.platform not in ("darwin", "linux"):
+            return "ok", "非 macOS/Linux，跳过进程时间检查"
+        try:
+            pids = subprocess.run(["pgrep", "-f", "pvdiag serve"], capture_output=True, text=True, timeout=5).stdout.split()
+            if not pids:
+                return "ok", "控制台未在运行（pvdiag serve）"
+            process_start = subprocess.run(["ps", "-o", "lstart=", "-p", pids[0]],
+                                           capture_output=True, text=True, timeout=5).stdout.strip()
+        except Exception:
+            return "ok", "无法读取控制台进程（跳过）"
+    try:
+        from datetime import datetime as _dt
+        started = _dt.strptime(process_start, "%a %b %d %H:%M:%S %Y").timestamp()
+    except ValueError:
+        return "ok", "进程启动时间格式未知（跳过）"
+    if newest > started + 5:
+        return "warn", "web 代码比控制台进程新：重启后页面才会更新（launchctl kickstart -k gui/$(id -u)/com.pvdiag.web）"
+    return "ok", "控制台运行的是最新代码"
 
 
 LAUNCHD_LABELS = ("com.pvdiag.web", "com.pvdiag.daily", "com.pvdiag.intervals", "com.pvdiag.demo")

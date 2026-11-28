@@ -79,7 +79,7 @@ def line_chart(labels: Sequence[str], series: List[Dict], title: str = "", y_lab
         anchor = "start" if i == 0 else ("end" if i == n - 1 else "middle")
         p.append(f'<text x="{sx(i):.1f}" y="{mt + H + 14}" text-anchor="{anchor}" class="ax">{escape(str(lab))}</text>')
     if y_label:
-        p.append(f'<text x="{ml - 6}" y="{mt - 8}" text-anchor="end" class="ax">{escape(y_label)}</text>')
+        p.append(f'<text x="{width - mr}" y="15" text-anchor="end" class="ax">{escape(y_label)}</text>')
     p.append(f'<line x1="{ml}" y1="{mt + H}" x2="{ml + W}" y2="{mt + H}" class="axis"/>')
     many = len(series) > 2
     for k, s in enumerate(series):
