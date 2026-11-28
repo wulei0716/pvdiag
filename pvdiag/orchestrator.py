@@ -214,6 +214,15 @@ def render_markdown(r: Dict) -> str:
         for st, v in (loss.get("by_station") or {}).items():
             L.append(f"- {st}: {v['lost_kwh']:.0f} kWh / {v['lost_yuan']:.0f} 元")
         L.append("")
+    ops = (r.get("board") or {}).get("ops_week") or {}
+    if ops:
+        L.append("## 本周运维摘要")
+        rate = f"{ops['reject_rate']:.0%}" if ops.get("reject_rate") is not None else "—"
+        L.append(f"- 复核 {ops.get('reviews', 0)} 条（确认/改判 {ops.get('confirms', 0)}、驳回 {ops.get('rejects', 0)}，驳回率 {rate}）")
+        L.append(f"- 操作审计 {ops.get('audits', 0)} 条，其中静默开关变更 {ops.get('switch_changes', 0)} 次")
+        if ops.get("failed_jobs"):
+            L.append(f"- ⚠️ 失败作业 {ops['failed_jobs']} 个（`pvdiag jobs list --status failed` 查看）")
+        L.append("")
     if r.get("workorders"):
         L.append("## 工单（草稿需人工一键确认发送）")
         L.append("| 工单 | 电站 | 区域 | 原因 | 优先级 | 损失/天 | 累计损失 | 状态 |")

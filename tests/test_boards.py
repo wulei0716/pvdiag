@@ -132,3 +132,15 @@ def test_ops_board_shows_jobs_alerts_audit(tmp_path):
     assert "拉取失败：HTTP 503" in html
     assert "张三" in html and "review.confirm" in html
     assert "failed" in html
+
+
+def test_daily_markdown_includes_weekly_ops_summary():
+    """日报正文要有"本周运维摘要"：复核量、驳回率、开关变更、失败作业。"""
+    from pvdiag.orchestrator import render_markdown
+    md = render_markdown({"date": "2026-11-28", "agents": {}, "suspects": [], "loss": {}, "workorders": None,
+                          "board": {"ops_week": {"reviews": 40, "confirms": 26, "rejects": 14, "reject_rate": 0.35,
+                                                 "audits": 57, "switch_changes": 2, "failed_jobs": 1}}})
+    assert "本周运维摘要" in md
+    assert "复核 40 条" in md and "驳回率 35%" in md
+    assert "静默开关变更 2 次" in md
+    assert "失败作业 1 个" in md

@@ -71,6 +71,26 @@ class MonitorAgent(Agent):
                 res.alerts.append(f"{st} 数据时延 {lag} 天（最后数据 {last}）—— 检查拉数任务/授权/配额")
         board["ingest"] = ingest
 
+        # ---- 本周运维摘要（给日报/管理层看：谁在干活、驳回多少、开关动过几次）
+        try:
+            from datetime import timedelta as _td
+            since7 = (ctx.run_date - _td(days=7)).isoformat()
+            rv = ctx.store.query("SELECT decision FROM reviews WHERE substr(reviewed_at,1,10)>=?", (since7,))
+            n_rev = int(len(rv))
+            n_rej = int((rv["decision"] == "reject").sum()) if n_rev else 0
+            n_conf = int(rv["decision"].isin(["confirm", "modify"]).sum()) if n_rev else 0
+            board["ops_week"] = {
+                "reviews": n_rev, "confirms": n_conf, "rejects": n_rej,
+                "reject_rate": round(n_rej / n_rev, 3) if n_rev else None,
+                "audits": int(ctx.store.scalar("SELECT COUNT(*) FROM audit_log WHERE substr(at,1,10)>=?", (since7,)) or 0),
+                "switch_changes": int(ctx.store.scalar(
+                    "SELECT COUNT(*) FROM audit_log WHERE action LIKE 'intervals.switch%' AND substr(at,1,10)>=?",
+                    (since7,)) or 0),
+                "failed_jobs": int(ctx.store.scalar("SELECT COUNT(*) FROM jobs WHERE status='failed'") or 0),
+            }
+        except Exception:                    # 遥测失败不影响监控主流程
+            board["ops_week"] = {}
+
         # ---- 采集 SLO（与 doctor 同口径：相对记录仪在线窗口）
         try:
             from ..health import _slo_check
