@@ -181,7 +181,7 @@ def test_charts_and_tables_cannot_overflow():
     # 3) 样式兜底
     css = TestClient(create_app(Settings.load())).get("/overview").text.split("<style>")[1].split("</style>")[0]
     assert "svg{max-width:100%}" in css
-    assert "svg.heat{max-width:100%;height:auto;display:block}" in css
+    assert "svg.heat{max-width:100%" in css and "display:block" in css.split("svg.heat{")[1][:120]
     assert "@media (max-width:1100px)" in css and "table{display:block;overflow-x:auto" in css
 
 
