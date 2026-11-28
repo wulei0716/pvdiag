@@ -568,9 +568,7 @@ REPORT = r"""{% extends "base.html" %}{% set active='report' %}{% block title %}
 </div>
 <div class="grid gap-7 align-start">
  <section class="panel"><h2>天气 / 晴好天判定</h2>{% for w in r.weather %}<div class="mb-2"><b>{{w.station_id}}</b> <span class="chip {% if w.weather_tag=='clear' %}ok{% elif w.weather_tag=='cloudy' %}warn{% endif %}">{{ w.weather_tag|wcn }}</span> <span class="small muted">中午 {{ w.noon_power|num(0) }} kW / 峰值参考 {{ w.peak_ref|num(0) }} kW</span></div>{% endfor %}</section>
- <section class="panel"><h2>智能体运行</h2><table><tbody>{% for k,v in r.agents.items() %}<tr><td class="id">{{k}}</td><td><span class="chip {% if v.status=='ok' %}ok{% elif v.status=='fail' %}bad{% else %}warn{% endif %}">{{v.status}}</span></td><td class="small muted">{{v.summary}}</td></tr>{% endfor %}</tbody></table></section>
  {% if r.loss and r.loss.totals %}<section class="panel"><h2>损失台账</h2><div class="kpi low" style="border:0;padding:0"><div class="v">{{ r.loss.totals.lost_yuan|num(0) }}<small>元</small></div><div class="l">累计未修复 ≈ {{ r.loss.totals.lost_kwh|num(0) }} kWh</div></div></section>{% endif %}
- {% if r.review and r.review.advice %}<section class="panel"><h2>阈值调优建议</h2><p class="small">{{ r.review.advice }}</p></section>{% endif %}
  {% if r.alerts %}<section class="panel"><h2>告警</h2>{% for a in r.alerts %}<div class="alert"><b>{{a.source}}</b> {{a.message}}</div>{% endfor %}</section>{% endif %}
 </div></div>{% endif %}
 {% endblock %}"""
@@ -627,11 +625,10 @@ AUTONOMY = r"""{% extends "base.html" %}{% set active='autonomy' %}{% block titl
  </section>
 </div>
 <div class="grid gap-7 align-start">
- <section class="panel"><h2>健康自检 <span class="hint">{{ health_date or '—' }}</span></h2>
-  {% for c in health %}<div class="alert hstack"><span class="chip {% if c.status=='ok' %}ok{% elif c.status=='fail' %}bad{% else %}warn{% endif %}">{{c.status}}</span><span class="small"><b>{{c.name}}</b> {{c.detail}}</span></div>{% else %}<p class="empty">跑过一次巡检后出现</p>{% endfor %}
- </section>
  <section class="panel"><h2>数据接入自愈</h2>{% for i in ingest %}<div class="small" class="mb-2"><b>{{i.station_id}}</b> 最后数据 {{ i.last or '—' }}{% if i.failures %} · <span class="chip bad">连续失败 {{i.failures}}</span>{% endif %}</div>{% else %}<p class="empty">无电站</p>{% endfor %}</section>
- <section class="panel"><h2>已推送的关键事件</h2>{% for a in pushed %}<div class="alert small"><b>{{a.run_date}}</b> {{a.message}}</div>{% else %}<p class="empty">尚无推送</p>{% endfor %}</section>
+ <details class="panel"><summary class="small muted" style="cursor:pointer">最近推送的关键事件（{{ pushed|length }} 条）</summary>
+  {% for a in pushed %}<div class="alert small"><b>{{a.run_date}}</b> {{a.message}}</div>{% else %}<p class="empty">尚无推送</p>{% endfor %}
+ </details>
 </div></div>
 {% endblock %}"""
 

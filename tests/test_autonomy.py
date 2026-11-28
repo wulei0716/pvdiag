@@ -243,7 +243,8 @@ def test_health_checks_and_notifier(sim_env):
     from pvdiag.web.app import create_app
     c = TestClient(create_app(settings))
     r = c.get("/autonomy")
-    assert r.status_code == 200 and "自主运行" in r.text and "派单门控" in r.text and "健康自检" in r.text
+    assert r.status_code == 200 and "自主运行" in r.text and "派单门控" in r.text
+    assert "健康自检" not in r.text          # 自检细节在 /health 专页（自主运行页不再重复）
 
 
 def test_known_events_build_and_route_without_manual_review(tmp_path, monkeypatch):
