@@ -60,7 +60,6 @@ WORKLOAD_TEMPLATE = r"""{% extends "base.html" %}{% set active='workload' %}{% b
 </section>
 
 <section class="grid cols-2">
- <div class="panel"><h2>工单状态分布</h2>{{ chart_status | safe }}</div>
  <div class="panel"><h2>近 8 周修复周期（中位天数）</h2>{{ chart_weekly | safe }}</div>
 </section>
 
@@ -315,9 +314,6 @@ def boards_router(store, settings, render):
             if not df.empty else 0
 
         status_counts = df["status"].value_counts().to_dict() if not df.empty else {}
-        chart_status = hbar_chart([{"label": settings_cn.get(k, k), "value": int(v)}
-                                   for k, v in status_counts.items()], unit=" 张") if status_counts \
-            else '<p class="empty">还没有工单</p>'
 
         weekly_svg = '<p class="empty">样本不足</p>'
         if not df.empty:
@@ -369,7 +365,7 @@ def boards_router(store, settings, render):
                "recheck": settings.dispatch.sla_recheck_days}
         return render("workload.html", kpi=kpi, stale_days=stale_days, slowest=slowest, sla=sla, escalated=escalated,
                       sla_dispatch=sla["dispatch"], sla_repair=sla["repair"], sla_recheck=sla["recheck"],
-                      chart_status=chart_status, chart_weekly=weekly_svg)
+                      chart_weekly=weekly_svg)
 
     return router
 

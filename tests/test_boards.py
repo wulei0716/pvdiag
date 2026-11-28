@@ -49,7 +49,7 @@ def test_workload_page_reports_latency_and_stale(tmp_path):
     html = client.get("/workload").text
     assert "处置效率" in html and "派发时延" in html and "修复周期" in html
     assert "W2" in html                                             # 卡住的草稿进"最慢"表
-    assert html.count("<svg") >= 1
+    assert "工单状态分布" not in html                               # 已去重（工单页可按状态筛）
 
 
 def test_workload_reports_sla_breaches(tmp_path):
