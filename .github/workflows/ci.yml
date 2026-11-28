@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false   # 连续小步推送时不互相取消，保证每个提交都跑完
 
 jobs:
   test:
