@@ -135,3 +135,14 @@ def test_export_includes_ops_audit_and_users_but_no_tokens(tmp_path):
     assert "张三" in users
     for name in ("ops.html", "audit.html"):
         assert (out / name).exists()
+
+
+def test_sync_script_has_mutex_and_force_push():
+    """公网同步脚本：并发互斥、单快照提交（防仓库膨胀）、失败标记、force 推送。"""
+    from pathlib import Path
+    raw = Path("deploy/sync_demo.sh").read_text(encoding="utf-8")
+    assert 'mkdir "$LOCK"' in raw and "已有同步在进行" in raw
+    assert "commit -q --amend" in raw
+    assert "push -q --force" in raw
+    assert "demo.last_error" in raw and "demo.last_ok" in raw
+    assert "--real-data" in raw

@@ -8,7 +8,14 @@ cd "$ROOT"
 
 OUT="$(mktemp -d)"
 CACHE="$ROOT/.deploy-gh-pages"
-cleanup() { rm -rf "$OUT"; }
+LOCK="$ROOT/data/.demo-sync.lock"
+cleanup() { rm -rf "$OUT"; rmdir "$LOCK" 2>/dev/null || true; }
+# 互斥：launchd 定时与手动同步撞在一起时，后到的直接退出（避免同一份 gh-pages 两个进程互相覆盖）
+if ! mkdir "$LOCK" 2>/dev/null; then
+  echo "已有同步在进行，跳过本次"
+  rm -rf "$OUT"
+  exit 0
+fi
 on_error() {
   code=$?
   "$ROOT/.venv/bin/python" -c "import json,sys; from datetime import datetime; json.dump({'at': datetime.now().astimezone().isoformat(timespec='seconds'), 'code': int(sys.argv[1])}, open(sys.argv[2], 'w'))" \
@@ -48,8 +55,8 @@ REMOTE="https://github.com/wulei0716/pvdiag.git"
 if [ -n "${PVDIAG_GH_TOKEN:-}" ]; then
   REMOTE="https://x-access-token:${PVDIAG_GH_TOKEN}@github.com/wulei0716/pvdiag.git"
 fi
-git -c http.version=HTTP/1.1 push -q --force-with-lease "$REMOTE" gh-pages \
-  || git -c http.version=HTTP/1.1 push -q --force "$REMOTE" gh-pages
+# gh-pages 只由本脚本生成，直接 force 推送（避免 lease 检查在 amend 后报错刷日志）
+git -c http.version=HTTP/1.1 push -q --force "$REMOTE" gh-pages
 COMMIT=$(git rev-parse --short HEAD)
 # 成功标记：给 doctor/ops 判断"最后一次成功推送"，而不是只看日志有没有被写过
 "$ROOT/.venv/bin/python" -c "import json,sys; from pvdiag.clock import now; json.dump({'at': now().astimezone().isoformat(timespec='seconds'), 'commit': sys.argv[1], 'pages': int(sys.argv[2])}, open(sys.argv[3], 'w'))" \
