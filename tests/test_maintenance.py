@@ -80,6 +80,7 @@ def test_slo_check_names_worst_station(tmp_path):
     for sid, sid2, recv in (("A", "A-pv1", 96), ("B", "B-pv1", 96), ("C", "C-pv1", 96), ("C", "C-pv2", 46)):
         store.execute("INSERT INTO interval_quality_daily (station_id, day, string_id, received, expected, valid) "
                       "VALUES (?,?,?,?,?,?)", (sid, "2026-11-27", sid2, recv, 96, recv))
+    for sid in ("A", "B", "C"):
         store.execute("INSERT INTO interval_assessments (station_id, day, through, finished_at) "
                       "VALUES (?,?,?,?)", (sid, "2026-11-27", "2026-11-28T00:05:00", "2026-11-28T00:05:00"))
     status, detail = _slo_check(s, store)
