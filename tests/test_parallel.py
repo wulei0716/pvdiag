@@ -1,7 +1,10 @@
 """按站并行：多站并行跑基线/诊断，落库结果必须与串行完全一致"""
+import os
+import sys
 from datetime import date, timedelta
 
 import pandas as pd
+import pytest
 
 from pvdiag.agents.base import AgentContext
 from pvdiag.agents.ingest import IngestAgent
@@ -53,6 +56,10 @@ def test_effective_workers():
     assert effective_workers(s, 10) >= 1          # 0 = CPU 核数
 
 
+@pytest.mark.skipif(
+    sys.platform == "darwin" and os.environ.get("PVDIAG_FORCE_PARALLEL") != "1",
+    reason="macOS 的 fork/spawn 池在 pytest + 受限环境下会卡住进程（CI Linux 全量覆盖该路径）；"
+           "本机要验证并行请设 PVDIAG_FORCE_PARALLEL=1")
 def test_parallel_matches_serial(tmp_path):
     a = _dump(_build(tmp_path, "serial", workers=1))
     b = _dump(_build(tmp_path, "parallel", workers=3))

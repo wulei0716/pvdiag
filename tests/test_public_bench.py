@@ -6,6 +6,7 @@
 环境变量 PVDIAG_PUBLIC_DIR 指定缓存目录（默认 ./data/public）。
 """
 import logging
+import os
 from pathlib import Path
 
 import pytest
@@ -16,8 +17,15 @@ logging.getLogger("pvdiag").setLevel(logging.WARNING)
 
 
 def _kaggle_available() -> bool:
+    """只用本地缓存；需要现场下载时显式设 PVDIAG_ALLOW_FETCH=1。
+
+    默认不联网：网络不通时 requests 的 60s 超时可能被 DNS/连接挂住十几分钟，
+    整个测试套件会"看起来卡死"（CI 的 fetch 步骤会先把数据落到 data/public）。
+    """
     if is_cached("kaggle_solar"):
         return True
+    if os.environ.get("PVDIAG_ALLOW_FETCH") != "1":
+        return False
     try:
         fetch_dataset("kaggle_solar", timeout=60)
         return True
