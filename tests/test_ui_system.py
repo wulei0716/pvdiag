@@ -227,3 +227,14 @@ def test_station_page_drilldown_links(tmp_path):
     html = TestClient(create_app(s)).get("/station/S1").text
     for href in ("/strings?station=S1", "/calendar?station=S1", "/stations", "/review?station=S1"):
         assert href in html, href
+
+
+def test_version_is_0_5_5():
+    """发布版本号锁在 3 处（pyproject / __init__ / README 变更日志）保持一致。"""
+    from pathlib import Path
+    import re
+    from pvdiag import __version__
+    assert __version__ == "0.5.5"
+    pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
+    assert re.search(r'^version = "0\.5\.5"', pyproject, re.M)
+    assert "## 版本 0.5.5" in Path("README.md").read_text(encoding="utf-8")
